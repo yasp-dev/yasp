@@ -1,0 +1,25 @@
+{% extends "admin/base.html" %}
+{% block title %}Schedule maintenance{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/incidents">Incidents</a>{{ "right"|icon }}<span>Maintenance</span></p>
+<h1>Schedule maintenance</h1>
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+<div data-modal-body>
+{% if !templates.is_empty() %}<div class="tplbar"><span>{{ "file"|icon }}Start from a template</span>{% for (tid, tname) in templates %}<a class="chip" href="/admin/maintenance/new?template={{ tid }}">{{ tname }}</a>{% endfor %}</div>{% endif %}
+<form method="post" action="/admin/maintenance" class="card wide-fields">
+<input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<label for="title">Title</label><input id="title" name="title" value="{{ title }}" required maxlength="200" placeholder="Database upgrade" autofocus>
+<div class="row"><div><label for="start">Starts</label><input id="start" name="start" type="datetime-local" value="{{ start }}" required></div>
+<div><label for="end">Ends</label><input id="end" name="end" type="datetime-local" value="{{ end }}" required></div>
+<div><label for="tz">Timezone</label><select id="tz" name="tz" required>{{ tz|tz_options }}</select></div></div>
+<p class="field-note">The times above are in this timezone; yasp stores them as UTC.</p>
+<label for="body">Message <span class="opt">optional</span></label><textarea id="body" name="body" placeholder="What changes and what visitors may notice.">{{ body }}</textarea>
+<label>Components under maintenance</label>
+{% if comps.is_empty() %}<p class="hint">No components yet.</p>{% else %}<div class="checklist">{% for c in comps %}<label class="check"><input type="checkbox" name="comp_{{ c.id }}" value="affected"{% if !c.value.is_empty() %} checked{% endif %}><span>{{ c.name }}</span></label>{% endfor %}</div>{% endif %}
+<label class="check"><input type="checkbox" role="switch" name="auto_start" checked><span>Start automatically<small>At the start time the status page shows the maintenance as in progress.</small></span></label>
+<label class="check"><input type="checkbox" role="switch" name="auto_complete" checked><span>Complete automatically</span></label>
+<label class="check"><input type="checkbox" role="switch" name="notify" checked><span>Notify subscribers now</span></label>
+<div class="actions"><button class="primary">{{ "calendar"|icon }}Schedule</button></div>
+</form>
+</div>
+{% endblock %}

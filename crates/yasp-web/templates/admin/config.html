@@ -1,0 +1,38 @@
+{% extends "admin/base.html" %}
+{% block title %}Configuration{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Configuration</h1><div class="actions"><a class="btn primary" href="/admin/config.json">{{ "download"|icon }}Download configuration</a></div></div>
+<p class="lead">Your setup as one JSON file: {{ counts.0 }} monitors, {{ counts.1 }} components, {{ counts.2 }} templates and {{ counts.3 }} alert channels, plus groups and page settings. Keep it in git, copy it to another yasp, or move between SQLite and Postgres. Secrets are never included.</p>
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+{% if let Some((changes, warnings, text)) = plan %}
+<h2>{{ "eye"|icon }}What this file changes</h2>
+{% for w in warnings %}<p class="warnbox">{{ "alert"|icon }}<span>{{ w }}</span></p>{% endfor %}
+<table><tbody>{% for c in changes %}{% if c.action != "unchanged" %}<tr><td><span class="tag{% if c.action == "create" %} blue{% else %} draft{% endif %}">{{ c.action|human }}</span></td><td>{{ c.kind|human }}</td><td class="mono">{{ c.key }}</td></tr>{% endif %}{% endfor %}</tbody></table>
+<p class="hint">{{ changes.len() }} items checked. Nothing is deleted: things missing from the file stay as they are.</p>
+<form method="post" action="/admin/config/apply" class="actions"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><textarea name="config" hidden>{{ text }}</textarea><button class="primary">{{ "check"|icon }}Apply these changes</button><a class="btn ghost" href="/admin/config">Cancel</a></form>
+{% else %}
+<section class="fset"><header><h3>{{ "upload"|icon }}Import</h3><p>Matched by ID: what exists is updated, what's new is created. You'll see every change before anything happens.</p></header><div>
+<form method="post" action="/admin/config/preview?_csrf={{ nav.csrf }}" enctype="multipart/form-data"><div class="drop">{{ "upload"|icon }}<span>Drop a configuration file or choose one</span><small>yasp-config-….json</small><input name="file" type="file" accept="application/json,.json" required aria-label="Configuration file"></div><div class="actions"><button>{{ "eye"|icon }}Preview changes</button></div></form>
+</div></section>
+<section class="fset"><header><h3>{{ "server"|icon }}From the command line</h3><p>The same, for scripts and CI.</p></header><div>
+<pre data-copy>yasp config export --out yasp.json
+yasp config import yasp.json --dry-run
+yasp config import yasp.json</pre>
+<p class="field-note">Backups of the whole database (history included): <code>yasp backup yasp-backup.db</code> and <code>yasp restore yasp-backup.db --yes</code>. Keep the encryption key with them, but not in the same place.</p>
+</div></section>
+<section class="fset"><header><h3>{{ "clock"|icon }}Data retention</h3><p>How long detailed data is kept. Status history (the daily bars and monthly reports) is kept forever.</p></header><div>
+<form method="post" action="/admin/config/retention"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<div class="row" style="max-width:40rem"><div><label for="r1" style="margin-top:0">Check results</label><div class="affix"><input id="r1" name="results_days" value="{{ retention.results_days }}" inputmode="numeric"><span>days</span></div></div>
+<div><label for="r2" style="margin-top:0">Sent messages</label><div class="affix"><input id="r2" name="deliveries_days" value="{{ retention.deliveries_days }}" inputmode="numeric"><span>days</span></div></div>
+<div><label for="r3" style="margin-top:0">Audit log</label><div class="affix"><input id="r3" name="audit_days" value="{{ retention.audit_days }}" inputmode="numeric"><span>days</span></div></div></div>
+<p class="field-note">Response-time charts show up to 30 days, so keep check results at least that long.</p>
+<div class="actions"><button>{{ "check"|icon }}Save retention</button></div></form>
+</div></section>
+<section class="fset"><header><h3>{{ "user"|icon }}Privacy requests</h3><p>Answer a GDPR or CCPA request: download everything stored about an email address, or erase their subscriptions.</p></header><div>
+<label for="pe" style="margin-top:0">Email address</label>
+<form method="post" action="/admin/privacy/export"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><input id="pe" name="email" type="email" required placeholder="person@example.com" style="max-width:30rem">
+<div class="actions"><button data-download>{{ "download"|icon }}Download their data</button><button class="danger" formaction="/admin/privacy/erase" data-confirm="Erase this person's subscriptions?" data-confirm-detail="Their email and push subscriptions are deleted for good." data-confirm-label="Erase">{{ "trash"|icon }}Erase subscriptions</button></div></form>
+<p class="field-note">Subscribers can also manage or delete their own subscription from the link in every email. Dashboard accounts are disabled on the Users page.</p>
+</div></section>
+{% endif %}
+{% endblock %}

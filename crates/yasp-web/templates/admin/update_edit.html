@@ -1,0 +1,14 @@
+{% extends "admin/base.html" %}
+{% block title %}Edit update{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/incidents">Incidents</a>{{ "right"|icon }}<a href="/admin/incidents/{{ incident }}">{{ title }}</a>{{ "right"|icon }}<span>Edit update</span></p>
+<h1>Edit the “{{ status|human }}” update</h1>
+<div data-modal-body>
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+<form method="post" action="/admin/incidents/{{ incident }}/updates/{{ update }}/edit" class="card wide-fields"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<p class="hint" style="margin-top:0">Fix a typo or add a detail. The public page shows it as edited; subscribers aren't notified again.</p>
+<label for="body">Message</label><textarea id="body" name="body" required autofocus>{{ body }}</textarea>
+<div class="actions"><button class="primary">{{ "check"|icon }}Save edit</button></div>
+</form>
+</div>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "admin/base.html" %}
+{% block title %}Monitors{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Monitors</h1>{% if can_edit %}<div class="actions"><a class="btn primary" data-modal data-wide href="/admin/monitors/new">{{ "plus"|icon }}Add monitor</a></div>{% endif %}</div>
+{% if monitors.is_empty() %}<div class="empty">{{ "pulse"|icon }}<strong>No monitors yet</strong><p>Monitors check your sites, APIs, ports, certificates, DNS and cron jobs from one or more probes.</p>{% if can_edit %}<div class="actions"><a class="btn primary" data-modal data-wide href="/admin/monitors/new">{{ "plus"|icon }}Add monitor</a></div>{% endif %}</div>{% else %}
+<div class="toolbar js-only"><label class="filter">{{ "search"|icon }}<input type="search" data-filter="#mon-table" placeholder="Filter {{ monitors.len() }} monitors" aria-label="Filter monitors"></label></div>
+<table id="mon-table" class="hover"><thead><tr><th>Name</th><th>Type</th><th>State</th><th>Since</th><th></th></tr></thead><tbody>
+{% for m in monitors %}<tr><td><a href="/admin/monitors/{{ m.id }}">{{ m.name }}</a>{% if !m.enabled %} <span class="tag">Paused</span>{% endif %}</td><td><span class="s-kind">{{ m.icon|icon }}{{ m.kind }}</span></td><td><span class="s {{ m.state }}">{{ m.state|human }}</span>{% if let Some(a) = m.agree %}<small class="agree">{{ "radar"|icon }}{{ a }}</small>{% endif %}</td><td class="mono">{{ m.since }}</td><td class="end"><a class="icon-btn" href="/admin/monitors/{{ m.id }}" aria-label="Open {{ m.name }}">{{ "right"|icon }}</a></td></tr>{% endfor %}
+</tbody></table>
+<p class="hint js-only" data-filter-empty="#mon-table" hidden>No monitor matches.</p>{% endif %}
+{% endblock %}

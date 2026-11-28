@@ -1,0 +1,12 @@
+{% extends "admin/base.html" %}
+{% block title %}Incidents{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Incidents and maintenance</h1>{% if can_edit %}<div class="actions"><a class="btn ghost" href="/admin/templates">{{ "file"|icon }}Templates</a><a class="btn" href="/admin/maintenance/new" data-modal data-wide>{{ "calendar"|icon }}Schedule maintenance</a><a class="btn primary" href="/admin/incidents/new" data-modal data-wide>{{ "megaphone"|icon }}New incident</a></div>{% endif %}</div>
+{% if !drafts.is_empty() %}<h2>{{ "file"|icon }}Drafts to review <span class="count">{{ drafts.len() }}</span></h2>
+<table class="hover"><tbody>{% for i in drafts %}<tr><td><a href="/admin/incidents/{{ i.id }}">{{ i.title }}</a> <span class="tag draft">Draft</span></td><td class="mono">{{ i.when }}</td><td class="end"><a class="btn sm" href="/admin/incidents/{{ i.id }}">Review{{ "right"|icon }}</a></td></tr>{% endfor %}</tbody></table>{% endif %}
+<h2>{{ "alert"|icon }}Open <span class="count">{{ open.len() }}</span></h2>
+{% if open.is_empty() %}<div class="empty">{{ "check"|icon }}<strong>Nothing open</strong><p>No incidents or maintenance in progress.</p></div>{% else %}
+<table class="hover"><thead><tr><th>Title</th><th>Status</th><th>Since</th></tr></thead><tbody>{% for i in open %}<tr><td>{% if i.kind == "maintenance" %}{{ "calendar"|icon }}{% else %}{{ "alert"|icon }}{% endif %} <a href="/admin/incidents/{{ i.id }}">{{ i.title }}</a></td><td><span class="s {{ i.status }}">{{ i.status|human }}</span></td><td class="mono">{{ i.when }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if !recent.is_empty() %}<h2>{{ "history"|icon }}Last 30 days</h2>
+<table class="hover"><thead><tr><th>Title</th><th>Status</th><th>Started</th></tr></thead><tbody>{% for i in recent %}<tr><td>{% if i.kind == "maintenance" %}{{ "calendar"|icon }}{% else %}{{ "alert"|icon }}{% endif %} <a href="/admin/incidents/{{ i.id }}">{{ i.title }}</a></td><td><span class="s {{ i.status }}">{{ i.status|human }}</span></td><td class="mono">{{ i.when }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% endblock %}

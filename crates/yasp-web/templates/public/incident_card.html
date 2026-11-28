@@ -1,0 +1,5 @@
+<article class="entry">
+<header><h3><a href="{{ l.root }}/incidents/{{ i.id }}">{{ i.title }}</a></h3>{% if !i.tag_text.is_empty() %}<span class="tag {{ i.class }}">{{ i.tag_text }}</span>{% endif %}</header>
+<div class="eb"><div class="when"><strong>{{ i.status_text }}</strong><time datetime="{{ i.when_iso }}">{{ i.when_text }}</time></div>
+<div>{% if !i.components.is_empty() %}<p class="aff">{{ "Affects {0}"|tf(i.components) }}</p>{% endif %}{% if let Some(b) = i.latest_html %}<div class="body">{{ b|safe }}</div>{% endif %}</div></div>
+</article>

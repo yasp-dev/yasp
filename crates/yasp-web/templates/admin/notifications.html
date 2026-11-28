@@ -1,0 +1,27 @@
+{% extends "admin/base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Notifications</h1></div>
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+<section class="fset"><header><h3>{{ "bell"|icon }}Alert channels</h3><p>Where yasp tells your team that a monitor went down or recovered: email, Slack, Teams, Discord, Telegram, ntfy, PagerDuty, Opsgenie or your own webhook. Monitors alert their selected channels, or every enabled channel if none is selected.</p></header><div>
+{% if channels.is_empty() %}<div class="empty"><strong>No channels yet</strong><p>Add one below; "Send test" checks it works.</p></div>{% else %}
+<table><tbody>
+{% for c in channels %}<tr><td><span class="tag dark">{{ c.kind|human }}</span> <strong>{{ c.name }}</strong>{% if !c.enabled %} <span class="tag">Off</span>{% endif %}<br><span class="hint">{{ c.target }}</span>{% if let Some(s) = c.secret %}<details><summary class="hint">Signing secret</summary><code data-copy="{{ s }}">{{ s }}</code></details>{% endif %}</td>
+<td class="end"><div class="actions"><form method="post" action="/admin/channels/{{ c.id }}/test" class="inline"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="sm">{{ "send"|icon }}Send test</button></form>
+<form method="post" action="/admin/channels/{{ c.id }}/toggle" class="inline"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="sm">{% if c.enabled %}{{ "pause"|icon }}Turn off{% else %}{{ "play"|icon }}Turn on{% endif %}</button></form>
+<form method="post" action="/admin/channels/{{ c.id }}/delete" class="inline" data-confirm="Delete {{ c.name }}?" data-confirm-detail="Monitors stop alerting it." data-confirm-label="Delete channel"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="danger sm icon-only" aria-label="Delete {{ c.name }}">{{ "trash"|icon }}</button></form></div></td></tr>{% endfor %}
+</tbody></table>{% endif %}
+<div class="actions"><a class="btn primary" href="/admin/channels/new" data-modal>{{ "plus"|icon }}Add channel</a></div>
+</div></section>
+<section class="fset"><header><h3>{{ "mail"|icon }}Email delivery</h3><p>The mail server yasp sends through, for alerts and for subscriber emails.</p></header><div>
+<div class="smtpsum">{% if smtp.host.is_empty() %}<p class="hint" style="margin:0">Not set up yet: alert and subscriber emails can't be sent.</p>{% else %}<dl><dt>Server</dt><dd class="mono">{{ smtp.host }}:{{ smtp.port }}</dd><dt>Sends as</dt><dd>{{ smtp.from }}</dd></dl>{% endif %}<a class="btn" href="/admin/settings/smtp" data-modal>{{ "pencil"|icon }}{% if smtp.host.is_empty() %}Set up email{% else %}Edit{% endif %}</a></div>
+<form method="post" action="/admin/settings/smtp/test" style="margin-top:1.5rem"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<label for="to">Send a test email to</label><div class="affix"><input id="to" name="to" type="email" required placeholder="you@example.com"><button class="sm" style="min-height:auto;border-left:0">{{ "send"|icon }}Send test</button></div></form>
+</div></section>
+<h2>{{ "history"|icon }}Send log</h2>
+{% if log.is_empty() %}<div class="empty"><p>Nothing sent yet.</p></div>{% else %}
+<table><thead><tr><th>When</th><th>Event</th><th>Channel</th><th>Status</th><th class="end">Tries</th><th>Error</th><th></th></tr></thead><tbody>
+{% for d in log %}<tr><td class="mono">{{ d.when }}</td><td>{{ d.event }}</td><td>{{ d.channel }}</td><td><span class="s {{ d.status }}">{{ d.status|human }}</span></td><td class="num end">{{ d.attempts }}</td><td class="hint">{{ d.error }}</td>
+<td class="end">{% if d.retryable %}<form method="post" action="/admin/deliveries/{{ d.id }}/retry" class="inline"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="sm">{{ "refresh"|icon }}Retry</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% endif %}
+{% endblock %}

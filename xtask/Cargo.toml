@@ -1,0 +1,21 @@
+[package]
+name = "xtask"
+description = "Repository automation (release builds, size budgets, fixture generation)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+axum.workspace = true
+chrono.workspace = true
+data-encoding.workspace = true
+openidconnect.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+yasp-crypto.workspace = true
+
+[lints]
+workspace = true

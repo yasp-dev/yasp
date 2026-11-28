@@ -1,0 +1,15 @@
+{% extends "admin/base.html" %}
+{% block title %}Uptime report {{ label }}{% endblock %}
+{% block main %}
+<div class="pagehead"><div><h1>Uptime report</h1></div><div class="actions"><nav class="monthnav" aria-label="Month"><a class="btn icon-only sm" href="/admin/reports?month={{ prev }}" aria-label="Previous month">{{ "left"|icon }}</a><strong>{{ label }}</strong>{% if let Some(n) = next %}<a class="btn icon-only sm" href="/admin/reports?month={{ n }}" aria-label="Next month">{{ "right"|icon }}</a>{% else %}<span class="btn icon-only sm" aria-disabled="true">{{ "right"|icon }}</span>{% endif %}</nav><a class="btn" href="/admin/reports.csv?month={{ month }}">{{ "download"|icon }}CSV</a><button type="button" class="js-only" data-print>{{ "file"|icon }}Print or save as PDF</button></div></div>
+<p class="lead">Each component's uptime for the month (days in {{ tz }}) against its target. Maintenance doesn't count against uptime; partial outages count at 30%, as on the status page.</p>
+<div class="kpis"><div><b>{{ overall }}</b><span>all components</span></div><div{% if missed > 0 %} class="bad"{% endif %}><b>{{ missed }}</b><span>missed their target</span></div><div><b>{{ met }}</b><span>met their target</span></div></div>
+{% if rows.is_empty() %}<div class="empty"><strong>No components yet</strong></div>{% else %}
+<table class="report"><thead><tr><th>Component</th><th class="end">Uptime</th><th class="end">Target</th><th>Error budget</th><th class="end">Major outage</th><th class="end">Partial outage</th><th class="end">Longest outage</th><th class="end">Incidents</th><th class="end">Suggested credit</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><strong>{{ r.name }}</strong>{% if r.verdict == "missed" %} <span class="tag" style="background:var(--m);color:#000;border-color:#000">Missed</span>{% else if r.verdict == "met" %} <span class="tag" style="background:var(--o);color:#000;border-color:#000">Met</span>{% endif %}</td>
+<td class="num end"><strong>{{ r.uptime }}</strong></td><td class="num end">{{ r.target }}</td>
+<td>{% if r.verdict != "none" %}<div class="meter{% if r.verdict == "missed" %} over{% endif %}" title="{{ r.budget }}"><i style="width:{{ r.budget_pct }}%"></i></div><small class="hint">{{ r.budget }}</small>{% else %}<span class="hint">{{ r.budget }}</span>{% endif %}</td>
+<td class="num end">{{ r.down }}</td><td class="num end">{{ r.partial }}</td><td class="num end">{{ r.longest }}</td><td class="num end">{{ r.incidents }}</td><td class="num end">{{ r.credit }}</td></tr>{% endfor %}
+</tbody></table>
+<p class="hint">Credits follow common SLA tiers: 10% below target, 25% below 99%, 100% below 95%. Set targets on each component's page.</p>{% endif %}
+{% endblock %}

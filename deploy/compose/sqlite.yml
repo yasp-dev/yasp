@@ -1,0 +1,35 @@
+# yasp on one box with SQLite, plus an optional remote-style probe.
+#
+#   cp deploy/compose/.env.example deploy/compose/.env   # then set YASP_ENCRYPTION__KEYS
+#   docker compose -f deploy/compose/sqlite.yml up -d
+#
+# Open http://localhost:8080. The built-in local probe starts checking right away.
+# For the dashboard, add the YASP_OIDC__* settings to .env (see .env.example).
+# Second probe: create it in the dashboard (or `docker compose -f deploy/compose/sqlite.yml
+# exec yasp yasp probe create --slug p1 --name P1`), put the token in .env as
+# YASP_PROBE_TOKEN, then `docker compose -f deploy/compose/sqlite.yml --profile probe up -d`.
+services:
+  yasp:
+    image: ${YASP_IMAGE:-ghcr.io/yasp-dev/yasp:latest}
+    build: { context: ../.., dockerfile: deploy/docker/Dockerfile, target: yasp }
+    restart: unless-stopped
+    ports: ["8080:8080"]
+    volumes: ["yasp-data:/data"]
+    env_file: [.env]
+    environment:
+      YASP_LOG_FORMAT: pretty
+
+  probe:
+    image: ${PROBE_IMAGE:-ghcr.io/yasp-dev/yasp-probe:latest}
+    build: { context: ../.., dockerfile: deploy/docker/Dockerfile, target: yasp-probe }
+    restart: unless-stopped
+    profiles: ["probe"]
+    volumes: ["probe-data:/data"]
+    env_file: [.env]
+    environment:
+      YASP_PROBE_CENTER: http://yasp:8080
+      YASP_LOG_FORMAT: pretty
+
+volumes:
+  yasp-data:
+  probe-data:

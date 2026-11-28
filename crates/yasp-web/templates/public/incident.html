@@ -1,0 +1,11 @@
+{% extends "public/base.html" %}
+{% block title %}{{ title }} · {{ l.page_name }}{% endblock %}
+{% block main %}
+<a class="back" href="{{ l.root }}/">{{ "Back to {0}"|tf(l.page_name) }}</a>
+<h1 class="page-title">{{ title }}</h1>
+{% if !tag_text.is_empty() %}<p><span class="tag {{ class }}">{{ tag_text }}</span></p>{% endif %}
+<ul class="meta"><li>{{ kind_text }}</li><li>{{ status_text }}</li>{% if !components.is_empty() %}<li>{{ "Affects {0}"|tf(components) }}</li>{% endif %}{% if let Some(s) = schedule %}<li>{{ "Scheduled {0}"|tf(s) }}</li>{% endif %}</ul>
+<section><h2>{{ "Updates"|t }}</h2>
+<div class="upds">{% for u in updates %}<div class="upd"><div class="when"><strong>{{ u.status_text }}</strong><time datetime="{{ u.when_iso }}">{{ u.when_text }}</time>{% if u.edited %}<br>{{ "edited"|t }}{% endif %}</div><div class="body">{{ u.html|safe }}</div></div>{% endfor %}</div>
+</section>
+{% endblock %}

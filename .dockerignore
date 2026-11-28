@@ -1,0 +1,5 @@
+target/
+.git/
+*.db
+*.db-*
+e2e/node_modules/

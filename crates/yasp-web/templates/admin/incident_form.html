@@ -1,0 +1,24 @@
+{% extends "admin/base.html" %}
+{% block title %}New incident{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/incidents">Incidents</a>{{ "right"|icon }}<span>New</span></p>
+<h1>New incident</h1>
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+<div data-modal-body>
+{% if !templates.is_empty() %}<div class="tplbar"><span>{{ "file"|icon }}Start from a template</span>{% for (tid, tname) in templates %}<a class="chip" href="/admin/incidents/new?template={{ tid }}">{{ tname }}</a>{% endfor %}</div>{% endif %}
+<form method="post" action="/admin/incidents" class="card wide-fields">
+<input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<label for="title">Title</label><input id="title" name="title" value="{{ title }}" required maxlength="200" placeholder="Elevated error rates on the API" autofocus>
+<label>Status</label>
+<div class="seg" role="radiogroup" aria-label="Status">{% for s in ["investigating","identified","monitoring"] %}<label><input type="radio" name="status" value="{{ s }}"{% if status == *s %} checked{% endif %}><span>{{ s|human }}</span></label>{% endfor %}</div>
+<label>Impact</label>
+<div class="seg" role="radiogroup" aria-label="Impact">{% for (s, c) in [("none","operational"),("minor","degraded"),("major","partial_outage"),("critical","major_outage")] %}<label><input type="radio" name="impact" value="{{ s }}"{% if impact == *s %} checked{% endif %}><span><i class="sq {{ c }}"></i>{{ s|human }}</span></label>{% endfor %}</div>
+<label for="body">Message</label><textarea id="body" name="body" required placeholder="What is happening, who is affected, and when to expect the next update.">{{ body }}</textarea><p class="field-note">Markdown: **bold**, *italic*, [links](https://…), lists.</p>
+<label>Affected components</label>
+{% include "admin/comp_picks.html" %}
+<label class="check"><input type="checkbox" role="switch" name="publish"{% if publish %} checked{% endif %}><span>Publish now<small>Off saves a draft only you and other editors can see.</small></span></label>
+<label class="check"><input type="checkbox" role="switch" name="notify"{% if notify %} checked{% endif %}><span>Notify subscribers<small>Email and browser notifications go out when it's published.</small></span></label>
+<div class="actions"><button class="primary">{{ "megaphone"|icon }}Save incident</button></div>
+</form>
+</div>
+{% endblock %}

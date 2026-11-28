@@ -1,0 +1,33 @@
+{% extends "admin/base.html" %}
+{% block title %}Overview{% endblock %}
+{% block main %}
+<div id="live-overview" data-live>
+<div class="pagehead"><div><h1>Overview</h1></div>
+<div class="actions"><p class="live"><i></i>Updated {{ updated }}</p><a class="btn" data-modal data-wide href="/admin/monitors/new">{{ "plus"|icon }}Add monitor</a><a class="btn" href="/admin/maintenance/new" data-modal data-wide>{{ "calendar"|icon }}Schedule maintenance</a><a class="btn primary" href="/admin/incidents/new" data-modal data-wide>{{ "megaphone"|icon }}New incident</a></div></div>
+<div class="kpis">
+<div{% if down > 0 %} class="bad"{% endif %}><b>{{ up }}/{{ monitors.len() }}</b><span>monitors up{% if down > 0 %}, {{ down }} down{% endif %}</span></div>
+<div><b>{{ uptime_24h }}</b><span>uptime, last 24 h</span></div>
+<div><b>{{ checks_24h }}</b><span>checks, last 24 h</span></div>
+<div{% if !incidents.is_empty() %} class="warn"{% endif %}><b>{{ incidents.len() }}</b><span>open incidents and drafts</span></div>
+<div{% if probes_online < probes.len() %} class="warn"{% endif %}><b>{{ probes_online }}/{{ probes.len() }}</b><span>probes reporting</span></div>
+</div>
+{% if !incidents.is_empty() %}<h2>{{ "alert"|icon }}Open incidents and drafts <span class="count">{{ incidents.len() }}</span></h2>
+<table class="hover"><tbody>
+{% for i in incidents %}<tr><td><a href="/admin/incidents/{{ i.id }}">{{ i.title }}</a></td><td>{% if i.draft %}<span class="tag draft">Draft</span> review and publish{% else %}<span class="s {{ i.status }}">{{ i.status|human }}</span>{% endif %}</td><td class="end"><a class="btn sm" href="/admin/incidents/{{ i.id }}">{% if i.draft %}Review{% else %}Post update{% endif %}{{ "right"|icon }}</a></td></tr>{% endfor %}</tbody></table>{% endif %}
+<h2>{{ "pulse"|icon }}Monitors <span class="count">{{ monitors.len() }}</span><a class="end" href="/admin/monitors">All monitors</a></h2>
+{% if monitors.is_empty() %}<div class="empty">{{ "pulse"|icon }}<strong>Nothing is being watched yet</strong><p>Add a website, API, server port, certificate, DNS record, ping target or cron job.</p><div class="actions"><a class="btn primary" href="/admin/monitors/new">{{ "plus"|icon }}Add your first monitor</a></div></div>{% else %}
+<ol class="board">
+{% for m in monitors %}<li class="{{ m.state }}"><a href="/admin/monitors/{{ m.id }}"><span class="bn"><i class="sq {{ m.state }}" title="{{ m.state|human }}"></i><span><strong>{{ m.name }}</strong><small>{{ m.kind_icon|icon }}{{ m.state|human }} for {{ m.since }}</small>{% if let Some(a) = m.agree %}<small class="agree">{{ "radar"|icon }}{{ a }}</small>{% endif %}</span></span><span class="bs">{{ m.spark|safe }}<span class="mini" aria-hidden="true">{% for c in m.strip %}<i class="{{ c }}"></i>{% endfor %}</span></span><span class="bu"><b>{{ m.uptime }}</b><small>uptime, 24 h</small></span><span class="bu"><b>{{ m.avg }}</b><small>average response</small></span>{{ "right"|icon }}</a></li>{% endfor %}
+</ol>{% endif %}
+<div class="split"><section>
+<h2>{{ "blocks"|icon }}Components <span class="count">{{ components.len() }}</span><a class="end" href="/admin/components">Manage</a></h2>
+{% if components.is_empty() %}<div class="empty"><strong>No components yet</strong><p>Components are what visitors see on the status page.</p><div class="actions"><a class="btn" href="/admin/components/new" data-modal>{{ "plus"|icon }}Add component</a></div></div>{% else %}
+<table class="hover"><tbody>
+{% for c in components %}<tr><td><a href="/admin/components/{{ c.id }}">{{ c.name }}</a></td><td class="end"><span class="s {{ c.status }}">{{ c.status|human }}</span></td></tr>{% endfor %}</tbody></table>{% endif %}
+</section><section>
+<h2>{{ "radar"|icon }}Probes <span class="count">{{ probes.len() }}</span><a class="end" href="/admin/probes">Manage</a></h2>
+<table class="hover"><tbody>
+{% for p in probes %}<tr><td><strong>{{ p.name }}</strong></td><td><span class="s {% if p.online %}online{% else %}{{ p.status }}{% endif %}">{% if p.online %}Reporting{% else %}{{ p.status|human }}{% endif %}</span></td><td class="end mono">{{ p.seen }}</td></tr>{% endfor %}</tbody></table>
+</section></div>
+</div>
+{% endblock %}

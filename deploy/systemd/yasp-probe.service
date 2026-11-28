@@ -1,0 +1,26 @@
+[Unit]
+Description=yasp remote probe
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# First start: set YASP_PROBE_TOKEN in /etc/yasp/probe.env; afterwards it can be removed.
+EnvironmentFile=/etc/yasp/probe.env
+ExecStart=/usr/local/bin/yasp-probe --data-dir /var/lib/yasp-probe
+Restart=on-failure
+# Exit code 3 means the probe was revoked: don't restart it.
+RestartPreventExitStatus=3
+DynamicUser=yes
+StateDirectory=yasp-probe
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

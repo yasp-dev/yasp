@@ -1,0 +1,46 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/components">Components</a>{{ "right"|icon }}<span>{% if id.is_some() %}{{ f.name }}{% else %}New{% endif %}</span></p>
+<div class="pagehead"><h1>{{ title }}</h1>{% if can_edit %}{% if let Some(i) = id %}<div class="actions"><form method="post" action="/admin/components/{{ i }}/delete" class="inline" data-confirm="Delete {{ f.name }}?" data-confirm-detail="It disappears from the status page with its uptime history. Monitors stay." data-confirm-label="Delete component"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="danger">{{ "trash"|icon }}Delete</button></form></div>{% endif %}{% endif %}</div>
+{% if id.is_some() %}<div class="statusbar"><div><span class="s {{ status }}">{{ status|human }}</span><small>{% if source == "override" %}set by hand{% else if source == "incident" %}set by an incident{% else if source == "maintenance" %}under maintenance{% else if monitor_health == "silent" %}last known status, no monitor is reporting{% else if monitor_health == "none" %}no monitors linked{% else %}from its monitors{% endif %}{% if source != "auto" %}; monitors say {{ auto_status|human|lower }}{% endif %}</small></div>
+{% if can_edit %}<div class="actions">{% if manual.is_some() %}<form method="post" action="/admin/components/{{ id.as_deref().unwrap_or_default() }}/override/clear" class="inline"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="sm">{{ "undo"|icon }}Clear manual status</button></form>{% endif %}<button type="button" class="sm js-only" commandfor="ovr" command="show-modal">{{ "flag"|icon }}Set status manually</button></div>{% endif %}</div>
+{% if id.is_some() && source != "override" %}{% if monitor_health == "none" %}<p class="infobox">{{ "info"|icon }}<span>No monitors are linked, so this component stays operational unless an incident, maintenance or a manual status says otherwise. Link a monitor below.</span></p>{% else if monitor_health == "silent" %}<p class="warnbox">{{ "alert"|icon }}<span><strong>None of its monitors are reporting.</strong> Until one does, the status page keeps showing the last known status{% if source == "maintenance" %} (right now it's under maintenance){% endif %}. Check that the monitor is active and that a probe can run it: open it from the list below.</span></p>{% endif %}{% endif %}
+{% if let Some((ms, reason, until)) = manual %}<p class="infobox">{{ "flag"|icon }}<span>Shown as <strong>{{ ms|human|lower }}</strong> {{ until }}{% if !reason.is_empty() %}: “{{ reason }}”{% endif %}.</span></p>{% endif %}
+{% if can_edit %}<dialog class="modal" id="ovr" aria-labelledby="ovr-h"><div class="m-in"><header class="m-head"><h2 id="ovr-h">Set {{ f.name }}'s status</h2><button type="button" class="icon-btn" commandfor="ovr" command="close" aria-label="Close">{{ "x"|icon }}</button></header><div class="m-body">
+<form method="post" action="/admin/components/{{ id.as_deref().unwrap_or_default() }}/override"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<p>A manual status wins over monitors, incidents and maintenance until it expires or you clear it. Subscribers aren't notified.</p>
+<label>Status</label>
+<div class="seg" role="radiogroup" aria-label="Status">{% for s in ["operational","degraded_performance","partial_outage","major_outage","under_maintenance"] %}<label><input type="radio" name="status" value="{{ s }}" required{% if status == *s %} checked{% endif %}><span><i class="sq {{ s }}"></i>{{ s|human }}</span></label>{% endfor %}</div>
+<label>For</label>
+<div class="seg" role="radiogroup" aria-label="Duration">{% for (v, l) in [("1h","1 hour"),("4h","4 hours"),("24h","24 hours"),("forever","Until cleared")] %}<label><input type="radio" name="for" value="{{ v }}"{% if *v == "4h" %} checked{% endif %}><span>{{ l }}</span></label>{% endfor %}</div>
+<label for="reason">Reason <span class="opt">for other editors</span></label><input id="reason" name="reason" maxlength="500" placeholder="Vendor outage; monitors can't see it">
+<div class="actions"><button class="primary">{{ "flag"|icon }}Set status</button></div></form></div></div></dialog>{% endif %}{% endif %}
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+<div data-modal-body>
+<form method="post" action="{% if let Some(i) = id %}/admin/components/{{ i }}{% else %}/admin/components{% endif %}" class="card">
+<input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<label for="name">Name shown on the status page</label><input id="name" name="name" value="{{ f.name }}" required placeholder="API">
+<label for="description">Public description <span class="opt">optional</span></label><input id="description" name="description" value="{{ f.description }}" placeholder="REST API and webhooks">
+<div class="row"><div><label for="combine">Combine monitors</label><select id="combine" name="combine">
+<option value="worst"{% if f.combine == "worst" %} selected{% endif %}>Worst monitor decides</option>
+<option value="best"{% if f.combine == "best" %} selected{% endif %}>Best monitor decides (replicas)</option>
+<option value="redundant"{% if f.combine == "redundant" %} selected{% endif %}>Redundant: some down is a partial outage</option></select></div>
+<div><label for="auto_incident">When monitors detect an outage</label><select id="auto_incident" name="auto_incident">
+<option value="draft"{% if f.auto_incident == "draft" %} selected{% endif %}>Draft an incident for review</option>
+<option value="publish"{% if f.auto_incident == "publish" %} selected{% endif %}>Publish an incident</option>
+<option value="off"{% if f.auto_incident == "off" %} selected{% endif %}>Do nothing</option></select></div></div>
+<div class="row"><div><label for="group">Group on the status page</label><select id="group" name="group"><option value=""{% if f.group.is_empty() %} selected{% endif %}>No group</option>{% for (gid, gname) in groups %}<option value="{{ gid }}"{% if f.group == *gid %} selected{% endif %}>{{ gname }}</option>{% endfor %}<option value="new"{% if f.group == "new" %} selected{% endif %}>New group…</option></select></div>
+<div class="newgroup"><label for="new_group">New group name</label><input id="new_group" name="new_group" value="{{ f.new_group }}" placeholder="Europe"></div></div>
+<label for="sla">Uptime target (SLA) <span class="opt">optional, for monthly reports</span></label><div class="affix" style="max-width:14rem"><input id="sla" name="sla" value="{{ f.sla }}" inputmode="decimal" placeholder="99.9"><span>%</span></div>
+<label class="check"><input type="checkbox" role="switch" name="show_uptime"{% if f.show_uptime %} checked{% endif %}><span>Show uptime publicly<small>The percentage next to the 90-day bar.</small></span></label>
+<label class="check"><input type="checkbox" role="switch" name="show_response_time"{% if f.show_response_time %} checked{% endif %}><span>Show response time publicly<small>A 24-hour chart of how fast its monitors answer (websites, ports, DNS, ping). Monitor names and addresses stay private.</small></span></label>
+<label class="check"><input type="checkbox" role="switch" name="show_regions"{% if f.show_regions %} checked{% endif %}><span>Show regions publicly<small>Each probe's status and average response, labelled with its location (e.g. Frankfurt 42 ms). Useful with probes in several regions.</small></span></label>
+<label>Monitors</label>
+{% if monitors.is_empty() %}<p class="hint">No monitors yet. <a href="/admin/monitors/new">Add one</a>.</p>{% else %}
+<div class="checklist">{% for m in monitors %}<div class="check"><input type="checkbox" id="mon-{{ m.id }}" name="monitor" value="{{ m.id }}"{% if m.linked %} checked{% endif %}><label for="mon-{{ m.id }}" style="margin:0;flex:1;cursor:pointer">{{ m.name }}</label><a class="s {{ m.state }} monstate" href="/admin/monitors/{{ m.id }}">{% if m.state == yasp_model::MonitorState::Unknown %}No data{% else %}{{ m.state|human }}{% endif %}</a><label class="end" style="margin:0;display:flex;gap:.4rem;align-items:center;font-weight:500"><input type="checkbox" name="partial_{{ m.id }}"{% if m.partial %} checked{% endif %}>down means partial outage</label></div>{% endfor %}</div>{% endif %}
+<details class="adv"><summary>Advanced options</summary><label for="slug">ID in URLs and exports</label><div class="affix"><span>/</span><input id="slug" name="slug" value="{{ f.slug }}" pattern="[a-z0-9\-]*" placeholder="made from the name"></div></details>
+{% if can_edit %}<div class="actions"><button class="primary">{{ "check"|icon }}{% if id.is_some() %}Save changes{% else %}Add component{% endif %}</button></div>{% endif %}
+</form>
+</div>
+{% endblock %}

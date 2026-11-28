@@ -1,0 +1,81 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ name }} · Status pages{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/pages">Status pages</a>{{ "right"|icon }}<span>{{ name }}</span></p>
+<div class="pagehead"><h1>{{ name }}{% if is_default %} <span class="tag dark">Main page</span>{% endif %}</h1><div class="actions"><a class="btn" href="{{ address }}/">{{ "external"|icon }}View page</a></div></div>
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+<form method="post" action="{{ root }}" id="page-form"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<section class="fset"><header><h3>{{ "globe"|icon }}General</h3><p>What visitors see at the top of the page and in search results.</p></header><div>
+<label for="name">Page name</label><input id="name" name="name" value="{{ name }}" required>
+<label for="timezone">Timezone for daily bars</label><select id="timezone" name="timezone">{{ timezone|tz_options }}</select><p class="field-note">Each daily bar is one day in this timezone.</p>
+<label for="language">Language</label><select id="language" name="language" style="max-width:24rem"><option value="auto"{% if language == "auto" %} selected{% endif %}>Each visitor's browser language</option>{% for (code, lname) in langs %}<option value="{{ code }}"{% if language == *code %} selected{% endif %}>{{ lname }}</option>{% endfor %}</select><p class="field-note">For the status page and its subscription pages. Subscriber emails and the dashboard stay in English for now.</p>
+</div></section>
+<section class="fset"><header><h3>{{ "sliders"|icon }}Brand colour</h3><p>Used for links, focus outlines and the stripe across the top.</p></header><div>
+<label class="check" style="margin-top:0"><input type="checkbox" role="switch" name="use_accent"{% if has_accent %} checked{% endif %}><span>Use a brand colour</span></label>
+<label for="accent">Colour</label><div class="affix" style="max-width:14rem"><input id="accent" name="accent" type="color" value="{{ accent }}"><span>{{ accent }}</span></div>
+</div></section>
+<div class="actions" style="margin-bottom:1.5rem"><button class="primary">{{ "check"|icon }}Save changes</button></div>
+</form>
+<form method="post" action="{{ root }}/address" class="fset"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<header><h3>{{ "dns"|icon }}Address</h3><p>Where people find this page. A custom domain serves it at its own host name.</p></header><div>
+{% if is_default %}<label style="margin-top:0">Path</label><p class="field-note" style="margin-top:0">The main page is served at <code>/</code>.</p>
+{% else %}<label for="slug" style="margin-top:0">Page ID</label><div class="affix" style="max-width:30rem"><span>/p/</span><input id="slug" name="slug" value="{{ slug }}" required pattern="[a-z0-9\-]*" maxlength="64"></div>
+<p class="field-note">Lowercase letters, numbers and dashes. Changing it breaks old links.</p>{% endif %}
+<label for="domain">Custom domain <span class="opt">optional</span></label><input id="domain" name="domain" value="{{ domain }}" placeholder="status.example.com" style="max-width:30rem" autocomplete="off" spellcheck="false">
+<p class="field-note">Point it at this server with a DNS record{% if !base_host.is_empty() %}: <code>CNAME {{ base_host }}</code>{% endif %}. Your reverse proxy, or yasp's built-in HTTPS, serves the certificate.</p>
+<p class="field-note">Live at <a href="{{ address }}/">{{ address }}</a>{% if let Some(c) = cert %} · {{ "lock"|icon }} certificate valid until {{ c }}, renewed automatically{% endif %}</p>
+<div class="actions"><button class="primary">{{ "check"|icon }}Save address</button></div>
+</div></form>
+{% if !is_default %}<form method="post" action="{{ root }}/components" class="fset"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<header><h3>{{ "blocks"|icon }}Components</h3><p>What this page shows. Incidents appear here when they affect one of these.</p></header><div>
+{% if comps.is_empty() %}<p class="hint" style="margin-top:0">No components yet. <a href="/admin/components">Add some first.</a></p>{% else %}
+<input type="search" placeholder="Filter components" data-filter="page-comps" aria-label="Filter components" style="max-width:20rem">
+<div class="checklist" id="page-comps">{% for (cid, cname, on) in comps %}<label class="check"><input type="checkbox" name="component" value="{{ cid }}"{% if *on %} checked{% endif %}><span>{{ cname }}</span></label>{% endfor %}</div>{% endif %}
+<p class="field-note">Order and groups for this page are set on <a href="/admin/components?page={{ pid }}">Components</a>.</p>
+<div class="actions"><button class="primary">{{ "check"|icon }}Save components</button></div>
+</div></form>{% endif %}
+<form method="post" action="{{ root }}/access" class="fset"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<header><h3>{{ "lock"|icon }}Who can see it</h3><p>A private page needs a dashboard sign-in. Feeds, email and browser subscriptions are off while it's private.</p></header><div>
+<div class="tiles" role="radiogroup" aria-label="Visibility" style="margin-top:0;max-width:38rem">
+<label class="tile"><input type="radio" name="visibility" value="public"{% if !private %} checked{% endif %}>{{ "globe"|icon }}<b>Public</b><span>Anyone with the link, and search engines</span></label>
+<label class="tile"><input type="radio" name="visibility" value="private"{% if private %} checked{% endif %}>{{ "lock"|icon }}<b>Private</b><span>Only people who can sign in to this dashboard</span></label>
+</div>
+<label for="groups">Allowed groups <span class="opt">optional</span></label><input id="groups" name="groups" value="{{ groups }}" placeholder="support, engineering" style="max-width:30rem">
+<p class="field-note">Identity-provider groups that may see it while private, comma-separated. Empty: anyone who can sign in.</p>
+{% if !oidc %}<p class="warnbox">{{ "alert"|icon }}<span>Sign-in isn't configured, so a private page would be visible to nobody.</span></p>{% endif %}
+<div class="actions"><button class="primary">{{ "check"|icon }}Save visibility</button></div>
+</div></form>
+<section class="fset"><header><h3>{{ "upload"|icon }}Logo</h3><p>Shown at the top left instead of the yasp logo. Use a transparent PNG or an SVG that reads on light and dark backgrounds.</p></header><div>
+{% if let Some(src) = logo %}<div class="logo-preview"><img src="{{ src }}" alt="Current logo"></div>
+<form method="post" action="{{ root }}/logo/remove" class="actions" data-confirm="Remove the logo?" data-confirm-label="Remove logo"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="danger sm">{{ "trash"|icon }}Remove logo</button></form>{% endif %}
+<form method="post" action="{{ root }}/logo?_csrf={{ nav.csrf }}" enctype="multipart/form-data">
+<label for="logo">{% if logo.is_some() %}Replace it{% else %}Upload a logo{% endif %}</label>
+<div class="drop">{{ "upload"|icon }}<span>Drop an image here or choose a file</span><small>PNG, JPEG, WebP, GIF or SVG, up to 512 KB. Shown 36 px tall.</small><input id="logo" name="logo" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" required></div>
+<div class="actions"><button>{{ "upload"|icon }}Upload</button></div></form>
+</div></section>
+<form method="post" action="{{ root }}/seo" class="fset"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<header><h3>{{ "search"|icon }}Search and sharing</h3><p>How the page looks in search results and when someone shares its link in chat or social media.</p></header><div>
+<label style="margin-top:0">Search engines</label>
+<div class="seg" role="radiogroup" aria-label="Search engines" style="max-width:30rem"><label><input type="radio" name="indexing" value="show"{% if indexable %} checked{% endif %}><span>{{ "eye"|icon }}Show in results</span></label><label><input type="radio" name="indexing" value="hide"{% if !indexable %} checked{% endif %}><span>{{ "ban"|icon }}Hide from results</span></label></div>
+<p class="field-note">Hiding adds <code>noindex</code> and a robots.txt that disallows crawling. Private pages are always hidden.</p>
+<label for="seo_title">Title <span class="opt">defaults to the page name</span></label><input id="seo_title" name="seo_title" value="{{ seo_title }}" maxlength="120" placeholder="{{ name }}" data-mirror="seo-title">
+<label for="seo_desc">Description</label><textarea id="seo_desc" name="description" rows="2" maxlength="300" placeholder="Live status, incidents and maintenance for Acme's services." data-mirror="seo-desc" style="font-family:var(--sans);min-height:4.5rem">{{ description }}</textarea>
+<p class="field-note">Also shown under the page name on the status page.</p>
+<label>Preview</label>
+<div class="previews">
+<div class="serp"><span class="serp-url">{{ base }}</span><span class="serp-title" data-mirror-of="seo-title" data-fallback="{{ name }}">{% if seo_title.is_empty() %}{{ name }}{% else %}{{ seo_title }}{% endif %}</span><span class="serp-desc" data-mirror-of="seo-desc" data-fallback="No description yet.">{% if description.is_empty() %}No description yet.{% else %}{{ description }}{% endif %}</span></div>
+<div class="ogcard">{% if let Some(img) = og_image %}<img src="{{ img }}" alt="">{% else %}<div class="og-blank">{{ "globe"|icon }}<span>No preview image</span></div>{% endif %}<div><small>{{ base }}</small><b data-mirror-of="seo-title" data-fallback="{{ name }}">{% if seo_title.is_empty() %}{{ name }}{% else %}{{ seo_title }}{% endif %}</b><span data-mirror-of="seo-desc" data-fallback="">{{ description }}</span></div></div>
+</div>
+<div class="actions"><button class="primary">{{ "check"|icon }}Save</button><a class="btn ghost" href="{{ address }}/robots.txt">robots.txt</a><a class="btn ghost" href="{{ address }}/sitemap.xml">sitemap.xml</a></div>
+</div></form>
+<section class="fset"><header><h3>{{ "upload"|icon }}Icons and images</h3><p>The browser tab icon, and the picture shown when the link is shared.</p></header><div class="imgs">
+<div><h4>Link preview image</h4><p class="field-note">1200 × 630 px works everywhere.</p>
+{% if let Some(img) = og_image %}<div class="logo-preview"><img src="{{ img }}" alt="Current link preview image"></div><form method="post" action="{{ root }}/image/remove?kind=social" class="actions" data-confirm="Remove the link preview image?" data-confirm-label="Remove"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="danger sm">{{ "trash"|icon }}Remove</button></form>{% endif %}
+<form method="post" action="{{ root }}/image?kind=social&amp;_csrf={{ nav.csrf }}" enctype="multipart/form-data"><div class="drop">{{ "upload"|icon }}<span>Drop an image or choose one</span><small>PNG, JPEG or WebP, up to 512 KB</small><input name="image" type="file" accept="image/png,image/jpeg,image/webp" required aria-label="Link preview image"></div><div class="actions"><button class="sm">{{ "upload"|icon }}Upload</button></div></form></div>
+<div><h4>Favicon</h4><p class="field-note">Square, at least 64 × 64 px. SVG scales best.</p>
+<div class="favrow">{% if let Some(f) = favicon %}<img src="{{ f }}" alt="Current favicon">{% else %}<img src="/static/favicon-operational.svg?v={{ nav.v }}" alt="Default favicon">{% endif %}{% if favicon.is_some() %}<form method="post" action="{{ root }}/image/remove?kind=favicon" class="inline" data-confirm="Remove the favicon?" data-confirm-label="Remove"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="danger sm">{{ "trash"|icon }}Remove</button></form>{% else %}<span class="hint">The YASP mark, its square showing the page status, until you upload one.</span>{% endif %}</div>
+<form method="post" action="{{ root }}/image?kind=favicon&amp;_csrf={{ nav.csrf }}" enctype="multipart/form-data"><div class="drop">{{ "upload"|icon }}<span>Drop an icon or choose one</span><small>SVG, PNG or ICO-sized PNG</small><input name="image" type="file" accept="image/svg+xml,image/png,image/webp" required aria-label="Favicon"></div><div class="actions"><button class="sm">{{ "upload"|icon }}Upload</button></div></form></div>
+</div></section>
+{% if !is_default %}<form method="post" action="{{ root }}/delete" class="fset" data-confirm="Delete {{ name }}? Its subscribers are removed. Components and incidents stay." data-confirm-label="Delete page"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<header><h3>{{ "trash"|icon }}Delete page</h3><p>Removes the page and its subscribers. Components, monitors and incidents stay.</p></header><div><div class="actions" style="margin-top:0"><button class="danger">{{ "trash"|icon }}Delete page</button></div></div></form>{% endif %}
+{% endblock %}

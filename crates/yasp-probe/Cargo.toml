@@ -1,0 +1,39 @@
+[package]
+name = "yasp-probe"
+description = "Tiny outbound-only probe that runs yasp checks and reports to the command center."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "yasp-probe"
+path = "src/main.rs"
+
+# The probe must stay small: never depend on yasp-db, yasp-web or templating.
+# CI enforces this in the `probe-deps` job.
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+zeroize.workspace = true
+yasp-checks.workspace = true
+yasp-model.workspace = true
+yasp-proto.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+uuid.workspace = true
+
+[lints]
+workspace = true

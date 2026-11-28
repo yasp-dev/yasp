@@ -1,0 +1,40 @@
+{% extends "admin/base.html" %}
+{% block title %}API tokens{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>API</h1><div class="actions"><a class="btn" href="/api/v1/openapi.json">{{ "file"|icon }}OpenAPI spec</a><button type="button" class="primary js-only" commandfor="newtoken" command="show-modal">{{ "plus"|icon }}New token</button></div></div>
+<p class="lead">Tokens let scripts, CI pipelines and other tools use the API. Each one has a role, can expire, and every change it makes is in the audit log.</p>
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+{% if let Some((name, secret)) = fresh %}<div class="card fresh"><div class="card-head">{{ "key"|icon }}<h3>“{{ name }}” is ready</h3></div><p class="warnbox" style="margin:0 0 1rem">{{ "alert"|icon }}<span>Copy it now. It isn't stored and won't be shown again.</span></p><pre data-copy>{{ secret }}</pre></div>{% endif %}
+{% if lines.is_empty() %}<div class="empty">{{ "key"|icon }}<strong>No tokens yet</strong><p>Make one for each script or integration, so you can revoke them separately.</p></div>{% else %}
+<table class="hover"><thead><tr><th>Name</th><th>Role</th><th>Last used</th><th>Expires</th><th>Created</th><th></th></tr></thead><tbody>
+{% for t in lines %}<tr{% if t.state != "active" %} class="muted"{% endif %}><td><strong>{{ t.name }}</strong><br><code>{{ t.prefix }}…</code>{% if t.state != "active" %} <span class="tag">{{ t.state|human }}</span>{% endif %}</td><td>{{ t.role|human }}</td><td class="mono">{{ t.used }}</td><td class="mono">{{ t.expires }}</td><td class="mono">{{ t.created }}</td>
+<td class="end">{% if t.state == "active" %}<form method="post" action="/admin/tokens/{{ t.id }}/revoke" class="inline" data-confirm="Revoke “{{ t.name }}”?" data-confirm-detail="Anything using it stops working immediately." data-confirm-label="Revoke token"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="danger sm">{{ "ban"|icon }}Revoke</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% endif %}
+<h2>{{ "zap"|icon }}Try it</h2>
+<div class="tabs">
+<input type="radio" name="ex" id="ex1" checked><input type="radio" name="ex" id="ex2"><input type="radio" name="ex" id="ex3"><input type="radio" name="ex" id="ex4">
+<nav class="tab-list" aria-label="Examples"><label for="ex1">Post an incident</label><label for="ex2">Set a status</label><label for="ex3">Add a monitor</label><label for="ex4">Read status</label></nav>
+<div class="tab-panel"><pre data-copy>curl -X POST {{ base }}/api/v1/incidents \
+  -H "Authorization: Bearer $YASP_TOKEN" -H "Content-Type: application/json" \
+  -d '{"title":"Elevated API errors","body":"We are looking into it.","impact":"minor"}'</pre></div>
+<div class="tab-panel"><pre data-copy>curl -X PUT {{ base }}/api/v1/components/COMPONENT_ID/status \
+  -H "Authorization: Bearer $YASP_TOKEN" -H "Content-Type: application/json" \
+  -d '{"status":"partial_outage","reason":"Deploy in progress","expires_in_s":1800}'</pre></div>
+<div class="tab-panel"><pre data-copy>curl -X POST {{ base }}/api/v1/monitors \
+  -H "Authorization: Bearer $YASP_TOKEN" -H "Content-Type: application/json" \
+  -d '{"name":"Checkout API","check":{"kind":"http","url":"https://api.example.com/health"},"interval_s":60}'</pre></div>
+<div class="tab-panel"><pre data-copy># no token needed: the Statuspage-compatible public API
+curl {{ base }}/api/v2/summary.json</pre></div>
+</div>
+<h2>{{ "users"|icon }}Provisioning (SCIM)</h2>
+<div class="card"><p style="margin-top:0">Let your identity provider create, update and remove dashboard users and push its groups. Groups count for role mapping and for private pages' allowed groups, like the groups claim at sign-in.</p>
+<label>SCIM base URL</label><pre data-copy>{{ base }}/scim/v2</pre>
+<label>Authentication</label><p class="field-note" style="margin-top:.25rem">HTTP header, bearer token: an <strong>admin</strong> token from above. Okta, Entra ID, Google Workspace, Authentik and Keycloak all work. Users are matched by email on their first sign-in.</p></div>
+<dialog class="modal" id="newtoken"><div class="m-in"><header class="m-head"><h2>New API token</h2><button type="button" class="icon-btn" commandfor="newtoken" command="close" aria-label="Close">{{ "x"|icon }}</button></header><div class="m-body">
+<form method="post" action="/admin/tokens"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<label for="tn" style="margin-top:0">Name</label><input id="tn" name="name" required placeholder="Deploy pipeline" autofocus>
+<label>Role</label><div class="seg" role="radiogroup" aria-label="Role">{% for (v, l) in [("viewer","Viewer: read"),("editor","Editor: incidents and monitors"),("admin","Admin: everything")] %}<label><input type="radio" name="role" value="{{ v }}"{% if *v == "editor" %} checked{% endif %}><span>{{ l }}</span></label>{% endfor %}</div>
+<label>Expires</label><div class="seg" role="radiogroup" aria-label="Expires">{% for (v, l) in [("30","30 days"),("90","90 days"),("365","1 year"),("never","Never")] %}<label><input type="radio" name="expires" value="{{ v }}"{% if *v == "90" %} checked{% endif %}><span>{{ l }}</span></label>{% endfor %}</div>
+<div class="actions"><button class="primary">{{ "key"|icon }}Create token</button></div></form></div></div></dialog>
+<section class="no-js"><h2>New token</h2><form method="post" action="/admin/tokens" class="card"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><label for="tn2">Name</label><input id="tn2" name="name" required><label for="tr2">Role</label><select id="tr2" name="role"><option value="viewer">Viewer</option><option value="editor" selected>Editor</option><option value="admin">Admin</option></select><input type="hidden" name="expires" value="90"><div class="actions"><button class="primary">Create token</button></div></form></section>
+{% endblock %}

@@ -1,0 +1,70 @@
+<input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<input type="hidden" name="kind" value="{{ f.kind }}">
+<label for="name">Name</label><input id="name" name="name" value="{{ f.name }}" required placeholder="{% if f.kind == "statuspage" %}GitHub{% else if f.kind == "heartbeat" %}Nightly backup{% else if f.kind == "tcp" %}Primary database{% else if f.kind == "tls" %}Main site certificate{% else if f.kind == "dns" %}Mail records{% else if f.kind == "icmp" %}Office router{% else %}Checkout API{% endif %}">
+{% if f.kind == "http" %}
+<label for="url">URL to check</label><input id="url" name="url" value="{{ f.url }}" required inputmode="url" placeholder="https://api.example.com/health">
+<p class="field-note">yasp requests it and expects a 2xx or 3xx answer.</p>
+{% else if f.kind == "tcp" %}
+<div class="row"><div><label for="host">Host</label><input id="host" name="host" value="{{ f.host }}" required placeholder="db.example.com"></div><div class="narrow"><label for="port">Port</label><input id="port" name="port" value="{{ f.port }}" required inputmode="numeric" placeholder="5432"></div></div>
+<p class="field-note">yasp opens a connection; if it connects, it's up.</p>
+{% else if f.kind == "tls" %}
+<div class="row"><div><label for="host">Host</label><input id="host" name="host" value="{{ f.host }}" required placeholder="example.com"></div><div class="narrow"><label for="port">Port</label><input id="port" name="port" value="{{ f.port }}" inputmode="numeric" placeholder="443"></div></div>
+<label for="warn_days">Warn when it expires within</label><select id="warn_days" name="warn_days">{% for d in ["7","14","21","30","60"] %}<option value="{{ d }}"{% if f.warn_days == *d %} selected{% endif %}>{{ d }} days</option>{% endfor %}</select>
+<p class="field-note">yasp completes a verified TLS handshake. Inside the warning window the monitor is degraded; an expired or untrusted certificate is down.</p>
+{% else if f.kind == "dns" %}
+<div class="row"><div><label for="dns_name">Domain name</label><input id="dns_name" name="dns_name" value="{{ f.dns_name }}" required placeholder="example.com"></div><div class="narrow"><label for="record_type">Record</label><select id="record_type" name="record_type">{% for t in ["A","AAAA","CNAME","MX","NS","TXT","CAA","SRV","SOA"] %}<option{% if f.record_type == *t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div></div>
+<label for="expect">Expected answer <span class="opt">optional</span></label><textarea id="expect" name="expect" rows="2" placeholder="203.0.113.10">{{ f.expect }}</textarea>
+<p class="field-note">One value per line; every one must be in the answer. Leave empty to accept any answer.</p>
+{% else if f.kind == "statuspage" %}
+<label for="sp-pick">Service</label><select id="sp-pick" data-fill="url"><option value="">Pick one, or enter its address below</option><option value="https://status.claude.com">Anthropic (Claude)</option><option value="https://status.atlassian.com">Atlassian</option><option value="https://status.bitbucket.org">Bitbucket</option><option value="https://status.box.com">Box</option><option value="https://status.circleci.com">CircleCI</option><option value="https://www.cloudflarestatus.com">Cloudflare</option><option value="https://status.cloudinary.com">Cloudinary</option><option value="https://status.coinbase.com">Coinbase</option><option value="https://status.cursor.com">Cursor</option><option value="https://status.digitalocean.com">DigitalOcean</option><option value="https://discordstatus.com">Discord</option><option value="https://www.dockerstatus.com">Docker</option><option value="https://status.dropbox.com">Dropbox</option><option value="https://status.elastic.co">Elastic Cloud</option><option value="https://status.epicgames.com">Epic Games</option><option value="https://status.figma.com">Figma</option><option value="https://status.flyio.net">Fly.io</option><option value="https://www.githubstatus.com">GitHub</option><option value="https://status.hashicorp.com">HashiCorp</option><option value="https://status.hubspot.com">HubSpot</option><option value="https://linearstatus.com">Linear</option><option value="https://status.mailgun.com">Mailgun</option><option value="https://status.mongodb.com">MongoDB Cloud</option><option value="https://status.mux.com">Mux</option><option value="https://www.netlifystatus.com">Netlify</option><option value="https://status.newrelic.com">New Relic</option><option value="https://www.notion-status.com">Notion</option><option value="https://status.npmjs.org">npm</option><option value="https://status.openai.com">OpenAI</option><option value="https://www.redditstatus.com">Reddit</option><option value="https://status.render.com">Render</option><option value="https://status.segment.com">Segment</option><option value="https://status.sendgrid.com">SendGrid</option><option value="https://status.sentry.io">Sentry</option><option value="https://www.shopifystatus.com">Shopify</option><option value="https://status.squarespace.com">Squarespace</option><option value="https://status.supabase.com">Supabase</option><option value="https://status.twilio.com">Twilio</option><option value="https://www.vercel-status.com">Vercel</option><option value="https://status.zoom.us">Zoom</option></select>
+<label for="url">Status page address</label><input id="url" name="url" value="{{ f.url }}" required inputmode="url" placeholder="https://www.githubstatus.com">
+<p class="field-note">Any page that runs on Atlassian Statuspage, or answers its API at <code>/api/v2/summary.json</code>.</p>
+<label for="sp_component">Only this component <span class="opt">optional</span></label><input id="sp_component" name="sp_component" value="{{ f.sp_component }}" placeholder="Actions">
+<p class="field-note">Works with most SaaS status pages (anything built on Atlassian Statuspage, and yasp itself). A minor problem or maintenance marks this monitor degraded; a major outage marks it down. Leave the component empty to follow the whole service.</p>
+{% else if f.kind == "icmp" %}
+<label for="host">Host</label><input id="host" name="host" value="{{ f.host }}" required placeholder="203.0.113.1 or router.example.com">
+<p class="field-note">yasp sends ping (ICMP echo) requests. Any reply is up; lost packets mark it degraded.</p>
+{% endif %}
+{% if f.kind == "heartbeat" %}
+<label for="interval_s">Your job pings at least every</label>
+<select id="interval_s" name="interval_s">{% for (v, label) in heartbeat_periods %}<option value="{{ v }}"{% if f.interval_s == *v %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<p class="field-note">If no ping arrives in time (plus a grace period), the monitor goes down. You get the ping URL after saving.</p>
+{% else %}
+<label for="interval_s">Check every</label>
+<select id="interval_s" name="interval_s">{% for (v, label) in intervals %}<option value="{{ v }}"{% if f.interval_s == *v %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+{% endif %}
+{% if !editing %}
+<label for="show_on">On the status page</label>
+<select id="show_on" name="show_on"><option value="new" selected>Show as a new component with this name</option>{% for (id, name) in components %}<option value="{{ id }}">Part of “{{ name }}”</option>{% endfor %}<option value="none">Don't show it (internal monitor)</option></select>
+{% endif %}
+<label class="check"><input type="checkbox" role="switch" name="enabled"{% if f.enabled %} checked{% endif %}><span>Active<small>Paused monitors don't run and don't affect the status page.</small></span></label>
+<details class="adv"{% if show_advanced %} open{% endif %}><summary>Advanced options <small>timeouts, retries, thresholds</small></summary>
+{% if f.kind == "http" %}
+<div class="row"><div class="narrow"><label for="method">Method</label><select id="method" name="method">{% for m in ["GET","HEAD","POST","PUT","PATCH","DELETE","OPTIONS"] %}<option{% if f.method == *m %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
+<div><label for="expect_status">Accepted status codes</label><input id="expect_status" name="expect_status" value="{{ f.expect_status }}" placeholder="200-399"></div></div>
+<label for="body_contains">Response must contain</label><input id="body_contains" name="body_contains" value="{{ f.body_contains }}" placeholder="&quot;status&quot;:&quot;ok&quot;">
+<label for="headers">Request headers</label><textarea id="headers" name="headers" placeholder="Accept: application/json">{{ f.headers }}</textarea><p class="field-note">One "Name: value" per line.</p>
+<div class="row"><div><label for="secret_header_name">Secret header</label><input id="secret_header_name" name="secret_header_name" value="{{ f.secret_header_name }}" placeholder="Authorization"></div>
+<div><label for="secret_header_value">Secret value</label><input id="secret_header_value" name="secret_header_value" type="password" autocomplete="off" placeholder="{% if f.has_secret_header %}stored; leave blank to keep{% else %}Bearer …{% endif %}"></div></div>
+<p class="field-note">{{ "lock"|icon }} Encrypted at rest and never shown again.</p>
+<label for="warn_days">Warn before the certificate expires</label><div class="affix"><input id="warn_days" name="warn_days" value="{{ f.warn_days }}" inputmode="numeric"><span>days</span></div><p class="field-note">For https:// URLs. 0 turns the warning off; the expiry date is shown either way.</p>
+{% else if f.kind == "tls" %}
+<label for="sni">Server name to send</label><input id="sni" name="sni" value="{{ f.sni }}" placeholder="same as host">
+{% else if f.kind == "dns" %}
+<label for="resolver">DNS server</label><input id="resolver" name="resolver" value="{{ f.resolver }}" placeholder="the probe's own resolver"><p class="field-note">An IP, optionally with a port: 1.1.1.1 or 10.0.0.2:53.</p>
+{% else if f.kind == "icmp" %}
+<label for="ping_count">Pings per check</label><div class="affix"><input id="ping_count" name="ping_count" value="{{ f.ping_count }}" inputmode="numeric"><span>echo requests</span></div>
+{% endif %}
+<div class="row">
+{% if f.kind == "heartbeat" %}<div><label for="grace_s">Grace period</label><div class="affix"><input id="grace_s" name="grace_s" value="{{ f.grace_s }}" inputmode="numeric"><span>s</span></div></div>
+{% else %}<div><label for="timeout_ms">Timeout</label><div class="affix"><input id="timeout_ms" name="timeout_ms" value="{{ f.timeout_ms }}" inputmode="numeric"><span>ms</span></div></div>
+<div><label for="degraded_ms">Slow above</label><div class="affix"><input id="degraded_ms" name="degraded_ms" value="{{ f.degraded_ms }}" inputmode="numeric" placeholder="off"><span>ms</span></div></div>
+<div><label for="retries">Retries per check</label><input id="retries" name="retries" value="{{ f.retries }}" inputmode="numeric"></div>{% endif %}
+</div>
+<div class="row">
+<div><label for="down_after">Down after</label><div class="affix"><input id="down_after" name="down_after" value="{{ f.down_after }}" inputmode="numeric"><span>failures in a row</span></div></div>
+<div><label for="up_after">Up after</label><div class="affix"><input id="up_after" name="up_after" value="{{ f.up_after }}" inputmode="numeric"><span>successes in a row</span></div></div>
+</div>
+{% if f.kind != "heartbeat" %}<label for="quorum">Probes that must agree</label><select id="quorum" name="quorum">{% for (v, l) in [("majority", "Most of them (majority)"), ("any", "Any one probe"), ("all", "All of them"), ("n:2", "At least 2"), ("n:3", "At least 3")] %}<option value="{{ v }}"{% if f.quorum == *v || (f.quorum.is_empty() && *v == "majority") %} selected{% endif %}>{{ l }}</option>{% endfor %}{% if !f.quorum.is_empty() && !["majority", "any", "all", "n:2", "n:3"].contains(&f.quorum.as_str()) %}<option value="{{ f.quorum }}" selected>{{ f.quorum }}</option>{% endif %}</select><p class="field-note">How many probes must see a problem before the monitor counts as down. With probes in several regions, one region's network trouble then can't mark you down.</p>{% endif %}
+<label for="slug">ID in URLs and exports</label><div class="affix"><span>/</span><input id="slug" name="slug" value="{{ f.slug }}" pattern="[a-z0-9\-]*" placeholder="made from the name"></div>
+</details>

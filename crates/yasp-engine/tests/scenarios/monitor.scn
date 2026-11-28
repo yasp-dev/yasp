@@ -1,0 +1,223 @@
+# Monitor engine scenarios. Runner: tests/scenarios.rs.
+#
+#   ### <name>                        starts a scenario
+#   config k=v ...                    initial settings; keys: probes=A,B quorum=majority|any|all|n:K
+#                                     down_after up_after degraded_after interval timeout (seconds)
+#   at <secs> <command> [=> k=v ...]  run a command at a time, then check expectations
+#
+# Commands: `A,B up|down|degraded|inconclusive [late] [dup]`, `tick`, `offline A,B`,
+# `online A`, `disable`, `enable`, `probes A,B` (reassign), `config k=v ...` (change settings).
+#   late: the result started an hour before it arrived. dup: resend the previous seq.
+# Every command is followed by an evaluation at that time.
+# Expectations: monitor=<state>, <probe>=<state>, stale=true|false, reporting=N,
+# transitions=N (monitor transitions so far), recorded=applied|duplicate|late|unassigned.
+#
+# Defaults: interval 60 s, timeout 10 s (freshness window 160 s, late after 180 s),
+# down_after 2, up_after 2, degraded_after 3, quorum majority.
+
+### the first up result makes a monitor up
+config probes=A
+at 0 A up => A=up monitor=up transitions=1
+
+### one down is not enough
+config probes=A
+at 0 A up
+at 60 A down => A=up monitor=up
+at 80 A down => A=down monitor=down transitions=2
+
+### flapping every run never goes down
+config probes=A
+at 0 A up
+at 60 A down
+at 80 A up
+at 140 A down
+at 160 A up
+at 220 A down
+at 240 A up => monitor=up transitions=1
+
+### first-ever downs need down_after too
+config probes=A
+at 0 A down => A=unknown monitor=unknown transitions=0
+at 20 A down => A=down monitor=down transitions=1
+
+### recovery needs up_after consecutive non-down results
+config probes=A
+at 0 A up
+at 60 A down
+at 80 A down => monitor=down
+at 100 A up => monitor=down
+at 160 A down => monitor=down
+at 220 A up
+at 280 A up => monitor=up transitions=3
+
+### recovery lands on degraded when the latest result is degraded
+config probes=A
+at 0 A up
+at 60 A down
+at 80 A down
+at 140 A up
+at 200 A degraded => A=degraded monitor=degraded
+
+### up to degraded needs degraded_after results
+config probes=A
+at 0 A up
+at 60 A degraded
+at 120 A degraded => monitor=up
+at 180 A degraded => monitor=degraded
+
+### degraded back to up needs up_after results
+config probes=A
+at 0 A degraded => monitor=degraded
+at 60 A up => monitor=degraded
+at 120 A up => monitor=up
+
+### inconclusive neither counts nor resets a down streak
+config probes=A
+at 0 A up
+at 60 A down
+at 80 A inconclusive => recorded=applied A=up
+at 100 A down => monitor=down
+
+### inconclusive does not break a recovery streak
+config probes=A
+at 0 A up
+at 60 A down
+at 80 A down
+at 140 A up
+at 160 A inconclusive => monitor=down
+at 200 A up => monitor=up
+
+### a probe sending only inconclusive drops out of the quorum
+config probes=A,B
+at 0 A,B up => reporting=2 monitor=up
+at 60 A inconclusive
+at 60 B up
+at 120 A inconclusive
+at 120 B up
+at 170 tick => reporting=1 monitor=up
+at 180 B down
+at 200 B down => monitor=down
+
+### majority of three: one probe down does not flip the monitor
+config probes=A,B,C
+at 0 A,B,C up
+at 60 A down
+at 80 A down => A=down monitor=up reporting=3
+
+### majority of three: two probes down flip it
+config probes=A,B,C
+at 0 A,B,C up
+at 60 A,B down
+at 80 A,B down => monitor=down reporting=3
+
+### one degraded plus one down counts toward degraded
+config probes=A,B,C degraded_after=1
+at 0 A,B,C up
+at 60 A down
+at 80 A down => monitor=up
+at 80 B degraded => B=degraded monitor=degraded
+
+### offline probes drop out and the remaining one decides
+config probes=A,B,C
+at 0 A,B,C up
+at 30 offline B,C => reporting=1 monitor=up
+at 60 A down
+at 80 A down => monitor=down
+
+### n:2 with one probe left keeps the previous state, marked stale
+config probes=A,B quorum=n:2
+at 0 A,B up => monitor=up stale=false
+at 30 offline B => monitor=up stale=true reporting=1
+at 60 A down
+at 80 A down => A=down monitor=up stale=true
+at 90 online B => monitor=up stale=false reporting=2
+
+### all probes offline means unknown
+config probes=A,B
+at 0 A,B up => monitor=up
+at 30 offline A,B => monitor=unknown reporting=0 transitions=2
+
+### a silent probe goes stale after 2 x interval + timeout + 30 s
+config probes=A
+at 0 A up
+at 160 tick => monitor=up
+at 161 tick => monitor=unknown
+
+### a longer interval widens the freshness window
+config probes=A interval=300 timeout=30
+at 0 A up
+at 660 tick => monitor=up
+at 661 tick => monitor=unknown
+
+### late results never drive state
+config probes=A
+at 0 A up
+at 60 A down late => recorded=late A=up
+at 80 A down late => recorded=late monitor=up
+
+### a duplicate seq is ignored
+config probes=A
+at 0 A up
+at 60 A down
+at 61 A down dup => recorded=duplicate A=up
+at 80 A down => A=down monitor=down
+
+### a probe returning from staleness starts fresh
+config probes=A
+at 0 A up
+at 60 A down
+at 80 A down => monitor=down
+at 400 tick => monitor=unknown
+at 410 A up => A=up monitor=up transitions=4
+
+### a probe returning from staleness needs down_after again
+config probes=A
+at 0 A up
+at 400 A down => A=unknown monitor=unknown
+at 420 A down => A=down monitor=down
+
+### config changes reset streaks but keep state
+config probes=A
+at 0 A up
+at 60 A down
+at 70 config down_after=2 => A=up
+at 80 A down => A=up monitor=up
+at 100 A down => A=down monitor=down
+
+### quorum any: one probe down is enough
+config probes=A,B,C quorum=any
+at 0 A,B,C up
+at 60 A down
+at 80 A down => monitor=down
+
+### quorum all: two of three down is not enough
+config probes=A,B,C quorum=all
+at 0 A,B,C up
+at 60 A,B down
+at 80 A,B down => monitor=up
+at 90 C down
+at 100 C down => monitor=down
+
+### a disabled monitor is unknown and resumes from probe data
+config probes=A
+at 0 A up
+at 10 disable => monitor=unknown
+at 20 enable => monitor=up transitions=3
+
+### heartbeat thresholds go down on the first miss
+config probes=HB down_after=1 up_after=1
+at 0 HB up
+at 60 HB down => monitor=down
+at 120 HB up => monitor=up
+
+### unassigning a probe drops its vote
+config probes=A,B
+at 0 A,B up
+at 60 A down
+at 80 A down => monitor=up
+at 90 probes A => monitor=down reporting=1
+
+### results from unassigned probes are ignored
+config probes=A
+at 0 A up
+at 10 Z down => recorded=unassigned monitor=up

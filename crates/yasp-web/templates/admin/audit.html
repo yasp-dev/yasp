@@ -1,0 +1,17 @@
+{% extends "admin/base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Audit log</h1><div class="actions"><a class="btn" href="/admin/audit.csv?who={{ q.who }}&amp;kind={{ q.kind }}&amp;q={{ q.q }}">{{ "download"|icon }}Export CSV</a></div></div>
+<p class="lead">Every change made in the dashboard, through the API, from the command line, and by yasp itself. Secrets are never recorded.</p>
+<form class="toolbar" method="get" action="/admin/audit">
+<select name="who" aria-label="Who" data-autosubmit style="max-width:16rem"><option value="">Everyone</option>{% for (id, name) in people %}<option value="{{ id }}"{% if q.who == *id %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+<select name="kind" aria-label="What" data-autosubmit style="max-width:12rem"><option value="">Everything</option>{% for t in types %}<option value="{{ t }}"{% if q.kind == *t %} selected{% endif %}>{{ t|human }}s</option>{% endfor %}</select>
+<label class="filter">{{ "search"|icon }}<input type="search" name="q" value="{{ q.q }}" placeholder="Search actions" aria-label="Search actions"></label>
+<button class="sm no-js">Filter</button>{% if !q.who.is_empty() || !q.kind.is_empty() || !q.q.is_empty() %}<a class="btn ghost sm" href="/admin/audit">Clear</a>{% endif %}
+</form>
+{% if lines.is_empty() %}<div class="empty">{{ "history"|icon }}<strong>Nothing recorded{% if !q.who.is_empty() || !q.kind.is_empty() || !q.q.is_empty() %} that matches{% endif %}</strong><p>Changes appear here as people make them.</p></div>{% else %}
+<ol class="audit">{% for l in lines %}<li><span class="avatar sm" aria-hidden="true">{{ l.initial }}</span><div><p><strong>{{ l.who }}</strong> {{ l.did }} {% if let Some(href) = l.link %}<a href="{{ href }}">{{ l.what }}</a>{% else %}{{ l.what }}{% endif %}</p>
+{% if !l.detail.is_empty() %}<details><summary>Details</summary><dl>{% for (k, v) in l.detail %}<dt>{{ k }}</dt><dd>{{ v }}</dd>{% endfor %}</dl></details>{% endif %}</div>
+<time title="{{ l.exact }}">{{ l.when }}</time>{% if !l.ip.is_empty() %}<small class="mono">{{ l.ip }}</small>{% endif %}</li>{% endfor %}</ol>
+{% if let Some(b) = next %}<div class="actions"><a class="btn" href="/admin/audit?who={{ q.who }}&amp;kind={{ q.kind }}&amp;q={{ q.q }}&amp;before={{ b }}">Older{{ "right"|icon }}</a></div>{% endif %}{% endif %}
+{% endblock %}

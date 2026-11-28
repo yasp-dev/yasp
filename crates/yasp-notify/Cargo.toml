@@ -1,0 +1,40 @@
+[package]
+name = "yasp-notify"
+description = "yasp event fan-out and notification transports (email, Web Push, webhooks, chat channels)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+ammonia.workspace = true
+data-encoding.workspace = true
+hmac.workspace = true
+jiff.workspace = true
+lettre.workspace = true
+pulldown-cmark.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+url.workspace = true
+uuid.workspace = true
+p256.workspace = true
+aes-gcm.workspace = true
+hkdf.workspace = true
+yasp-checks.workspace = true
+yasp-crypto.workspace = true
+yasp-db.workspace = true
+yasp-model.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+yasp-proto.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,60 @@
+# cargo-deny: licences, advisories, bans and sources. https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+all-features = false
+
+[advisories]
+version = 2
+yanked = "deny"
+# Each ignore needs a reason and a condition for removing it.
+ignore = [
+    # Marvin timing attack on RSA *private-key* operations in rsa 0.9 (via openidconnect).
+    # yasp only verifies IdP signatures with public keys, which is not affected.
+    # Remove when openidconnect moves to rsa >= 0.10.
+    { id = "RUSTSEC-2023-0071", reason = "only RSA signature verification is used" },
+    # chrono is unmaintained (informational, no known vulnerability); openidconnect/oauth2
+    # require it; yasp's own time handling will not use chrono. Remove when openidconnect drops it.
+    { id = "RUSTSEC-2026-0543", reason = "transitive via openidconnect; no vulnerability" },
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+# Permissive licences compatible with distributing yasp under Apache-2.0.
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "CDLA-Permissive-2.0",
+    "0BSD",
+]
+# MPL-2.0 (file-level copyleft) is accepted only for these crates, pulled in unmodified by
+# the HTML sanitiser (ammonia). Distributing them inside an Apache-2.0 binary is fine.
+exceptions = [
+    { name = "cssparser", allow = ["MPL-2.0"] },
+    { name = "dtoa-short", allow = ["MPL-2.0"] },
+]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Internal path dependencies are fine: every crate is `publish = false`.
+allow-wildcard-paths = true
+# The probe must stay small and the tree must not pull OpenSSL.
+deny = [
+    { name = "openssl-sys" },
+    { name = "native-tls" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

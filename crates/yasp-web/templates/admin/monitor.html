@@ -1,0 +1,53 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ m.def.name }}{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/monitors">Monitors</a>{{ "right"|icon }}<span>{{ m.def.name }}</span></p>
+<div class="pagehead"><h1>{{ m.def.name }}</h1>
+{% if can_edit %}<div class="actions"><a class="btn" href="/admin/monitors/{{ m.id }}/edit" data-modal data-wide>{{ "pencil"|icon }}Edit</a><form method="post" action="/admin/monitors/{{ m.id }}/delete" class="inline" data-confirm="Delete {{ m.def.name }}?" data-confirm-detail="Its history and results are deleted too. Components it belongs to keep their other monitors." data-confirm-label="Delete monitor"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="danger">{{ "trash"|icon }}Delete</button></form></div>{% endif %}</div>
+<p class="sub"><span>{{ kind_icon|icon }}{{ kind_label }}</span><span>{{ "clock"|icon }}{% if m.def.kind == yasp_model::MonitorKind::Heartbeat %}expected every{% else %}every{% endif %} {{ m.def.schedule.interval_s }} s</span>{% if !m.def.enabled %}<span class="tag">Paused</span>{% endif %}{% if !target.is_empty() %}<span class="mono">{{ target }}</span>{% endif %}</p>
+{% if no_capable_probe %}<div class="warnbox" role="alert">{{ "alert"|icon }}<div><strong>No probe can run this check.</strong> {% if m.def.kind == yasp_model::MonitorKind::Icmp %}Ping needs ICMP sockets: run the probe in Docker (allowed by default), allow its group in <code>net.ipv4.ping_group_range</code>, or grant it <code>CAP_NET_RAW</code>. Then restart it.{% else %}Update the assigned probes, or assign one that supports {{ m.def.kind }} checks.{% endif %}</div></div>{% endif %}
+<div id="live-monitor" data-live>
+<div class="kpis"><div{% if state == yasp_model::MonitorState::Down %} class="bad"{% else if state == yasp_model::MonitorState::Degraded %} class="warn"{% endif %}><b><span class="s {{ state }}">{{ state|human }}</span></b><span>for {{ since }}</span>{% if let Some(a) = agree %}<span class="agree">{{ "radar"|icon }}{{ a }}</span>{% endif %}</div><div><b>{{ metrics.uptime }}</b><span>uptime, {{ metrics.range }}</span></div><div><b>{{ metrics.p50 }}</b><span>median response</span></div><div><b>{{ metrics.p95 }}</b><span>p95 response</span></div><div><b>{{ metrics.p99 }}</b><span>p99 response</span></div><div><b>{{ metrics.failures }}</b><span>failed of {{ metrics.checks }} checks</span></div></div>
+{% if let Some((class, headline, date)) = metrics.cert %}<p class="certline {{ class }}">{{ "lock"|icon }}{{ headline }}<span>{{ date }}</span></p>{% endif %}
+{% if !metrics.regions.is_empty() %}<nav class="range regions" aria-label="Region"><a href="?range={{ metrics.range }}"{% if metrics.probe.is_empty() %} aria-current="true"{% endif %}>All probes</a>{% for (rid, rname) in metrics.regions %}<a href="?range={{ metrics.range }}&amp;probe={{ rid }}"{% if *rid == metrics.probe %} aria-current="true"{% endif %}>{{ rname }}</a>{% endfor %}</nav>{% endif %}
+<div class="charthead"><h2>{{ "activity"|icon }}Response time</h2><nav class="range" aria-label="Time range">{% for r in metrics.ranges %}<a href="?range={{ r }}{% if !metrics.probe.is_empty() %}&amp;probe={{ metrics.probe }}{% endif %}"{% if *r == metrics.range %} aria-current="true"{% endif %}>{{ r }}</a>{% endfor %}</nav></div>
+<figure class="chart">
+<div class="yax" aria-hidden="true"><span>{{ metrics.y_max }}</span><span>{{ metrics.y_mid }}</span><span>0</span></div>
+<div class="plot">{{ metrics.svg|safe }}<ol class="cols">{% for c in metrics.cols %}<li><div class="tip"><b>{{ c.title }}</b>{% if c.checks == 0 %}<em>no checks</em>{% else %}<span class="s {{ c.class }}">{% if c.down > 0 %}{{ c.down }} failed{% else %}all passed{% endif %}</span><em>{{ c.checks }} checks, {{ c.uptime }} up</em><span class="row"><span>median</span><span>{{ c.p50 }}</span></span><span class="row"><span>p95</span><span>{{ c.p95 }}</span></span>{% endif %}</div></li>{% endfor %}</ol></div>
+<ol class="strip" aria-hidden="true">{% for c in metrics.cols %}<li class="{{ c.class }}"></li>{% endfor %}</ol>
+<div class="xax" aria-hidden="true"><span>{{ metrics.x_from }} UTC</span><span>{{ metrics.x_to }}</span></div>
+<figcaption class="legend"><span class="lp50">median</span><span class="lp95">median to p95</span><span class="lo">passed</span><span class="ld">slow</span><span class="lm">failed</span><span class="ln">no data</span></figcaption>
+</figure>
+{% if !metrics.probes.is_empty() %}<table class="probestats"><thead><tr><th>{% if m.def.kind == yasp_model::MonitorKind::Heartbeat %}Source{% else %}Probe{% endif %}</th><th>Checks</th><th>Uptime</th><th>Median, {{ metrics.range }}</th><th>Median</th><th>p95</th><th>p99</th></tr></thead><tbody>
+{% for p in metrics.probes %}<tr{% if p.selected %} class="sel"{% endif %}><td>{% if p.id.is_empty() || metrics.regions.is_empty() %}<strong>{{ p.name }}</strong>{% else %}<a href="?range={{ metrics.range }}&amp;probe={{ p.id }}"><strong>{{ p.name }}</strong></a>{% endif %}</td><td class="num">{{ p.checks }}</td><td class="num">{{ p.uptime }}</td><td class="sparkcell">{{ p.spark|safe }}</td><td class="num">{{ p.p50 }}</td><td class="num">{{ p.p95 }}</td><td class="num">{{ p.p99 }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+</div>
+{% if let Some(u) = heartbeat_url %}<div class="card"><div class="card-head">{{ "refresh"|icon }}<h3>Ping URL</h3>{% if can_edit %}<form method="post" action="/admin/monitors/{{ m.id }}/heartbeat-token" class="end" data-confirm="Create a new ping URL?" data-confirm-detail="The current URL stops working immediately; update your job first." data-confirm-label="Create new URL"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="sm">{{ "refresh"|icon }}New URL</button></form>{% endif %}</div>
+<pre data-copy>{{ u }}</pre>
+<p class="hint">Call it when the job succeeds, for example <code>curl -fsS -m 10 --retry 3 {{ u }}</code>. Call <code>{{ u }}/fail</code> to report a failure right away.</p></div>{% endif %}
+<div class="split">
+{% if m.def.kind != yasp_model::MonitorKind::Heartbeat %}<section>
+<h2>{{ "radar"|icon }}Runs on</h2>
+<form method="post" action="/admin/monitors/{{ m.id }}/probes"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<div class="checklist">{% for p in probes %}<label class="check"><input type="checkbox" name="probe" value="{{ p.id }}"{% if p.checked %} checked{% endif %}{% if !can_edit %} disabled{% endif %}><span>{{ p.name }}{% if p.unable %}<small>can't run {{ kind_label }} checks</small>{% endif %}</span></label>{% else %}<p class="hint">No probes.</p>{% endfor %}</div>
+{% if can_edit %}<div class="actions"><button class="sm">{{ "check"|icon }}Save probes</button></div>{% endif %}</form>
+</section>{% endif %}
+<section>
+<h2>{{ "bell"|icon }}Alerts go to</h2>
+<form method="post" action="/admin/monitors/{{ m.id }}/channels"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+{% if channels.is_empty() %}<div class="empty"><p>No alert channels yet{% if nav.role == yasp_model::Role::Admin %}. <a href="/admin/notifications">Add one</a>{% endif %}.</p></div>{% else %}
+<div class="checklist">{% for c in channels %}<label class="check"><input type="checkbox" name="channel" value="{{ c.id }}"{% if c.checked %} checked{% endif %}{% if !can_edit %} disabled{% endif %}><span>{{ c.name }}</span></label>{% endfor %}</div>
+<p class="field-note">If none is selected, every enabled channel is alerted.</p>
+{% if can_edit %}<div class="actions"><button class="sm">{{ "check"|icon }}Save alerts</button></div>{% endif %}{% endif %}</form>
+{% if !escalate_to.is_empty() %}<form method="post" action="/admin/monitors/{{ m.id }}/escalation" class="escalate"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<h3>{{ "megaphone"|icon }}If nobody acknowledges</h3>
+<label for="esc-after" style="margin-top:.4rem">Escalate after</label><select id="esc-after" name="after"{% if !can_edit %} disabled{% endif %}>{% for (v, l) in [(0, "Never"), (5, "5 minutes"), (10, "10 minutes"), (15, "15 minutes"), (30, "30 minutes"), (60, "1 hour")] %}<option value="{{ v }}"{% if escalate_after == *v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+<div class="checklist" style="margin-top:.6rem">{% for c in escalate_to %}<label class="check"><input type="checkbox" name="escalate" value="{{ c.id }}"{% if c.checked %} checked{% endif %}{% if !can_edit %} disabled{% endif %}><span>{{ c.name }}</span></label>{% endfor %}</div>
+<p class="field-note">These channels get a second alert if the first goes unacknowledged. Alerts carry an Acknowledge link.</p>
+{% if can_edit %}<div class="actions"><button class="sm">{{ "check"|icon }}Save escalation</button></div>{% endif %}</form>{% endif %}
+</section></div>
+<div id="live-results" data-live><h2>{{ "history"|icon }}Recent results</h2>
+{% if results.is_empty() %}<div class="empty"><p>No results yet. The first check runs within one interval.</p></div>{% else %}
+<table><thead><tr><th>Time</th><th>Probe</th><th>Outcome</th><th class="end">Duration</th><th>Detail</th></tr></thead><tbody>
+{% for r in results %}<tr><td class="mono">{{ r.when }}</td><td>{{ r.probe }}</td><td><span class="s {{ r.outcome }}">{{ r.outcome|human }}</span></td><td class="num end">{{ r.duration_ms }} ms</td><td class="hint">{{ r.detail }}</td></tr>{% endfor %}
+</tbody></table>{% endif %}</div>
+{% endblock %}

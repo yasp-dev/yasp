@@ -1,0 +1,23 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/monitors">Monitors</a>{{ "right"|icon }}<span>{% if editing %}Edit{% else %}New{% endif %}</span></p>
+<h1>{{ title }}</h1>
+<div data-modal-body>
+{% if !editing %}
+<div class="tiles kinds" role="group" aria-label="What should yasp watch?">
+<a class="tile" data-modal href="/admin/monitors/new?kind=http"{% if f.kind == "http" %} aria-current="true"{% endif %}>{{ "globe"|icon }}<b>Website or API</b><span>Requests a URL, checks the answer</span></a>
+<a class="tile" data-modal href="/admin/monitors/new?kind=tcp"{% if f.kind == "tcp" %} aria-current="true"{% endif %}>{{ "plug"|icon }}<b>Server port</b><span>Database, mail, any TCP service</span></a>
+<a class="tile" data-modal href="/admin/monitors/new?kind=tls"{% if f.kind == "tls" %} aria-current="true"{% endif %}>{{ "lock"|icon }}<b>SSL certificate</b><span>Warns before it expires</span></a>
+<a class="tile" data-modal href="/admin/monitors/new?kind=dns"{% if f.kind == "dns" %} aria-current="true"{% endif %}>{{ "dns"|icon }}<b>DNS record</b><span>Resolves and compares answers</span></a>
+<a class="tile" data-modal href="/admin/monitors/new?kind=icmp"{% if f.kind == "icmp" %} aria-current="true"{% endif %}>{{ "zap"|icon }}<b>Ping</b><span>Hosts and network gear</span></a>
+<a class="tile" data-modal href="/admin/monitors/new?kind=statuspage"{% if f.kind == "statuspage" %} aria-current="true"{% endif %}>{{ "layers"|icon }}<b>Third-party service</b><span>Another company's status page</span></a>
+<a class="tile" data-modal href="/admin/monitors/new?kind=heartbeat"{% if f.kind == "heartbeat" %} aria-current="true"{% endif %}>{{ "refresh"|icon }}<b>Scheduled job</b><span>Your cron job pings yasp</span></a>
+</div>{% endif %}
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+<form method="post" action="{{ action }}" class="card">
+{% include "admin/monitor_fields.html" %}
+<div class="actions"><button class="primary">{{ "check"|icon }}{% if editing %}Save{% else %}Start monitoring{% endif %}</button>{% if !editing %}<a class="btn ghost" href="/admin/monitors">Cancel</a>{% endif %}</div>
+</form>
+</div>
+{% endblock %}

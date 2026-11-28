@@ -1,0 +1,46 @@
+{% extends "admin/base.html" %}
+{% block title %}Enroll {{ name }}{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/probes">Probes</a>{{ "right"|icon }}<span>{{ name }}</span></p>
+<h1>Start {{ name }}</h1>
+<p class="warnbox">{{ "key"|icon }}<span>This token is shown once. It works for 24 hours and only for one probe.</span></p>
+<label>Enrollment token</label>
+<pre data-copy>{{ token }}</pre>
+<label>Run it</label>
+<div class="tabs">
+<input type="radio" name="how" id="how-docker" checked><input type="radio" name="how" id="how-compose"><input type="radio" name="how" id="how-bin"><input type="radio" name="how" id="how-systemd">
+<nav class="tab-list" aria-label="How to run it"><label for="how-docker">Docker</label><label for="how-compose">Compose</label><label for="how-bin">Binary</label><label for="how-systemd">systemd</label></nav>
+<div class="tab-panel"><pre data-copy>docker run -d --name yasp-probe --restart unless-stopped -v yasp-probe:/data \
+  -e YASP_PROBE_CENTER={{ center }} -e YASP_PROBE_TOKEN={{ token }} \
+  -e YASP_PROBE_DATA_DIR=/data ghcr.io/yasp-dev/yasp-probe</pre></div>
+<div class="tab-panel"><pre data-copy>services:
+  yasp-probe:
+    image: ghcr.io/yasp-dev/yasp-probe
+    restart: unless-stopped
+    environment:
+      YASP_PROBE_CENTER: {{ center }}
+      YASP_PROBE_TOKEN: {{ token }}
+      YASP_PROBE_DATA_DIR: /data
+    volumes:
+      - yasp-probe:/data
+volumes:
+  yasp-probe: {}</pre></div>
+<div class="tab-panel"><pre data-copy>yasp-probe --center {{ center }} --token {{ token }} --data-dir /var/lib/yasp-probe</pre></div>
+<div class="tab-panel"><pre data-copy># /etc/systemd/system/yasp-probe.service
+[Unit]
+Description=yasp probe
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/yasp-probe --center {{ center }} --token {{ token }} --data-dir /var/lib/yasp-probe
+DynamicUser=yes
+StateDirectory=yasp-probe
+Restart=always
+
+[Install]
+WantedBy=multi-user.target</pre></div>
+</div>
+<p class="hint">The token is only needed on first start; afterwards the probe keeps its own credential in its data directory.</p>
+<div class="actions"><a class="btn primary" href="/admin/probes">{{ "check"|icon }}Done</a></div>
+{% endblock %}

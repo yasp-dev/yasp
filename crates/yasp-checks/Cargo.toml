@@ -1,0 +1,30 @@
+[package]
+name = "yasp-checks"
+description = "Check executors (HTTP, TCP, DNS, ICMP, TLS expiry) used by yasp-probe and the embedded local probe."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+hickory-resolver.workspace = true
+ipnet.workspace = true
+reqwest.workspace = true
+rustls.workspace = true
+rustls-platform-verifier.workspace = true
+surge-ping.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tracing.workspace = true
+url.workspace = true
+yasp-model.workspace = true
+yasp-proto.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+
+[lints]
+workspace = true

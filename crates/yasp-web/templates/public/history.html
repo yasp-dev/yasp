@@ -1,0 +1,7 @@
+{% extends "public/base.html" %}
+{% block title %}{{ "Incident history"|t }} · {{ l.page_name }}{% endblock %}
+{% block main %}
+<h1 class="page-title">{{ month_text }}</h1>
+<nav class="pager" aria-label="{{ "Months"|t }}"><a href="{{ l.root }}/history?month={{ prev }}">{{ "Earlier: {0}"|tf(prev) }}</a>{% if let Some(n) = next %}<a href="{{ l.root }}/history?month={{ n }}">{{ "Later: {0}"|tf(n) }}</a>{% endif %}</nav>
+<div class="log">{% for i in incidents %}{% include "public/incident_card.html" %}{% else %}<p class="empty">{{ "No incidents or maintenance this month."|t }}</p>{% endfor %}</div>
+{% endblock %}

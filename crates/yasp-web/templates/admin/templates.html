@@ -1,0 +1,12 @@
+{% extends "admin/base.html" %}
+{% block title %}Templates{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/incidents">Incidents</a>{{ "right"|icon }}<span>Templates</span></p>
+<div class="pagehead"><h1>Templates</h1><div class="actions"><a class="btn" href="/admin/templates/new?kind=maintenance" data-modal data-wide>{{ "calendar"|icon }}Maintenance template</a><a class="btn primary" href="/admin/templates/new" data-modal data-wide>{{ "plus"|icon }}Incident template</a></div></div>
+<p class="lead">Write the messages you post again and again once: a database failover, a payment provider outage, the monthly upgrade. The composer fills them in with one click.</p>
+{% if lines.is_empty() %}<div class="empty">{{ "file"|icon }}<strong>No templates yet</strong><p>Start with the incident you post most often.</p><div class="actions"><a class="btn primary" href="/admin/templates/new" data-modal data-wide>{{ "plus"|icon }}New template</a></div></div>{% else %}
+<table class="hover"><thead><tr><th>Name</th><th>For</th><th>Title it fills in</th><th></th></tr></thead><tbody>
+{% for t in lines %}<tr><td><a href="/admin/templates/{{ t.id }}" data-modal data-wide>{{ t.name }}</a></td><td>{% if t.kind == "maintenance" %}{{ "calendar"|icon }} Maintenance{% else %}{{ "alert"|icon }} Incident{% endif %}</td><td class="hint">{{ t.title }}</td>
+<td class="end"><div class="actions"><a class="btn sm" href="/admin/{% if t.kind == "maintenance" %}maintenance{% else %}incidents{% endif %}/new?template={{ t.id }}">Use{{ "right"|icon }}</a><form method="post" action="/admin/templates/{{ t.id }}/delete" class="inline" data-confirm="Delete the {{ t.name }} template?" data-confirm-label="Delete template"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="danger sm icon-only" aria-label="Delete {{ t.name }}">{{ "trash"|icon }}</button></form></div></td></tr>{% endfor %}
+</tbody></table>{% endif %}
+{% endblock %}

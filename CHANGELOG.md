@@ -1,0 +1,113 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+- Enterprise features:
+  - Audit log of every dashboard, API, CLI and system change, searchable, with CSV export; a Users screen (roles, local grants, disable, sign out everywhere, self-lockout protection).
+  - API tokens (hashed, role-scoped, expiring, revocable, rate-limited), REST API v1 with an OpenAPI 3.1 document, and a Statuspage-compatible public API v2 per page.
+  - Config export/import with a dry-run preview, `yasp config export|import`, `yasp backup|restore`.
+  - Alert channels for Slack, Microsoft Teams, Discord, Telegram, ntfy, PagerDuty and Opsgenie; alert episodes with acknowledgement and escalation steps.
+  - SLA targets per component and monthly uptime reports (printable and CSV).
+  - Retention settings, privacy export/erase for subscribers, and third-party status monitors that follow another service's Statuspage API.
+  - Several status pages: each with its own components, address (`/p/{id}` or a custom domain), branding, search settings, visibility and subscribers; incidents appear on every page showing an affected component. The Components screen arranges each page separately.
+  - Private pages can be limited to identity-provider groups (from the sign-in claim or SCIM); admins always get in.
+  - Built-in HTTPS: certificate files and/or automatic certificates over ACME (Let's Encrypt, ZeroSSL, step-ca…) for the base host and every custom domain, chosen by SNI, renewed with a third of their lifetime left, stored encrypted in the database so backups and standbys have them. Port 80 answers HTTP-01 challenges and redirects to HTTPS. HTTP/2 included.
+  - Translations: the status page and its subscription pages in English, German, Spanish, French, Japanese and Brazilian Portuguese, including dates, plurals and push prompts. Each page picks a language or follows the visitor's browser. Catalogs are plain text files; a test fails when a language misses a string. Config export/import now covers every page (address, domain, language, components, access groups).
+  - OpenTelemetry trace export over OTLP/HTTP, configured with the standard `OTEL_*` variables.
+  - Signed releases: CycloneDX SBOMs, keyless cosign signatures, SLSA build provenance, and signed images with SBOM and provenance attestations. See `docs/verifying-releases.md`.
+  - A Terraform/OpenTofu provider (`integrations/terraform-provider-yasp`) with `yasp_monitor` and `yasp_component` resources.
+  - High-availability guide; ACME challenges are shared through the database so any instance behind a load balancer can answer them; the external dead-man's switch (`self_monitor.heartbeat_url`) now actually pings, from the leader only.
+  - SCIM 2.0 provisioning at `/scim/v2` (Users and Groups, filters, PATCH in Okta and Entra ID dialects), authenticated with an admin API token. SCIM groups count for role mapping and page access; a user's first sign-in claims their provisioned account by verified email; deprovisioning ends sessions. Every change is audited.
+- Monitor pages: response-time chart (median line, median-to-p95 band, outcome strip, hover readouts) over 1 h / 24 h / 7 d / 30 d, uptime, p50/p95/p99, failures, and a per-probe breakdown.
+- Live overview: monitors sorted by trouble with 24-hour sparklines, uptime and average latency (aggregated in SQL), fleet KPIs, refreshed every 10 s while the tab is visible. Pages stay fully usable without JavaScript.
+- Certificate monitoring: every HTTPS monitor records its certificate's expiry and turns degraded inside a warning window (14 days by default); the monitor page shows the days left.
+- New check types: SSL certificate (verified handshake on any port), DNS record (any type, system or custom resolver, expected values) and ping (ICMP, with capability detection: a probe only advertises it when it can open a ping socket, and the dashboard explains how to enable it).
+- Default branding: the yasp logo, in light and dark variants, on pages without a logo of their own and in the dashboard.
+- The demo seeds 30 days of synthetic check results so charts have something to show.
+
+- Cargo workspace scaffold, with crates for the command center, probe, engine, DB, web, notifications, checks, protocol, model and crypto.
+- `yasp-db`: SQLite/Postgres connection defaults, locked all-or-nothing migrations with a newer-schema guard, the first migration (`meta`, `leader_lease`), and the single-active-instance lease.
+- `yasp migrate` and `yasp version` commands.
+- CI: fmt, clippy, tests on SQLite and Postgres 15/17, cargo-deny, and a probe dependency guard.
+- `yasp-model`: typed UUIDv7 ids, the status vocabulary (Statuspage-compatible strings), check specs for HTTP/TCP/DNS/ICMP/TLS with validation, run schedules, damping thresholds and quorum rules.
+- `yasp-proto`: probe protocol v1 messages, limits and headers, golden wire-format tests, and NTP-style clock-offset estimation.
+- `yasp-engine`: pure state engine covering per-probe damping, freshness and late-result handling, multi-probe quorum, component status precedence, the page banner, and uptime/bar maths. It has a scenario DSL (`tests/scenarios/*.scn`) and property tests.
+- `yasp-db`: the core schema (32 tables for settings, identity, probes, monitors, engine state, components, pages, incidents and the outbox), with per-backend schema snapshots, plus repositories for probes, monitors, components, engine state and intervals, check results (deduplicated by probe and seq) and outbox events. Multi-statement writes are atomic and nest inside callers' transactions.
+- `yasp-crypto`: a keyring with per-purpose HKDF subkeys, XChaCha20-Poly1305 envelopes bound to their row and purpose, a key-check value, truncatable MACs, random prefixed tokens and SHA-256 credential hashing.
+- Encryption at rest: a `secrets` repository with key rotation and a startup key check. Sensitive HTTP check headers are encrypted, blanked in stored specs, and revealed only for probe assignments.
+- `yasp keys generate`.
+- `yasp serve`: loads config from `yasp.toml` plus `YASP_*` env (unknown keys rejected, secrets redacted), migrates, verifies the encryption key, holds or waits for the leader lease (a standby serves read-only and takes over on release or expiry), and shuts down gracefully on SIGTERM.
+- `/healthz`, `/readyz` (database and leader status) and `/metrics` (OpenMetrics, optional bearer token, per-route latency).
+- `yasp check-config`.
+- Dashboard sign-in with OpenID Connect: Authorization Code + PKCE, ID-token verification with an RS256/ES256/EdDSA allowlist, lazy cached discovery (an IdP outage doesn't block startup), role mapping from a claim, verified-email or claim bootstrap admins, and local grants. Sessions store only a hash of the cookie (12 h idle, 7 days absolute). Unsafe dashboard requests need same-origin evidence plus a per-session CSRF token. `__Host-` cookies are used over HTTPS.
+- `yasp admin grant|revoke|list` for lockout recovery.
+- Outbound HTTPS uses rustls with the `ring` provider only (shared with sqlx); aws-lc-rs is not in the build.
+- `yasp-checks`: HTTP and TCP checks with retries, a degraded threshold, and inconclusive results when the probe's own network is down (local errors or dead canaries). They use fresh connections and fresh DNS every run, and a connect-time network policy denies private, loopback, link-local and metadata addresses by default, covering IP literals, DNS answers and every redirect hop.
+- `yasp-probe` scheduler: stable per-monitor jitter, drift-free intervals, an expedited 20 s recheck after a failure, and assignment reconciliation that keeps unchanged monitors on their rhythm.
+- Probe protocol v1, end to end. Center side:
+  - `/probe/v1` enroll (single-use 24 h tokens), bearer credentials stored as hashes, protocol gating (426), and a server-time header;
+  - long-poll assignments (capability-filtered, secrets revealed in memory only);
+  - result ingest with clock-offset correction, late flags and seq dedupe.
+- Probe side: the agent enrolls once (credential file 0600), reports clock offset and capabilities, queues results with gap markers, uploads with backoff, flushes on shutdown, and exits on revocation. Seqs keep increasing across restarts. The optimised probe binary is about 4 MB.
+- The embedded local probe runs on the leader using the same code paths.
+- `yasp probe create|token|revoke|list`.
+- Engine actor (leader only): reads stored results past a persisted cursor and applies them to the pure engine, with probe online/offline status and a 2-minute startup grace. In one transaction per step it persists probe tracks, monitor transitions, component status (with overrides, open incidents and maintenance) and interval rows, plus `monitor.down|recovered|degraded` outbox events. New or re-assigned monitors are picked up as soon as their first result arrives.
+- Heartbeat monitors: each gets a 128-bit token (hashed for lookup, encrypted for display, rotatable). `GET|POST|HEAD /hb/{token}` records a ping and `/hb/{token}/fail` a failure, limited to 1/s per token. The engine records a missed window (period + grace) as `down`, and doesn't count misses until one period after startup.
+- Public status page (default page). It shows:
+  - the banner, then components with current status (glyph plus text), 90-day bars in the page timezone, and floored uptime;
+  - active incidents, maintenance and the past 7 days.
+
+  Pages:
+  - incident permalinks, monthly history, and per-component day pages that every bar links to, so it all works without JavaScript;
+  - Markdown sanitised (ammonia);
+  - strong ETags with 304s, and security headers (CSP, nosniff, referrer and permissions policies, COOP) on every response;
+  - 20 components with 90 days of history come to about 4 KB brotli.
+- Incidents and maintenance repository: drafts, publishing, the update timeline, edits without re-notifying, backfills, incident-scoped component status, and outbox events with rendered snapshots. Maintenance starts and completes on schedule.
+- Dashboard (`/admin`): server-rendered forms that work without JavaScript, with role gating (viewer, editor, admin). It covers:
+  - an overview;
+  - monitors: HTTP/TCP/heartbeat forms, encrypted secret headers that stay blank when kept, probe assignment, recent results, and heartbeat ping URLs with rotation;
+  - components with monitor links;
+  - incidents: composer with per-component status, drafts and publishing, timeline updates;
+  - maintenance scheduling in any timezone;
+  - probes: enrollment token with copy-paste commands, network allowlist, revocation.
+- Debug builds keep line tables only (dependencies have no debug info), which shrinks `target/` from about 60 GB to about 4 GB.
+- Operator alerts. Outbox events fan out to deliveries (idempotent; muted during maintenance; `degraded` alerts are opt-in). Workers claim with the portable single-statement claim and retry with exponential backoff and jitter (8 attempts or 24 h; `Retry-After` honoured). 4xx, SMTP 5xx and network-policy refusals are permanent, and stale claims are requeued.
+  - Webhooks are signed (`Yasp-Signature: t=…,v1=HMAC-SHA256`) and sent through the network policy (`server.outbound_allow` opens private targets).
+  - Email goes over SMTP (lettre, rustls/ring, STARTTLS required).
+  - Dashboard: alert channels with "send test", SMTP settings with a test email, per-monitor channel selection, and a send log with retry.
+- Tech-brutalist redesign of the status page and dashboard, light and dark only.
+  - Status page: a full-bleed, signal-coloured status block with very large type; exposed-grid component rows with barcode-dense 90-day bars; a coloured square plus a word for every status; incident logs with timestamps in a ruled gutter; overall 90-day uptime in the header.
+  - Dashboard: an ink sidebar, a key-figures strip on each page, thick-ruled tables, and rectangular controls that invert on hover.
+- Branding: page name, description, timezone, accent colour (links, focus, top stripe) and logo upload (PNG/JPEG/WebP/GIF/SVG up to 512 KB, type checked by content, SVG served sandboxed). Logos are stored in the database, so backups are complete.
+- Atom and RSS feeds (site-wide and per component) with stable `tag:` entry IDs.
+- Docker images (static musl, distroless, non-root; about 24 MB and 6.5 MB), a compose demo, systemd units, and a tag-triggered release workflow (amd64/arm64 binaries, SHA256SUMS, GHCR images).
+- `yasp demo-seed`, and `cargo xtask dev-idp` (local OIDC provider, development only).
+
+- **Subscribers.** Visitors choose "Get updates" on the status page and subscribe by email (with a confirmation link) or with browser notifications (Web Push, no email needed), to the whole page or to chosen components. Every email has a one-click unsubscribe (RFC 8058) and a link to change what you follow; mails about one incident thread together. The form limits sign-ups per network, has a hidden field that catches bots, sends at most three mails per address a day, and never reveals who is subscribed. Unconfirmed addresses are deleted after 48 hours, and an address that fails three times in a row is paused until an admin resumes it.
+- **Undo before subscribers hear about it.** Subscriber notifications wait 30 seconds (configurable, 0 to 120). The incident page shows "Notifying N subscribers in 25 s · Undo".
+- **Subscribers dashboard page**: counts, search, CSV export, removal, and the subscription settings.
+- **Automatic incidents.** When monitors find a component down, yasp drafts an incident (or publishes it, per component). Outages that start within 10 minutes share one incident, a component failing again within 30 minutes reopens it, and once everything has been fine for two minutes it resolves itself. A draft that recovers before anyone publishes it is dropped. Once a person posts an update, people decide when it's over.
+- **Set a component's status by hand** for 1 hour, 4 hours, 24 hours or until cleared, with a reason. It wins over monitors, incidents and maintenance, and the component shows "Manual" in the dashboard.
+- **Incident and maintenance templates**: save the messages you post often and start the composer from one with a click.
+- **Component groups**: headings on the status page with the combined status of their components. A group can start collapsed and opens by itself while something in it is wrong.
+- **Private status pages**: only people who can sign in to the dashboard see them; feeds and subscriptions are off while private.
+- **Light and dark switch** on the status page and in the dashboard (light, dark, or follow the system), remembered per browser, with no flash on load.
+- **Redesigned dashboard**: icons throughout; custom inputs, selects, switches, checkboxes and segmented choices; modals for quick forms and confirmations; toasts; a command palette (Ctrl/⌘ K or /) to jump to any page, monitor or component; keyboard shortcuts (press ?); copy buttons on tokens and URLs; filters on long lists; empty states that say what to do next.
+- Drafts can be deleted.
+- **Drag-and-drop layout** on the Components page: drag components to reorder them or move them between groups, and drag group headings to reorder groups. The arrow keys on a row's handle do the same. The status page follows the order.
+- **Public response-time chart**, per component (off by default): 24 hours of how fast its monitors answer, with hover details. Monitor names and addresses stay private.
+- **Search and sharing settings**: show or hide the page in search results, a custom title, the description, a link-preview image and a favicon, with live previews of the search result and the shared-link card. The page now has Open Graph and Twitter tags, a canonical link, `robots.txt` and `sitemap.xml`.
+- **More modals**: adding and editing monitors (including switching the monitor type), adding components, alert channels, email settings, templates, and editing a posted update (shown as edited; nobody is notified again).
+- Components show a warning in the dashboard when none of their monitors are reporting, and the monitor list shows each monitor's live state.
+
+### Changed
+- A check's reported duration is now its final attempt, so retry waits never count as response time.
+- Statuses read as words ("Major outage") everywhere in the dashboard.
+- The dashboard stylesheet and scripts are separate cached files instead of being inlined in every page.
+- The status page uses spacing instead of rules between components and groups, and the colour key moved below the list.
+- Bar and chart tooltips are one shared popover that stays put while the page scrolls and glides between bars.

@@ -1,0 +1,82 @@
+//! Private status pages (plan §8.5): only signed-in dashboard users (any role) see them, or,
+//! when the page names allowed groups, admins and members of those groups.
+//! Everyone else is sent to sign in and comes back to the page they asked for. Feeds and
+//! subscriptions are off, and responses are never stored by shared caches.
+
+use axum::extract::{Request, State};
+use axum::http::{HeaderValue, StatusCode, header};
+use axum::middleware::Next;
+use axum::response::{IntoResponse, Redirect, Response};
+
+use crate::AppState;
+
+/// Guards the public page routes when the page is private.
+pub(crate) async fn guard(State(st): State<AppState>, req: Request, next: Next) -> Response {
+    let page = match crate::public::load_page(&st).await {
+        Ok(p) => p,
+        Err(r) => return r,
+    };
+    if !page.private {
+        return next.run(req).await;
+    }
+    let path = req.uri().path().to_owned();
+    // feeds, subscriptions and the Statuspage API don't exist for a private page
+    let tail = path
+        .strip_prefix(&crate::public::current().map(|c| c.root).unwrap_or_default())
+        .unwrap_or(&path)
+        .to_owned();
+    if tail.ends_with(".atom")
+        || tail.ends_with(".rss")
+        || ["/api/v2/", "/subscribe", "/s/", "/push/"]
+            .iter()
+            .any(|p| tail.starts_with(p))
+    {
+        return crate::public_not_found();
+    }
+    let Some(auth) = st.auth.as_ref() else {
+        return crate::pages::page(
+            StatusCode::FORBIDDEN,
+            "This status page is private",
+            "Sign-in isn't configured on this server, so nobody can see it.",
+        );
+    };
+    match crate::auth::session::current_user(&st, auth, req.headers()).await {
+        Ok(Some(user)) => {
+            // a page limited to some groups: admins, and members of one of them
+            if !page.allowed_groups.is_empty() && user.role != yasp_model::Role::Admin {
+                let mine = match yasp_db::repo::users::groups(&st.db, user.user_id).await {
+                    Ok(g) => g,
+                    Err(e) => return crate::auth::internal_error(e),
+                };
+                if !page.allowed_groups.iter().any(|g| mine.contains(g)) {
+                    return crate::pages::page(
+                        StatusCode::FORBIDDEN,
+                        "You don't have access to this status page",
+                        "It's limited to some groups in your identity provider. Ask an admin to add you to one of them.",
+                    );
+                }
+            }
+        }
+        Ok(None) => {
+            let back = req
+                .uri()
+                .path_and_query()
+                .map_or("/", |p| p.as_str())
+                .to_owned();
+            let q: String = url::form_urlencoded::Serializer::new(String::new())
+                .append_pair("return_to", &back)
+                .finish();
+            return Redirect::to(&format!("/admin/login?{q}")).into_response();
+        }
+        Err(r) => return r,
+    }
+    let mut res = next.run(req).await;
+    let h = res.headers_mut();
+    h.insert(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("private, no-store"),
+    );
+    h.insert("x-robots-tag", HeaderValue::from_static("noindex"));
+    h.remove(header::ETAG);
+    res
+}

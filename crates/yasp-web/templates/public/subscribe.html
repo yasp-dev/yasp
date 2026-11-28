@@ -1,0 +1,85 @@
+{% extends "public/base.html" %}
+{% block title %}{% if view == "manage" %}{{ "Your subscription"|t }}{% else if view == "bye" %}{{ "Unsubscribed"|t }}{% else %}{{ "Get updates"|t }}{% endif %} · {{ l.page_name }}{% endblock %}
+{% block main %}
+<style>
+.sub{max-width:44rem;padding-bottom:2rem}.sub .page-title{margin-bottom:.75rem}.lede{font-size:1.15rem;max-width:46ch;margin:0 0 2rem}
+.box{border:3px solid var(--rule);background:var(--cell);padding:1.5rem;margin:0 0 1.5rem}.box h2{border:0;padding:0;margin:0 0 .35rem;display:flex;align-items:center;gap:.6rem}.box h2 svg{width:1.3rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:square}
+.box>p{margin:.25rem 0 1rem;color:var(--mute)}
+.fl{display:block;font-weight:800;font-size:.9rem;margin:1rem 0 .35rem}
+.in{display:block;width:100%;font:inherit;padding:.65rem .8rem;border:2px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:0;min-height:2.9rem}
+.in:focus{outline:0;box-shadow:4px 4px 0 var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:.5rem;font:600 .9rem var(--mono);text-transform:uppercase;letter-spacing:.04em;padding:.7rem 1.2rem;border:2px solid var(--rule);background:var(--ink);color:var(--bg);cursor:pointer;margin-top:1.25rem;text-decoration:none;transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:3px 3px 0 0 var(--bg),3px 3px 0 2px var(--ink)}.btn.alt{background:transparent;color:var(--ink)}.btn.alt:hover{box-shadow:3px 3px 0 0 var(--ink)}.btn.bad{background:var(--m);color:var(--on,#161616)}
+.btn:focus-visible,.in:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.opts{display:grid;gap:0;border:2px solid var(--rule);background:var(--bg);margin-top:.35rem}
+.opt{display:flex;align-items:center;gap:.7rem;padding:.65rem .8rem;border-top:1px solid color-mix(in srgb,var(--ink) 25%,transparent);font-weight:600;cursor:pointer}.opt:first-child{border-top:0}
+.opt input{appearance:none;width:1.15rem;height:1.15rem;border:2px solid var(--rule);margin:0;flex:none;background:var(--bg)}.opt input[type=radio]{border-radius:50%}
+.opt input:checked{background:var(--ink);box-shadow:inset 0 0 0 3px var(--bg)}
+.comps{display:none;margin:.5rem 0 0 1.85rem}.box:has(input[value=components]:checked) .comps{display:block}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.small{font-size:.85rem;color:var(--mute);margin:.75rem 0 0}
+.msg{border:3px solid var(--rule);padding:.85rem 1rem;font-weight:700;margin:0 0 1.5rem}.msg.ok{background:var(--o);color:#000}.msg.err{background:var(--m);color:#000}
+#push{display:none}.js #push.ready{display:block}.pstate{font-weight:700;margin:.75rem 0 0}
+.feeds{display:flex;gap:1rem;flex-wrap:wrap;font-weight:700}
+</style>
+<div class="sub">
+{% if view == "form" %}
+<h1 class="page-title">{{ "Get updates"|t }}</h1>
+<p class="lede">{{ "Hear about incidents, maintenance and recoveries as soon as they're posted."|t }}</p>
+{% if let Some(e) = error %}<p class="msg err" role="alert">{{ e }}</p>{% endif %}
+<form class="box" method="post" action="{{ l.root }}/subscribe">
+<h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM2 6l10 7 10-7"/></svg>{{ "Email"|t }}</h2>
+<p>{{ "We send a confirmation link first. Every email has a one-click unsubscribe."|t }}</p>
+<label class="fl" for="email">{{ "Email address"|t }}</label><input class="in" id="email" name="email" type="email" required autocomplete="email" value="{{ email }}" placeholder="you@example.com">
+<label class="hp" aria-hidden="true">{{ "Leave this empty"|t }} <input name="website" tabindex="-1" autocomplete="off"></label>
+{% if comps.len() > 1 %}<span class="fl">{{ "What to follow"|t }}</span>
+<div class="opts"><label class="opt"><input type="radio" name="scope" value="page"{% if whole_page %} checked{% endif %}>{{ "Everything on this page"|t }}</label><label class="opt"><input type="radio" name="scope" value="components"{% if !whole_page %} checked{% endif %}>{{ "Only some components"|t }}</label></div>
+<div class="comps"><div class="opts">{% for c in comps %}<label class="opt"><input type="checkbox" name="component" value="{{ c.id }}"{% if c.checked %} checked{% endif %}>{{ c.name }}</label>{% endfor %}</div></div>{% endif %}
+<button class="btn">{{ "Subscribe"|t }}</button>
+</form>
+{% if let Some(k) = vapid %}<section class="box" id="push" data-key="{{ k }}" data-root="{{ l.root }}" data-t-on="{{ "Turn on notifications"|t }}" data-t-off="{{ "Turn off notifications"|t }}" data-t-active="{{ "Notifications are on for this browser."|t }}" data-t-blocked="{{ "Notifications are blocked for this site. Allow them in your browser's site settings."|t }}" data-t-ios="{{ "On iPhone and iPad, add this page to your Home Screen first (Share, then Add to Home Screen), then open it from there."|t }}" data-t-none="{{ "This browser can't show notifications from websites."|t }}" data-t-failed="{{ "That didn't work: {0}"|t }}" data-t-retry="{{ "try again"|t }}">
+<h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17v-7a6 6 0 0 1 12 0v7l2 2H4zM10 22h4"/></svg>{{ "Browser notifications"|t }}</h2>
+<p>{{ "Get a notification on this device, even when this page is closed. No email needed."|t }}</p>
+<button type="button" class="btn" data-push>{{ "Turn on notifications"|t }}</button>
+<p class="pstate" role="status" aria-live="polite"></p>
+</section>{% endif %}
+<section class="box"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9M4 19h1"/></svg>{{ "Feeds"|t }}</h2><p>{{ "For feed readers and chat integrations."|t }}</p><div class="feeds"><a href="{{ l.root }}/feed.atom">{{ "Atom feed"|t }}</a><a href="{{ l.root }}/feed.rss">{{ "RSS feed"|t }}</a></div></section>
+{% else if view == "sent" %}
+<h1 class="page-title">{{ "Check your inbox"|t }}</h1>
+<p class="lede">{{ "If the address can receive updates, a confirmation link is on its way. It works for 48 hours."|t }}</p>
+<p class="small">{{ "Nothing arrived? Look in spam, or try again in a few minutes."|t }} <a href="{{ l.root }}/subscribe">{{ "Try again"|t }}</a></p>
+<a class="btn alt" href="{{ l.root }}/">{{ "Back to the status page"|t }}</a>
+{% else if view == "confirm" %}
+<h1 class="page-title">{{ "Confirm your subscription"|t }}</h1>
+<p class="lede">{{ "Send status updates from {0} to {*1}?"|tf2(l.page_name, email) }}</p>
+<form method="post" action="{{ l.root }}/s/confirm/{{ token }}"><button class="btn">{{ "Confirm subscription"|t }}</button></form>
+{% else if view == "manage" %}
+<h1 class="page-title">{{ "Your subscription"|t }}</h1>
+{% if let Some(n) = notice %}<p class="msg ok" role="status">{{ n }}</p>{% endif %}
+{% if let Some(e) = error %}<p class="msg err" role="alert">{{ e }}</p>{% endif %}
+<p class="lede">{{ "Updates from {0} go to {*1}."|tf2(l.page_name, email) }}</p>
+<form class="box" method="post" action="{{ l.root }}/s/manage/{{ token }}">
+<h2>{{ "What to follow"|t }}</h2>
+<div class="opts"><label class="opt"><input type="radio" name="scope" value="page"{% if whole_page %} checked{% endif %}>{{ "Everything on this page"|t }}</label><label class="opt"><input type="radio" name="scope" value="components"{% if !whole_page %} checked{% endif %}>{{ "Only some components"|t }}</label></div>
+<div class="comps"><div class="opts">{% for c in comps %}<label class="opt"><input type="checkbox" name="component" value="{{ c.id }}"{% if c.checked %} checked{% endif %}>{{ c.name }}</label>{% endfor %}</div></div>
+<button class="btn">{{ "Save"|t }}</button>
+</form>
+<form class="box" method="post" action="{{ l.root }}/s/unsubscribe/{{ token }}"><h2>{{ "Unsubscribe"|t }}</h2><p>{{ "Stop all updates and delete this address from {0}."|tf(l.page_name) }}</p><button class="btn bad">{{ "Unsubscribe and delete my data"|t }}</button></form>
+{% else if view == "unsubscribe" %}
+<h1 class="page-title">{{ "Unsubscribe?"|t }}</h1>
+<p class="lede">{{ "Stop status updates from {0} to {*1} and delete the address."|tf2(l.page_name, email) }}</p>
+<form method="post" action="{{ l.root }}/s/unsubscribe/{{ token }}"><button class="btn bad">{{ "Unsubscribe"|t }}</button></form>
+{% else if view == "bye" %}
+<h1 class="page-title">{{ "You're unsubscribed"|t }}</h1>
+<p class="lede">{{ "No more updates will be sent, and the address has been deleted."|t }}</p>
+<a class="btn alt" href="{{ l.root }}/">{{ "Back to the status page"|t }}</a>
+{% else if view == "gone" %}
+<h1 class="page-title">{{ "This link no longer works"|t }}</h1>
+<p class="lede">{{ "It may have expired, or the subscription was already removed."|t }}</p>
+<a class="btn alt" href="{{ l.root }}/subscribe">{{ "Subscribe again"|t }}</a>
+{% else %}
+<h1 class="page-title">{{ "Subscriptions are off"|t }}</h1>
+<p class="lede">{{ "This page doesn't offer email or browser updates. Its feeds still work."|t }}</p><div class="feeds"><a href="{{ l.root }}/feed.atom">{{ "Atom feed"|t }}</a><a href="{{ l.root }}/feed.rss">{{ "RSS feed"|t }}</a></div>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "admin/base.html" %}
+{% block title %}Email delivery{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/notifications">Notifications</a>{{ "right"|icon }}<span>Email</span></p>
+<h1>Email delivery</h1>
+<div data-modal-body>
+<p class="hint">The mail server yasp sends through, for alerts and subscriber emails.</p>
+<form method="post" action="/admin/settings/smtp" class="card"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<label for="preset" style="margin-top:0">Email provider</label><select id="preset" name="preset">{% for (key, label) in presets %}<option value="{{ key }}"{% if *key == preset %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+<div class="smtp-custom"><div class="row"><div><label for="host">SMTP server</label><input id="host" name="host" value="{{ smtp.host }}" placeholder="smtp.example.com"></div>
+<div class="narrow"><label for="port">Port</label><input id="port" name="port" value="{{ smtp.port }}" inputmode="numeric"></div></div>
+<label for="tls">Encryption</label><select id="tls" name="tls">
+<option value="starttls"{% if smtp.tls == yasp_db::repo::settings::SmtpTls::Starttls %} selected{% endif %}>STARTTLS</option>
+<option value="tls"{% if smtp.tls == yasp_db::repo::settings::SmtpTls::Tls %} selected{% endif %}>TLS</option>
+<option value="none"{% if smtp.tls == yasp_db::repo::settings::SmtpTls::None %} selected{% endif %}>None (local relay only)</option></select></div>
+<div class="row"><div><label for="username">Username</label><input id="username" name="username" value="{{ smtp.username.as_deref().unwrap_or_default() }}" autocomplete="off"></div>
+<div><label for="password">Password or API key</label><input id="password" name="password" type="password" autocomplete="off" placeholder="{% if has_password %}stored; leave blank to keep{% endif %}"></div></div>
+{% if has_password %}<label class="check"><input type="checkbox" name="clear_password"><span>Remove the stored password</span></label>{% endif %}
+<label for="from">Send as</label><input id="from" name="from" value="{{ smtp.from }}" placeholder="Acme Status &lt;status@acme.com&gt;" required>
+<div class="actions"><button class="primary">{{ "check"|icon }}Save email settings</button></div></form>
+</div>
+{% endblock %}

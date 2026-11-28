@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="{{ l.lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}{{ l.seo_title }}{% endblock %}</title>
+{% if let Some(d) = l.description %}<meta name="description" content="{{ d }}">{% endif %}
+<meta property="og:title" content="{% block og_title %}{{ l.seo_title }}{% endblock %}">
+<meta property="og:site_name" content="{{ l.page_name }}">
+<meta property="og:type" content="website">
+{% block canonical %}{% endblock %}
+{% if let Some(d) = l.description %}<meta property="og:description" content="{{ d }}">{% endif %}
+{% if let Some(img) = l.og_image %}<meta property="og:image" content="{{ img }}"><meta name="twitter:card" content="summary_large_image">{% else %}<meta name="twitter:card" content="summary">{% endif %}
+{% if l.noindex %}<meta name="robots" content="noindex">{% endif %}
+<link rel="icon" href="{{ l.favicon }}">
+<meta name="color-scheme" content="light dark">
+{% if !l.private %}<link rel="alternate" type="application/atom+xml" title="{{ l.page_name }}" href="{{ l.root }}/feed.atom">
+<link rel="alternate" type="application/rss+xml" title="{{ l.page_name }}" href="{{ l.root }}/feed.rss">{% endif %}
+<script src="/static/theme.js?v={{ l.v }}"></script>
+<link rel="preload" href="/static/chakra-petch-700.woff2?v={{ l.v }}" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/plex-sans-400.woff2?v={{ l.v }}" as="font" type="font/woff2" crossorigin>
+<style>@font-face{font-family:"Chakra Petch";font-weight:600;font-display:swap;src:url(/static/chakra-petch-600.woff2?v={{ l.v }}) format("woff2")}@font-face{font-family:"Chakra Petch";font-weight:700;font-display:swap;src:url(/static/chakra-petch-700.woff2?v={{ l.v }}) format("woff2")}@font-face{font-family:"IBM Plex Sans";font-weight:400;font-display:swap;src:url(/static/plex-sans-400.woff2?v={{ l.v }}) format("woff2")}@font-face{font-family:"IBM Plex Sans";font-weight:600;font-display:swap;src:url(/static/plex-sans-600.woff2?v={{ l.v }}) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-weight:500;font-display:swap;src:url(/static/plex-mono-500.woff2?v={{ l.v }}) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-weight:600;font-display:swap;src:url(/static/plex-mono-600.woff2?v={{ l.v }}) format("woff2")}</style>
+<style>{{ l.css|safe }}</style>
+{% if !l.brand_css.is_empty() %}<style>:root{ {{ l.brand_css|safe }} }</style>{% endif %}
+<script src="/static/public.js?v={{ l.v }}" defer></script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+<a class="brand" href="{{ l.root }}/">{% if let Some(src) = l.logo %}<img src="{{ src }}" alt="">{% else %}<img class="yasp only-light" src="/static/yasp-light.svg?v={{ l.v }}" alt="YASP" width="124" height="30"><img class="yasp only-dark" src="/static/yasp-dark.svg?v={{ l.v }}" alt="YASP" width="124" height="30" loading="lazy">{% endif %}<span>{{ l.page_name }}</span></a>
+<nav aria-label="{{ "Status page"|t }}"><a href="{{ l.root }}/history">{{ "History"|t }}</a>{% if !l.private %}<a href="{{ l.root }}/feed.atom">{{ "Feed"|t }}</a>{% endif %}<button type="button" class="tb" data-theme-cycle aria-label="{{ "Change theme"|t }}"><svg class="ta" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3z"/><path d="M12 3h9v18h-9z" fill="currentColor"/></svg><svg class="tl" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h8v8H8zM12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><svg class="td" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/></svg></button>{% if l.allow_subscribe %}<a class="getup" href="{{ l.root }}/subscribe">{{ "Get updates"|t }}</a>{% endif %}</nav>
+</div></header>
+{% block hero %}{% endblock %}
+<main class="wrap">
+{% block main %}{% endblock %}
+</main>
+<footer><div class="wrap"><a href="{{ l.root }}/history">{{ "Incident history"|t }}</a>{% if !l.private %}<a href="{{ l.root }}/feed.rss">RSS</a>{% endif %}<span>{{ "Last updated"|t }} <time datetime="{{ l.updated_iso }}">{{ l.updated_text }}</time></span></div></footer>
+</body>
+</html>

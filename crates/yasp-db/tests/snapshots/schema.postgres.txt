@@ -1,0 +1,526 @@
+## columns
+alert_channels | id | uuid | NO | NULL
+alert_channels | slug | text | NO | NULL
+alert_channels | name | text | NO | NULL
+alert_channels | kind | text | NO | NULL
+alert_channels | config | jsonb | NO | NULL
+alert_channels | secret_id | uuid | YES | NULL
+alert_channels | enabled | boolean | NO | true
+alert_channels | created_at | bigint | NO | NULL
+alert_episodes | id | uuid | NO | NULL
+alert_episodes | monitor_id | uuid | NO | NULL
+alert_episodes | started_at | bigint | NO | NULL
+alert_episodes | acked_at | bigint | YES | NULL
+alert_episodes | acked_by | uuid | YES | NULL
+alert_episodes | acked_via | text | YES | NULL
+alert_episodes | escalated_at | bigint | YES | NULL
+alert_episodes | resolved_at | bigint | YES | NULL
+api_clients | id | uuid | NO | NULL
+api_clients | oidc_client_id | text | NO | NULL
+api_clients | name | text | NO | NULL
+api_clients | role | text | NO | NULL
+api_clients | created_at | bigint | NO | NULL
+api_clients | last_used_at | bigint | YES | NULL
+api_tokens | id | uuid | NO | NULL
+api_tokens | name | text | NO | NULL
+api_tokens | token_hash | text | NO | NULL
+api_tokens | prefix | text | NO | NULL
+api_tokens | role | text | NO | NULL
+api_tokens | created_by | uuid | YES | NULL
+api_tokens | created_at | bigint | NO | NULL
+api_tokens | expires_at | bigint | YES | NULL
+api_tokens | last_used_at | bigint | YES | NULL
+api_tokens | revoked_at | bigint | YES | NULL
+assets | id | uuid | NO | NULL
+assets | content_type | text | NO | NULL
+assets | sha256 | text | NO | NULL
+assets | bytes | bytea | NO | NULL
+assets | created_at | bigint | NO | NULL
+audit_log | id | bigint | NO | NULL
+audit_log | at | bigint | NO | NULL
+audit_log | actor_kind | text | NO | NULL
+audit_log | actor_id | text | YES | NULL
+audit_log | action | text | NO | NULL
+audit_log | entity_type | text | NO | NULL
+audit_log | entity_id | text | YES | NULL
+audit_log | diff | jsonb | YES | NULL
+audit_log | ip | text | YES | NULL
+check_results | id | bigint | NO | NULL
+check_results | monitor_id | uuid | NO | NULL
+check_results | probe_id | uuid | YES | NULL
+check_results | seq | bigint | YES | NULL
+check_results | started_at | bigint | NO | NULL
+check_results | received_at | bigint | NO | NULL
+check_results | duration_ms | integer | NO | NULL
+check_results | outcome | text | NO | NULL
+check_results | error_kind | text | YES | NULL
+check_results | message | text | YES | NULL
+check_results | http_status | integer | YES | NULL
+check_results | cert_expires_at | bigint | YES | NULL
+check_results | late | boolean | NO | false
+component_groups | id | uuid | NO | NULL
+component_groups | page_id | uuid | NO | NULL
+component_groups | name | text | NO | NULL
+component_groups | description | text | YES | NULL
+component_groups | position | integer | NO | NULL
+component_groups | collapsed_default | boolean | NO | false
+component_monitors | component_id | uuid | NO | NULL
+component_monitors | monitor_id | uuid | NO | NULL
+component_monitors | down_as | text | NO | NULL
+component_overrides | id | uuid | NO | NULL
+component_overrides | component_id | uuid | NO | NULL
+component_overrides | status | text | NO | NULL
+component_overrides | reason | text | YES | NULL
+component_overrides | created_by | uuid | YES | NULL
+component_overrides | created_at | bigint | NO | NULL
+component_overrides | expires_at | bigint | YES | NULL
+component_overrides | cleared_at | bigint | YES | NULL
+component_overrides | cleared_by | uuid | YES | NULL
+component_status | component_id | uuid | NO | NULL
+component_status | status | text | NO | NULL
+component_status | source | text | NO | NULL
+component_status | since | bigint | NO | NULL
+component_status | auto_status | text | NO | NULL
+component_status_intervals | id | bigint | NO | NULL
+component_status_intervals | component_id | uuid | NO | NULL
+component_status_intervals | status | text | YES | NULL
+component_status_intervals | source | text | YES | NULL
+component_status_intervals | start_at | bigint | NO | NULL
+component_status_intervals | end_at | bigint | YES | NULL
+components | id | uuid | NO | NULL
+components | slug | text | NO | NULL
+components | name | text | NO | NULL
+components | description | text | YES | NULL
+components | combine | text | NO | NULL
+components | auto_incident | text | NO | NULL
+components | show_uptime | boolean | NO | true
+components | visible_from_day | integer | YES | NULL
+components | created_at | bigint | NO | NULL
+components | updated_at | bigint | NO | NULL
+components | show_response_time | boolean | NO | false
+components | sla_target | integer | YES | NULL
+components | show_regions | boolean | NO | false
+deliveries | id | bigint | NO | NULL
+deliveries | event_id | bigint | NO | NULL
+deliveries | target_kind | text | NO | NULL
+deliveries | target_id | uuid | NO | NULL
+deliveries | transport | text | NO | NULL
+deliveries | status | text | NO | NULL
+deliveries | attempts | integer | NO | 0
+deliveries | run_at | bigint | NO | NULL
+deliveries | locked_until | bigint | YES | NULL
+deliveries | last_error | text | YES | NULL
+deliveries | response_code | integer | YES | NULL
+deliveries | sent_at | bigint | YES | NULL
+deliveries | created_at | bigint | NO | NULL
+events | id | bigint | NO | NULL
+events | kind | text | NO | NULL
+events | payload | jsonb | NO | NULL
+events | incident_id | uuid | YES | NULL
+events | monitor_id | uuid | YES | NULL
+events | notify_subscribers | boolean | NO | false
+events | created_at | bigint | NO | NULL
+events | fanned_out_at | bigint | YES | NULL
+events | recipients_count | integer | YES | NULL
+incident_components | incident_id | uuid | NO | NULL
+incident_components | component_id | uuid | NO | NULL
+incident_components | current_status | text | YES | NULL
+incident_pages | incident_id | uuid | NO | NULL
+incident_pages | page_id | uuid | NO | NULL
+incident_templates | id | uuid | NO | NULL
+incident_templates | slug | text | NO | NULL
+incident_templates | name | text | NO | NULL
+incident_templates | kind | text | NO | NULL
+incident_templates | title | text | NO | NULL
+incident_templates | body_md | text | NO | NULL
+incident_templates | status | text | NO | NULL
+incident_templates | impact | text | NO | NULL
+incident_templates | component_ids | jsonb | NO | NULL
+incident_templates | created_at | bigint | NO | NULL
+incident_templates | updated_at | bigint | NO | NULL
+incident_update_components | update_id | uuid | NO | NULL
+incident_update_components | component_id | uuid | NO | NULL
+incident_update_components | status | text | NO | NULL
+incident_updates | id | uuid | NO | NULL
+incident_updates | incident_id | uuid | NO | NULL
+incident_updates | status | text | NO | NULL
+incident_updates | body_md | text | NO | NULL
+incident_updates | display_at | bigint | NO | NULL
+incident_updates | notify | boolean | NO | true
+incident_updates | created_by | uuid | YES | NULL
+incident_updates | created_at | bigint | NO | NULL
+incident_updates | edited_at | bigint | YES | NULL
+incident_updates | deleted_at | bigint | YES | NULL
+incidents | id | uuid | NO | NULL
+incidents | kind | text | NO | NULL
+incidents | title | text | NO | NULL
+incidents | status | text | NO | NULL
+incidents | impact | text | NO | NULL
+incidents | started_at | bigint | YES | NULL
+incidents | resolved_at | bigint | YES | NULL
+incidents | scheduled_start | bigint | YES | NULL
+incidents | scheduled_end | bigint | YES | NULL
+incidents | auto_start | boolean | NO | true
+incidents | auto_complete | boolean | NO | true
+incidents | published_at | bigint | YES | NULL
+incidents | source | text | NO | NULL
+incidents | human_edited | boolean | NO | false
+incidents | backfilled | boolean | NO | false
+incidents | created_by | uuid | YES | NULL
+incidents | created_at | bigint | NO | NULL
+incidents | updated_at | bigint | NO | NULL
+leader_lease | name | text | NO | NULL
+leader_lease | holder | text | NO | NULL
+leader_lease | expires_at | bigint | NO | NULL
+meta | key | text | NO | NULL
+meta | value | text | NO | NULL
+monitor_channels | monitor_id | uuid | NO | NULL
+monitor_channels | channel_id | uuid | NO | NULL
+monitor_daily | monitor_id | uuid | NO | NULL
+monitor_daily | day | integer | NO | NULL
+monitor_daily | probe_id | uuid | NO | NULL
+monitor_daily | runs | integer | NO | NULL
+monitor_daily | up | integer | NO | NULL
+monitor_daily | degraded | integer | NO | NULL
+monitor_daily | down | integer | NO | NULL
+monitor_daily | inconclusive | integer | NO | NULL
+monitor_daily | p50_ms | integer | YES | NULL
+monitor_daily | p95_ms | integer | YES | NULL
+monitor_daily | max_ms | integer | YES | NULL
+monitor_escalation | monitor_id | uuid | NO | NULL
+monitor_escalation | after_s | integer | NO | NULL
+monitor_escalation | channels | jsonb | NO | NULL
+monitor_probe_state | monitor_id | uuid | NO | NULL
+monitor_probe_state | probe_id | uuid | NO | NULL
+monitor_probe_state | state | text | NO | NULL
+monitor_probe_state | streak_down | integer | NO | 0
+monitor_probe_state | streak_non_down | integer | NO | 0
+monitor_probe_state | streak_up | integer | NO | 0
+monitor_probe_state | streak_degraded | integer | NO | 0
+monitor_probe_state | last_seq | bigint | YES | NULL
+monitor_probe_state | last_result_at | bigint | YES | NULL
+monitor_probe_state | updated_at | bigint | NO | NULL
+monitor_probes | monitor_id | uuid | NO | NULL
+monitor_probes | probe_id | uuid | NO | NULL
+monitor_state | monitor_id | uuid | NO | NULL
+monitor_state | state | text | NO | NULL
+monitor_state | since | bigint | NO | NULL
+monitor_state | episode_id | uuid | YES | NULL
+monitor_state | last_alert_at | bigint | YES | NULL
+monitor_state_intervals | id | bigint | NO | NULL
+monitor_state_intervals | monitor_id | uuid | NO | NULL
+monitor_state_intervals | state | text | NO | NULL
+monitor_state_intervals | start_at | bigint | NO | NULL
+monitor_state_intervals | end_at | bigint | YES | NULL
+monitors | id | uuid | NO | NULL
+monitors | slug | text | NO | NULL
+monitors | name | text | NO | NULL
+monitors | kind | text | NO | NULL
+monitors | spec | jsonb | YES | NULL
+monitors | secret_refs | jsonb | YES | NULL
+monitors | interval_s | integer | NO | NULL
+monitors | timeout_ms | integer | NO | NULL
+monitors | retries | integer | NO | NULL
+monitors | retry_interval_s | integer | NO | NULL
+monitors | degraded_ms | integer | YES | NULL
+monitors | down_after | integer | NO | NULL
+monitors | up_after | integer | NO | NULL
+monitors | degraded_after | integer | NO | NULL
+monitors | quorum | text | NO | NULL
+monitors | enabled | boolean | NO | true
+monitors | paused_until | bigint | YES | NULL
+monitors | heartbeat_token_secret_id | uuid | YES | NULL
+monitors | heartbeat_token_hash | text | YES | NULL
+monitors | heartbeat_grace_s | integer | YES | NULL
+monitors | reminder_every_s | integer | YES | NULL
+monitors | alert_degraded | boolean | NO | false
+monitors | created_at | bigint | NO | NULL
+monitors | updated_at | bigint | NO | NULL
+page_components | page_id | uuid | NO | NULL
+page_components | component_id | uuid | NO | NULL
+page_components | group_id | uuid | YES | NULL
+page_components | position | integer | NO | NULL
+pages | id | uuid | NO | NULL
+pages | slug | text | NO | NULL
+pages | name | text | NO | NULL
+pages | description | text | YES | NULL
+pages | custom_domain | text | YES | NULL
+pages | is_default | boolean | NO | false
+pages | visibility | text | NO | NULL
+pages | allowed_groups | jsonb | NO | NULL
+pages | language | text | NO | NULL
+pages | timezone | text | NO | NULL
+pages | theme | text | NO | NULL
+pages | branding | jsonb | NO | NULL
+pages | branding_draft | jsonb | YES | NULL
+pages | robots | text | NO | NULL
+pages | email_from | text | YES | NULL
+pages | reply_to | text | YES | NULL
+pages | footer_links | jsonb | NO | NULL
+pages | custom_css | text | YES | NULL
+pages | logo_asset | uuid | YES | NULL
+pages | favicon_asset | uuid | YES | NULL
+pages | og_asset | uuid | YES | NULL
+pages | hold_seconds | integer | NO | NULL
+pages | created_at | bigint | NO | NULL
+pages | updated_at | bigint | NO | NULL
+pages | allow_subscribe | boolean | NO | true
+probes | id | uuid | NO | NULL
+probes | slug | text | NO | NULL
+probes | name | text | NO | NULL
+probes | location | text | YES | NULL
+probes | status | text | NO | NULL
+probes | enroll_hash | text | YES | NULL
+probes | enroll_expires_at | bigint | YES | NULL
+probes | cred_hash | text | YES | NULL
+probes | cred_prev_hash | text | YES | NULL
+probes | cred_prev_valid_until | bigint | YES | NULL
+probes | version | text | YES | NULL
+probes | protocol | integer | YES | NULL
+probes | capabilities | jsonb | NO | NULL
+probes | last_seen_at | bigint | YES | NULL
+probes | clock_offset_ms | bigint | YES | NULL
+probes | rtt_ms | integer | YES | NULL
+probes | assignment_rev | bigint | NO | 0
+probes | network_policy | jsonb | NO | NULL
+probes | is_local | boolean | NO | false
+probes | created_at | bigint | NO | NULL
+scim_group_members | group_id | uuid | NO | NULL
+scim_group_members | user_id | uuid | NO | NULL
+scim_groups | id | uuid | NO | NULL
+scim_groups | display_name | text | NO | NULL
+scim_groups | external_id | text | YES | NULL
+scim_groups | created_at | bigint | NO | NULL
+scim_groups | updated_at | bigint | NO | NULL
+secrets | id | uuid | NO | NULL
+secrets | purpose | text | NO | NULL
+secrets | key_id | text | NO | NULL
+secrets | nonce | bytea | NO | NULL
+secrets | ciphertext | bytea | NO | NULL
+secrets | created_at | bigint | NO | NULL
+secrets | updated_at | bigint | NO | NULL
+sessions | id_hash | text | NO | NULL
+sessions | user_id | uuid | NO | NULL
+sessions | role | text | NO | NULL
+sessions | csrf_secret | bytea | NO | NULL
+sessions | page_id | uuid | YES | NULL
+sessions | created_at | bigint | NO | NULL
+sessions | last_seen_at | bigint | NO | NULL
+sessions | idle_expires_at | bigint | NO | NULL
+sessions | abs_expires_at | bigint | NO | NULL
+settings | key | text | NO | NULL
+settings | value | jsonb | NO | NULL
+settings | secret_id | uuid | YES | NULL
+settings | updated_at | bigint | NO | NULL
+subscriber_components | subscriber_id | uuid | NO | NULL
+subscriber_components | component_id | uuid | NO | NULL
+subscribers | id | uuid | NO | NULL
+subscribers | page_id | uuid | NO | NULL
+subscribers | kind | text | NO | NULL
+subscribers | email | text | YES | NULL
+subscribers | confirmed_at | bigint | YES | NULL
+subscribers | confirm_sends | integer | NO | 0
+subscribers | last_confirm_sent_at | bigint | YES | NULL
+subscribers | push_endpoint | text | YES | NULL
+subscribers | push_p256dh | text | YES | NULL
+subscribers | push_auth | text | YES | NULL
+subscribers | scope | text | NO | NULL
+subscribers | language | text | NO | NULL
+subscribers | failures | integer | NO | 0
+subscribers | suppressed_at | bigint | YES | NULL
+subscribers | last_success_at | bigint | YES | NULL
+subscribers | created_at | bigint | NO | NULL
+users | id | uuid | NO | NULL
+users | oidc_issuer | text | NO | NULL
+users | oidc_subject | text | NO | NULL
+users | email | text | YES | NULL
+users | name | text | YES | NULL
+users | claim_role | text | YES | NULL
+users | local_role | text | YES | NULL
+users | disabled | boolean | NO | false
+users | last_login_at | bigint | YES | NULL
+users | created_at | bigint | NO | NULL
+users | idp_groups | jsonb | YES | NULL
+users | external_id | text | YES | NULL
+users | scim_managed | boolean | NO | false
+yasp_migrations | version | character varying | NO | NULL
+yasp_migrations | applied_at | bigint | NO | NULL
+## constraints
+alert_channels | alert_channels_pkey | PRIMARY KEY (id)
+alert_channels | fk_alert_channels_secret_id | FOREIGN KEY (secret_id) REFERENCES secrets(id) ON DELETE SET NULL
+alert_episodes | alert_episodes_pkey | PRIMARY KEY (id)
+alert_episodes | fk_alert_episodes_acked_by | FOREIGN KEY (acked_by) REFERENCES users(id) ON DELETE SET NULL
+alert_episodes | fk_alert_episodes_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
+api_clients | api_clients_pkey | PRIMARY KEY (id)
+api_tokens | api_tokens_pkey | PRIMARY KEY (id)
+api_tokens | fk_api_tokens_created_by | FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+assets | assets_pkey | PRIMARY KEY (id)
+audit_log | audit_log_pkey | PRIMARY KEY (id)
+check_results | check_results_pkey | PRIMARY KEY (id)
+check_results | fk_check_results_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
+check_results | fk_check_results_probe_id | FOREIGN KEY (probe_id) REFERENCES probes(id) ON DELETE SET NULL
+component_groups | component_groups_pkey | PRIMARY KEY (id)
+component_groups | fk_component_groups_page_id | FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
+component_monitors | component_monitors_pkey | PRIMARY KEY (component_id, monitor_id)
+component_monitors | fk_component_monitors_component_id | FOREIGN KEY (component_id) REFERENCES components(id) ON DELETE CASCADE
+component_monitors | fk_component_monitors_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
+component_overrides | component_overrides_pkey | PRIMARY KEY (id)
+component_overrides | fk_component_overrides_cleared_by | FOREIGN KEY (cleared_by) REFERENCES users(id) ON DELETE SET NULL
+component_overrides | fk_component_overrides_component_id | FOREIGN KEY (component_id) REFERENCES components(id) ON DELETE CASCADE
+component_overrides | fk_component_overrides_created_by | FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+component_status | component_status_pkey | PRIMARY KEY (component_id)
+component_status | fk_component_status_component_id | FOREIGN KEY (component_id) REFERENCES components(id) ON DELETE CASCADE
+component_status_intervals | component_status_intervals_pkey | PRIMARY KEY (id)
+component_status_intervals | fk_component_status_intervals_component_id | FOREIGN KEY (component_id) REFERENCES components(id) ON DELETE CASCADE
+components | components_pkey | PRIMARY KEY (id)
+deliveries | deliveries_pkey | PRIMARY KEY (id)
+deliveries | fk_deliveries_event_id | FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+events | events_pkey | PRIMARY KEY (id)
+events | fk_events_incident_id | FOREIGN KEY (incident_id) REFERENCES incidents(id) ON DELETE SET NULL
+events | fk_events_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE SET NULL
+incident_components | fk_incident_components_component_id | FOREIGN KEY (component_id) REFERENCES components(id) ON DELETE CASCADE
+incident_components | fk_incident_components_incident_id | FOREIGN KEY (incident_id) REFERENCES incidents(id) ON DELETE CASCADE
+incident_components | incident_components_pkey | PRIMARY KEY (incident_id, component_id)
+incident_pages | fk_incident_pages_incident_id | FOREIGN KEY (incident_id) REFERENCES incidents(id) ON DELETE CASCADE
+incident_pages | fk_incident_pages_page_id | FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
+incident_pages | incident_pages_pkey | PRIMARY KEY (incident_id, page_id)
+incident_templates | incident_templates_pkey | PRIMARY KEY (id)
+incident_update_components | fk_incident_update_components_component_id | FOREIGN KEY (component_id) REFERENCES components(id) ON DELETE CASCADE
+incident_update_components | fk_incident_update_components_update_id | FOREIGN KEY (update_id) REFERENCES incident_updates(id) ON DELETE CASCADE
+incident_update_components | incident_update_components_pkey | PRIMARY KEY (update_id, component_id)
+incident_updates | fk_incident_updates_created_by | FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+incident_updates | fk_incident_updates_incident_id | FOREIGN KEY (incident_id) REFERENCES incidents(id) ON DELETE CASCADE
+incident_updates | incident_updates_pkey | PRIMARY KEY (id)
+incidents | fk_incidents_created_by | FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+incidents | incidents_pkey | PRIMARY KEY (id)
+leader_lease | leader_lease_pkey | PRIMARY KEY (name)
+meta | meta_pkey | PRIMARY KEY (key)
+monitor_channels | fk_monitor_channels_channel_id | FOREIGN KEY (channel_id) REFERENCES alert_channels(id) ON DELETE CASCADE
+monitor_channels | fk_monitor_channels_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
+monitor_channels | monitor_channels_pkey | PRIMARY KEY (monitor_id, channel_id)
+monitor_daily | fk_monitor_daily_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
+monitor_daily | monitor_daily_pkey | PRIMARY KEY (monitor_id, day, probe_id)
+monitor_escalation | fk_monitor_escalation_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
+monitor_escalation | monitor_escalation_pkey | PRIMARY KEY (monitor_id)
+monitor_probe_state | fk_monitor_probe_state_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
+monitor_probe_state | monitor_probe_state_pkey | PRIMARY KEY (monitor_id, probe_id)
+monitor_probes | fk_monitor_probes_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
+monitor_probes | fk_monitor_probes_probe_id | FOREIGN KEY (probe_id) REFERENCES probes(id) ON DELETE CASCADE
+monitor_probes | monitor_probes_pkey | PRIMARY KEY (monitor_id, probe_id)
+monitor_state | fk_monitor_state_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
+monitor_state | monitor_state_pkey | PRIMARY KEY (monitor_id)
+monitor_state_intervals | fk_monitor_state_intervals_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
+monitor_state_intervals | monitor_state_intervals_pkey | PRIMARY KEY (id)
+monitors | fk_monitors_heartbeat_token_secret_id | FOREIGN KEY (heartbeat_token_secret_id) REFERENCES secrets(id) ON DELETE SET NULL
+monitors | monitors_pkey | PRIMARY KEY (id)
+page_components | fk_page_components_component_id | FOREIGN KEY (component_id) REFERENCES components(id) ON DELETE CASCADE
+page_components | fk_page_components_group_id | FOREIGN KEY (group_id) REFERENCES component_groups(id) ON DELETE SET NULL
+page_components | fk_page_components_page_id | FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
+page_components | page_components_pkey | PRIMARY KEY (page_id, component_id)
+pages | fk_pages_favicon_asset | FOREIGN KEY (favicon_asset) REFERENCES assets(id) ON DELETE SET NULL
+pages | fk_pages_logo_asset | FOREIGN KEY (logo_asset) REFERENCES assets(id) ON DELETE SET NULL
+pages | fk_pages_og_asset | FOREIGN KEY (og_asset) REFERENCES assets(id) ON DELETE SET NULL
+pages | pages_pkey | PRIMARY KEY (id)
+probes | probes_pkey | PRIMARY KEY (id)
+scim_group_members | fk_scim_group_members_group_id | FOREIGN KEY (group_id) REFERENCES scim_groups(id) ON DELETE CASCADE
+scim_group_members | fk_scim_group_members_user_id | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+scim_group_members | scim_group_members_pkey | PRIMARY KEY (group_id, user_id)
+scim_groups | scim_groups_pkey | PRIMARY KEY (id)
+secrets | secrets_pkey | PRIMARY KEY (id)
+sessions | fk_sessions_page_id | FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
+sessions | fk_sessions_user_id | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+sessions | sessions_pkey | PRIMARY KEY (id_hash)
+settings | fk_settings_secret_id | FOREIGN KEY (secret_id) REFERENCES secrets(id) ON DELETE SET NULL
+settings | settings_pkey | PRIMARY KEY (key)
+subscriber_components | fk_subscriber_components_component_id | FOREIGN KEY (component_id) REFERENCES components(id) ON DELETE CASCADE
+subscriber_components | fk_subscriber_components_subscriber_id | FOREIGN KEY (subscriber_id) REFERENCES subscribers(id) ON DELETE CASCADE
+subscriber_components | subscriber_components_pkey | PRIMARY KEY (subscriber_id, component_id)
+subscribers | fk_subscribers_page_id | FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
+subscribers | subscribers_pkey | PRIMARY KEY (id)
+users | users_pkey | PRIMARY KEY (id)
+yasp_migrations | yasp_migrations_pkey | PRIMARY KEY (version)
+## indexes
+alert_channels | alert_channels_pkey | CREATE UNIQUE INDEX alert_channels_pkey ON <schema>.alert_channels USING btree (id)
+alert_channels | uq_alert_channels_slug | CREATE UNIQUE INDEX uq_alert_channels_slug ON <schema>.alert_channels USING btree (slug)
+alert_episodes | alert_episodes_pkey | CREATE UNIQUE INDEX alert_episodes_pkey ON <schema>.alert_episodes USING btree (id)
+alert_episodes | idx_alert_episodes_monitor_id_resolved_at | CREATE INDEX idx_alert_episodes_monitor_id_resolved_at ON <schema>.alert_episodes USING btree (monitor_id, resolved_at)
+api_clients | api_clients_pkey | CREATE UNIQUE INDEX api_clients_pkey ON <schema>.api_clients USING btree (id)
+api_clients | uq_api_clients_oidc_client_id | CREATE UNIQUE INDEX uq_api_clients_oidc_client_id ON <schema>.api_clients USING btree (oidc_client_id)
+api_tokens | api_tokens_pkey | CREATE UNIQUE INDEX api_tokens_pkey ON <schema>.api_tokens USING btree (id)
+api_tokens | uq_api_tokens_token_hash | CREATE UNIQUE INDEX uq_api_tokens_token_hash ON <schema>.api_tokens USING btree (token_hash)
+assets | assets_pkey | CREATE UNIQUE INDEX assets_pkey ON <schema>.assets USING btree (id)
+audit_log | audit_log_pkey | CREATE UNIQUE INDEX audit_log_pkey ON <schema>.audit_log USING btree (id)
+audit_log | idx_audit_log_at | CREATE INDEX idx_audit_log_at ON <schema>.audit_log USING btree (at)
+audit_log | idx_audit_log_entity_type_entity_id | CREATE INDEX idx_audit_log_entity_type_entity_id ON <schema>.audit_log USING btree (entity_type, entity_id)
+check_results | check_results_pkey | CREATE UNIQUE INDEX check_results_pkey ON <schema>.check_results USING btree (id)
+check_results | idx_check_results_monitor_id_started_at | CREATE INDEX idx_check_results_monitor_id_started_at ON <schema>.check_results USING btree (monitor_id, started_at)
+check_results | uq_check_results_probe_id_seq | CREATE UNIQUE INDEX uq_check_results_probe_id_seq ON <schema>.check_results USING btree (probe_id, seq)
+component_groups | component_groups_pkey | CREATE UNIQUE INDEX component_groups_pkey ON <schema>.component_groups USING btree (id)
+component_groups | idx_component_groups_page_id | CREATE INDEX idx_component_groups_page_id ON <schema>.component_groups USING btree (page_id)
+component_monitors | component_monitors_pkey | CREATE UNIQUE INDEX component_monitors_pkey ON <schema>.component_monitors USING btree (component_id, monitor_id)
+component_monitors | idx_component_monitors_monitor_id | CREATE INDEX idx_component_monitors_monitor_id ON <schema>.component_monitors USING btree (monitor_id)
+component_overrides | component_overrides_pkey | CREATE UNIQUE INDEX component_overrides_pkey ON <schema>.component_overrides USING btree (id)
+component_overrides | idx_component_overrides_component_id | CREATE INDEX idx_component_overrides_component_id ON <schema>.component_overrides USING btree (component_id)
+component_status | component_status_pkey | CREATE UNIQUE INDEX component_status_pkey ON <schema>.component_status USING btree (component_id)
+component_status_intervals | component_status_intervals_pkey | CREATE UNIQUE INDEX component_status_intervals_pkey ON <schema>.component_status_intervals USING btree (id)
+component_status_intervals | idx_component_status_intervals_component_id_start_at | CREATE INDEX idx_component_status_intervals_component_id_start_at ON <schema>.component_status_intervals USING btree (component_id, start_at)
+components | components_pkey | CREATE UNIQUE INDEX components_pkey ON <schema>.components USING btree (id)
+components | uq_components_slug | CREATE UNIQUE INDEX uq_components_slug ON <schema>.components USING btree (slug)
+deliveries | deliveries_pkey | CREATE UNIQUE INDEX deliveries_pkey ON <schema>.deliveries USING btree (id)
+deliveries | idx_deliveries_status_transport_run_at | CREATE INDEX idx_deliveries_status_transport_run_at ON <schema>.deliveries USING btree (status, transport, run_at)
+deliveries | uq_deliveries_event_id_target_kind_target_id_transport | CREATE UNIQUE INDEX uq_deliveries_event_id_target_kind_target_id_transport ON <schema>.deliveries USING btree (event_id, target_kind, target_id, transport)
+events | events_pkey | CREATE UNIQUE INDEX events_pkey ON <schema>.events USING btree (id)
+events | idx_events_fanned_out_at | CREATE INDEX idx_events_fanned_out_at ON <schema>.events USING btree (fanned_out_at)
+incident_components | idx_incident_components_component_id | CREATE INDEX idx_incident_components_component_id ON <schema>.incident_components USING btree (component_id)
+incident_components | incident_components_pkey | CREATE UNIQUE INDEX incident_components_pkey ON <schema>.incident_components USING btree (incident_id, component_id)
+incident_pages | idx_incident_pages_page_id | CREATE INDEX idx_incident_pages_page_id ON <schema>.incident_pages USING btree (page_id)
+incident_pages | incident_pages_pkey | CREATE UNIQUE INDEX incident_pages_pkey ON <schema>.incident_pages USING btree (incident_id, page_id)
+incident_templates | incident_templates_pkey | CREATE UNIQUE INDEX incident_templates_pkey ON <schema>.incident_templates USING btree (id)
+incident_templates | uq_incident_templates_slug | CREATE UNIQUE INDEX uq_incident_templates_slug ON <schema>.incident_templates USING btree (slug)
+incident_update_components | idx_incident_update_components_component_id | CREATE INDEX idx_incident_update_components_component_id ON <schema>.incident_update_components USING btree (component_id)
+incident_update_components | incident_update_components_pkey | CREATE UNIQUE INDEX incident_update_components_pkey ON <schema>.incident_update_components USING btree (update_id, component_id)
+incident_updates | idx_incident_updates_incident_id_display_at | CREATE INDEX idx_incident_updates_incident_id_display_at ON <schema>.incident_updates USING btree (incident_id, display_at)
+incident_updates | incident_updates_pkey | CREATE UNIQUE INDEX incident_updates_pkey ON <schema>.incident_updates USING btree (id)
+incidents | idx_incidents_created_at | CREATE INDEX idx_incidents_created_at ON <schema>.incidents USING btree (created_at)
+incidents | idx_incidents_kind_status | CREATE INDEX idx_incidents_kind_status ON <schema>.incidents USING btree (kind, status)
+incidents | incidents_pkey | CREATE UNIQUE INDEX incidents_pkey ON <schema>.incidents USING btree (id)
+leader_lease | leader_lease_pkey | CREATE UNIQUE INDEX leader_lease_pkey ON <schema>.leader_lease USING btree (name)
+meta | meta_pkey | CREATE UNIQUE INDEX meta_pkey ON <schema>.meta USING btree (key)
+monitor_channels | idx_monitor_channels_channel_id | CREATE INDEX idx_monitor_channels_channel_id ON <schema>.monitor_channels USING btree (channel_id)
+monitor_channels | monitor_channels_pkey | CREATE UNIQUE INDEX monitor_channels_pkey ON <schema>.monitor_channels USING btree (monitor_id, channel_id)
+monitor_daily | monitor_daily_pkey | CREATE UNIQUE INDEX monitor_daily_pkey ON <schema>.monitor_daily USING btree (monitor_id, day, probe_id)
+monitor_escalation | monitor_escalation_pkey | CREATE UNIQUE INDEX monitor_escalation_pkey ON <schema>.monitor_escalation USING btree (monitor_id)
+monitor_probe_state | monitor_probe_state_pkey | CREATE UNIQUE INDEX monitor_probe_state_pkey ON <schema>.monitor_probe_state USING btree (monitor_id, probe_id)
+monitor_probes | idx_monitor_probes_probe_id | CREATE INDEX idx_monitor_probes_probe_id ON <schema>.monitor_probes USING btree (probe_id)
+monitor_probes | monitor_probes_pkey | CREATE UNIQUE INDEX monitor_probes_pkey ON <schema>.monitor_probes USING btree (monitor_id, probe_id)
+monitor_state | monitor_state_pkey | CREATE UNIQUE INDEX monitor_state_pkey ON <schema>.monitor_state USING btree (monitor_id)
+monitor_state_intervals | idx_monitor_state_intervals_monitor_id_start_at | CREATE INDEX idx_monitor_state_intervals_monitor_id_start_at ON <schema>.monitor_state_intervals USING btree (monitor_id, start_at)
+monitor_state_intervals | monitor_state_intervals_pkey | CREATE UNIQUE INDEX monitor_state_intervals_pkey ON <schema>.monitor_state_intervals USING btree (id)
+monitors | monitors_pkey | CREATE UNIQUE INDEX monitors_pkey ON <schema>.monitors USING btree (id)
+monitors | uq_monitors_heartbeat_token_hash | CREATE UNIQUE INDEX uq_monitors_heartbeat_token_hash ON <schema>.monitors USING btree (heartbeat_token_hash)
+monitors | uq_monitors_slug | CREATE UNIQUE INDEX uq_monitors_slug ON <schema>.monitors USING btree (slug)
+page_components | idx_page_components_component_id | CREATE INDEX idx_page_components_component_id ON <schema>.page_components USING btree (component_id)
+page_components | page_components_pkey | CREATE UNIQUE INDEX page_components_pkey ON <schema>.page_components USING btree (page_id, component_id)
+pages | pages_pkey | CREATE UNIQUE INDEX pages_pkey ON <schema>.pages USING btree (id)
+pages | uq_pages_custom_domain | CREATE UNIQUE INDEX uq_pages_custom_domain ON <schema>.pages USING btree (custom_domain)
+pages | uq_pages_slug | CREATE UNIQUE INDEX uq_pages_slug ON <schema>.pages USING btree (slug)
+probes | probes_pkey | CREATE UNIQUE INDEX probes_pkey ON <schema>.probes USING btree (id)
+probes | uq_probes_enroll_hash | CREATE UNIQUE INDEX uq_probes_enroll_hash ON <schema>.probes USING btree (enroll_hash)
+probes | uq_probes_slug | CREATE UNIQUE INDEX uq_probes_slug ON <schema>.probes USING btree (slug)
+scim_group_members | idx_scim_group_members_user_id | CREATE INDEX idx_scim_group_members_user_id ON <schema>.scim_group_members USING btree (user_id)
+scim_group_members | scim_group_members_pkey | CREATE UNIQUE INDEX scim_group_members_pkey ON <schema>.scim_group_members USING btree (group_id, user_id)
+scim_groups | scim_groups_pkey | CREATE UNIQUE INDEX scim_groups_pkey ON <schema>.scim_groups USING btree (id)
+scim_groups | uq_scim_groups_display_name | CREATE UNIQUE INDEX uq_scim_groups_display_name ON <schema>.scim_groups USING btree (display_name)
+secrets | secrets_pkey | CREATE UNIQUE INDEX secrets_pkey ON <schema>.secrets USING btree (id)
+sessions | idx_sessions_abs_expires_at | CREATE INDEX idx_sessions_abs_expires_at ON <schema>.sessions USING btree (abs_expires_at)
+sessions | idx_sessions_user_id | CREATE INDEX idx_sessions_user_id ON <schema>.sessions USING btree (user_id)
+sessions | sessions_pkey | CREATE UNIQUE INDEX sessions_pkey ON <schema>.sessions USING btree (id_hash)
+settings | settings_pkey | CREATE UNIQUE INDEX settings_pkey ON <schema>.settings USING btree (key)
+subscriber_components | subscriber_components_pkey | CREATE UNIQUE INDEX subscriber_components_pkey ON <schema>.subscriber_components USING btree (subscriber_id, component_id)
+subscribers | idx_subscribers_confirmed_at | CREATE INDEX idx_subscribers_confirmed_at ON <schema>.subscribers USING btree (confirmed_at)
+subscribers | subscribers_pkey | CREATE UNIQUE INDEX subscribers_pkey ON <schema>.subscribers USING btree (id)
+subscribers | uq_subscribers_page_id_email | CREATE UNIQUE INDEX uq_subscribers_page_id_email ON <schema>.subscribers USING btree (page_id, email)
+subscribers | uq_subscribers_push_endpoint | CREATE UNIQUE INDEX uq_subscribers_push_endpoint ON <schema>.subscribers USING btree (push_endpoint)
+users | uq_users_oidc_issuer_oidc_subject | CREATE UNIQUE INDEX uq_users_oidc_issuer_oidc_subject ON <schema>.users USING btree (oidc_issuer, oidc_subject)
+users | users_pkey | CREATE UNIQUE INDEX users_pkey ON <schema>.users USING btree (id)
+yasp_migrations | yasp_migrations_pkey | CREATE UNIQUE INDEX yasp_migrations_pkey ON <schema>.yasp_migrations USING btree (version)

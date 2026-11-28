@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1 # reads rust-toolchain.toml
+        with:
+          components: rustfmt
+      - run: cargo fmt --all --check
+
+  clippy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          components: clippy
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+  test:
+    name: test (${{ matrix.db }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, postgres-15, postgres-17]
+    services:
+      postgres:
+        # One service definition; the image tag comes from the matrix. SQLite jobs still start it (cheap).
+        image: postgres:${{ matrix.db == 'postgres-15' && '15' || '17' }}-alpine
+        env:
+          POSTGRES_USER: yasp
+          POSTGRES_PASSWORD: yasp
+          POSTGRES_DB: yasp
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U yasp"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      YASP_TEST_DB: ${{ matrix.db == 'sqlite' && 'sqlite' || 'postgres://yasp:yasp@localhost:5432/yasp' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - run: cargo nextest run --workspace --locked --profile ci
+      - run: cargo test --workspace --locked --doc
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
+
+  probe-deps:
+    # yasp-probe must stay tiny: never depend on the DB, web or templating crates.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Check yasp-probe dependency tree
+        run: |
+          forbidden='^(yasp-db|yasp-web|yasp-notify|sea-orm|sqlx|askama|lettre) '
+          if cargo tree -p yasp-probe -e normal --prefix none --locked | grep -E "$forbidden"; then
+            echo "::error::yasp-probe depends on a forbidden crate (see above)"
+            exit 1
+          fi
+
+  terraform-provider:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: integrations/terraform-provider-yasp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: integrations/terraform-provider-yasp/go.mod
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: go test ./...

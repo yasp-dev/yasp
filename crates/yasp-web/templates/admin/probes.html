@@ -1,0 +1,44 @@
+{% extends "admin/base.html" %}
+{% block title %}Probes{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Probes</h1>{% if is_admin %}<div class="actions"><button type="button" class="primary js-only" commandfor="add" command="show-modal">{{ "plus"|icon }}Add probe</button><a class="btn primary no-js" href="#add-form">{{ "plus"|icon }}Add probe</a></div>{% endif %}</div>
+<p class="lead">Probes run checks from where they are installed. The built-in local probe runs on this server; add more in other regions or networks to confirm outages from several places.</p>
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+<table class="hover"><thead><tr><th>Name</th><th>Status</th><th>Version</th><th>Last seen</th><th>Round trip</th><th>Clock offset</th><th></th></tr></thead><tbody>
+{% for p in probes %}<tr><td><strong>{{ p.name }}</strong>{% if p.local %} <span class="tag dark">Built in</span>{% endif %}{% if !p.location.is_empty() %}<br><span class="hint">{{ p.location }}</span>{% endif %}</td><td><span class="s {{ p.status }}">{{ p.status|human }}</span></td><td class="mono">{{ p.version }}</td><td class="mono">{{ p.seen }}</td><td class="mono">{{ p.rtt }}</td><td class="mono">{{ p.offset }}</td>
+<td class="end">{% if is_admin %}<button type="button" class="sm" commandfor="probe-{{ p.id }}" command="show-modal">{{ "sliders"|icon }}Manage</button>
+<dialog class="modal" id="probe-{{ p.id }}" aria-labelledby="probe-{{ p.id }}-h"><div class="m-in"><header class="m-head"><h2 id="probe-{{ p.id }}-h">{{ p.name }}</h2><button type="button" class="icon-btn" commandfor="probe-{{ p.id }}" command="close" aria-label="Close">{{ "x"|icon }}</button></header><div class="m-body" style="text-align:left">
+<form method="post" action="/admin/probes/{{ p.id }}/details"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<div class="row"><div><label for="name-{{ p.id }}" style="margin-top:0">Name</label><input id="name-{{ p.id }}" name="name" value="{{ p.name }}" required maxlength="120"></div>
+<div><label for="loc-{{ p.id }}" style="margin-top:0">Location <span class="opt">optional</span></label><input id="loc-{{ p.id }}" name="location" value="{{ p.location }}" maxlength="80" placeholder="Frankfurt"></div></div>
+<p class="field-note">The location names this probe's region in alerts, charts and, where a component shows regions, on the status page.</p>
+<div class="actions"><button class="primary">{{ "check"|icon }}Save</button></div></form>
+<form method="post" action="/admin/probes/{{ p.id }}/policy" style="margin-top:2rem"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<label for="allow-{{ p.id }}" style="margin-top:0">Private addresses this probe may reach</label><textarea id="allow-{{ p.id }}" name="allow" placeholder="10.0.0.0/8&#10;intranet.example.com">{{ p.allow }}</textarea>
+<p class="field-note">Private, loopback and cloud-metadata addresses are blocked unless listed here (CIDRs or host names, one per line).</p>
+<div class="actions"><button class="primary">{{ "check"|icon }}Save allowlist</button></div></form>
+{% if p.status == yasp_model::ProbeStatus::Pending || (!p.local && p.status != yasp_model::ProbeStatus::Revoked) %}<h3 style="margin-top:2rem">Credentials</h3><div class="actions">
+{% if p.status == yasp_model::ProbeStatus::Pending %}<form method="post" action="/admin/probes/{{ p.id }}/token" class="inline"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button>{{ "key"|icon }}New enrollment token</button></form>{% endif %}
+{% if !p.local && p.status != yasp_model::ProbeStatus::Revoked %}<form method="post" action="/admin/probes/{{ p.id }}/revoke" class="inline" data-confirm="Revoke {{ p.name }}?" data-confirm-detail="It stops immediately and can't reconnect. Its results stay in the history." data-confirm-label="Revoke probe"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="danger">{{ "ban"|icon }}Revoke</button></form>{% endif %}
+</div>{% endif %}
+</div></div></dialog>{% endif %}</td></tr>
+{% endfor %}</tbody></table>
+{% if let Some(g) = grid %}<section class="regions-grid"><h2>{{ "radar"|icon }}What each region sees</h2>
+<p class="hint">Each probe's current verdict and its average response over the last 24 hours. Hover a cell for details.</p>
+<div class="scrollx"><table class="rgrid"><thead><tr><th>Monitor</th>{% for (label, online) in g.regions %}<th>{{ label }}{% if !online %} <span class="tag">offline</span>{% endif %}</th>{% endfor %}</tr></thead><tbody>
+{% for r in g.rows %}<tr><td><a href="/admin/monitors/{{ r.id }}">{{ r.name }}</a></td>{% for c in r.cells %}<td title="{{ c.title }}">{% if c.class.is_empty() %}<span class="hint">-</span>{% else %}<span class="rc"><i class="sq {{ c.class }}"></i>{{ c.avg }}</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div></section>{% endif %}
+{% if is_admin %}
+<dialog class="modal" id="add" aria-labelledby="add-h"><div class="m-in"><header class="m-head"><h2 id="add-h">Add a probe</h2><button type="button" class="icon-btn" commandfor="add" command="close" aria-label="Close">{{ "x"|icon }}</button></header><div class="m-body">
+<form method="post" action="/admin/probes"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<p>You get a one-time token and copy-paste commands to start it.</p>
+<div class="row"><div><label for="d-name">Name</label><input id="d-name" name="name" required placeholder="Frankfurt 1" autofocus></div><div><label for="d-location">Where it runs <span class="opt">optional</span></label><input id="d-location" name="location" placeholder="Frankfurt, Hetzner"></div></div>
+<details class="adv"><summary>Advanced options</summary><label for="d-slug">ID</label><input id="d-slug" name="slug" pattern="[a-z0-9\-]*" placeholder="made from the name"></details>
+<div class="actions"><button class="primary">{{ "key"|icon }}Create and get a token</button></div></form>
+</div></div></dialog>
+<section class="no-js" id="add-form"><h2>{{ "plus"|icon }}Add a probe</h2>
+<form method="post" action="/admin/probes" class="card"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<div class="row"><div><label for="name">Name</label><input id="name" name="name" required placeholder="Frankfurt 1"></div><div><label for="location">Where it runs</label><input id="location" name="location" placeholder="Frankfurt, Hetzner"></div></div>
+<details class="adv"><summary>Advanced options</summary><label for="slug">ID</label><input id="slug" name="slug" pattern="[a-z0-9\-]*" placeholder="made from the name"></details>
+<div class="actions"><button class="primary">{{ "key"|icon }}Create and get a token</button></div></form></section>{% endif %}
+{% endblock %}

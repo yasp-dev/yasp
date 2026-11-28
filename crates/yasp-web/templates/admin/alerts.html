@@ -1,0 +1,14 @@
+{% extends "admin/base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Alerts</h1></div>
+<p class="lead">Every time a monitor goes down, it's an alert here. Acknowledge it to tell your team someone's on it; that also stops escalation to the next channels.</p>
+<h2>{{ "alert"|icon }}Open <span class="count">{{ open.len() }}</span></h2>
+{% if open.is_empty() %}<div class="empty">{{ "check"|icon }}<strong>Nothing is down</strong><p>Alerts appear here the moment a monitor fails.</p></div>{% else %}
+<ol class="alertlist">{% for a in open %}<li class="{% if a.acked.is_some() %}acked{% else %}firing{% endif %}"><span class="sq {% if a.acked.is_some() %}degraded{% else %}down{% endif %}"></span><div><p><a href="/admin/monitors/{{ a.monitor_id }}"><strong>{{ a.monitor }}</strong></a> is down</p><small><time title="{{ a.started_exact }}">since {{ a.started }}</time>, {{ a.duration }}{% if a.escalated %} · <span class="tag">Escalated</span>{% endif %}</small>{% if let Some(who) = a.acked %}<small>Acknowledged by {{ who }}</small>{% endif %}</div>
+{% if a.acked.is_none() && can_ack %}<form method="post" action="/admin/alerts/{{ a.id }}/ack"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="primary">{{ "check"|icon }}Acknowledge</button></form>{% endif %}</li>{% endfor %}</ol>{% endif %}
+{% if !closed.is_empty() %}<h2>{{ "history"|icon }}Recently resolved</h2>
+<table class="hover"><thead><tr><th>Monitor</th><th>Started</th><th>Down for</th><th>Acknowledged</th></tr></thead><tbody>
+{% for a in closed %}<tr><td><a href="/admin/monitors/{{ a.monitor_id }}">{{ a.monitor }}</a>{% if a.escalated %} <span class="tag">Escalated</span>{% endif %}</td><td class="mono" title="{{ a.started_exact }}">{{ a.started }}</td><td class="mono">{{ a.duration }}</td><td class="hint">{% if let Some(w) = a.acked %}{{ w }}{% else %}no{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% endif %}
+{% endblock %}

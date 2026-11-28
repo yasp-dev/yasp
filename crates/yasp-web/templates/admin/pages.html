@@ -1,0 +1,16 @@
+{% extends "admin/base.html" %}
+{% block title %}Status pages{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Status pages</h1><div class="actions"><button type="button" class="primary js-only" commandfor="add-page" command="show-modal">{{ "plus"|icon }}Add page</button></div></div>
+<p class="sub" style="margin-top:-.75rem">The main page shows every component. Add pages for a product, a region or one customer, each with its own components, address, branding and subscribers.</p>
+<table class="hover"><thead><tr><th>Page</th><th>Address</th><th>Components</th><th>Visibility</th></tr></thead><tbody>
+{% for p in lines %}<tr><td><a href="/admin/pages/{{ p.id }}"><b>{{ p.name }}</b></a>{% if p.is_default %} <span class="tag dark">Main</span>{% endif %}</td><td><a href="{{ p.address }}/" class="mono">{{ p.address }}</a></td><td>{% if p.is_default %}All{% else %}{{ p.components }}{% endif %}</td><td>{% if p.private %}<span class="tag dark">{{ "lock"|icon }}Private</span>{% else %}Public{% endif %}</td></tr>{% endfor %}
+</tbody></table>
+<dialog class="modal" id="add-page" aria-labelledby="add-page-title"><form method="post" action="/admin/pages"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<div class="m-in"><header class="m-head"><h2 id="add-page-title">Add a status page</h2><button type="button" class="icon-btn" commandfor="add-page" command="close" aria-label="Close">{{ "x"|icon }}</button></header><div class="m-body">
+<label for="np-name" style="margin-top:0">Name</label><input id="np-name" name="name" required maxlength="120" placeholder="Acme API status">
+<label for="np-slug">Page ID <span class="opt">from the name if empty</span></label><div class="affix"><span>/p/</span><input id="np-slug" name="slug" pattern="[a-z0-9\-]*" maxlength="64" placeholder="api"></div>
+<p class="field-note">You choose its components and can give it a custom domain next.</p>
+<div class="actions"><button class="primary">{{ "plus"|icon }}Add page</button></div>
+</div></div></form></dialog>
+{% endblock %}

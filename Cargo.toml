@@ -1,0 +1,120 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "xtask"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.88"
+license = "Apache-2.0"
+repository = "https://github.com/yasp-dev/yasp" # placeholder until the org is chosen
+publish = false
+
+[workspace.dependencies]
+# internal
+yasp-model = { path = "crates/yasp-model" }
+yasp-proto = { path = "crates/yasp-proto" }
+yasp-checks = { path = "crates/yasp-checks" }
+yasp-probe = { path = "crates/yasp-probe" }
+yasp-engine = { path = "crates/yasp-engine" }
+yasp-db = { path = "crates/yasp-db" }
+yasp-crypto = { path = "crates/yasp-crypto" }
+yasp-notify = { path = "crates/yasp-notify" }
+yasp-web = { path = "crates/yasp-web" }
+
+# external
+ammonia = "4.2"
+anyhow = "1"
+askama = "0.16"
+atom_syndication = { version = "0.12", default-features = false, features = ["builders"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+axum = { version = "0.8.9", features = ["multipart"] }
+chacha20poly1305 = "0.11"
+brotli = "9"
+data-encoding = "2.11"
+figment = { version = "0.10.19", features = ["toml", "env"] }
+getrandom = "0.4"
+hkdf = "0.13"
+hmac = "0.13"
+http-body-util = "0.1"
+openidconnect = { version = "4.1", default-features = false }
+lettre = { version = "0.11.24", default-features = false, features = ["smtp-transport", "pool", "hostname", "builder", "tokio1-rustls", "ring", "rustls-platform-verifier"] }
+jiff = { version = "1.0", features = ["tzdb-bundle-always"] }
+ipnet = { version = "2.12", features = ["serde"] }
+prometheus-client = "0.26"
+proptest = "1.12"
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+rss = { version = "2.1", default-features = false, features = ["builders"] }
+hickory-resolver = { version = "0.26.4", default-features = false, features = ["system-config", "tokio"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "charset", "json"] }
+rustls-platform-verifier = "0.7.1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+clap = { version = "4", features = ["derive", "env"] }
+sea-orm = { version = "2.0.4", default-features = false, features = [
+    "macros",
+    "runtime-tokio-rustls",
+    "sqlx-sqlite",
+    "sqlx-postgres",
+    "with-uuid",
+    "with-json",
+    "sqlite-use-returning-for-3_35",
+] }
+sea-orm-migration = { version = "2.0.4", default-features = false, features = [
+    "runtime-tokio-rustls",
+    "sqlx-sqlite",
+    "sqlx-postgres",
+] }
+secrecy = { version = "0.10", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+subtle = "2.6"
+thiserror = "2"
+surge-ping = "0.9.1"
+tokio-rustls = { version = "0.26.6", default-features = false }
+opentelemetry = { version = "0.33", default-features = false, features = ["trace"] }
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace"] }
+opentelemetry-otlp = { version = "0.33", default-features = false, features = ["http-proto", "reqwest-blocking-client", "trace"] }
+tracing-opentelemetry = { version = "0.34", default-features = false }
+instant-acme = { version = "0.8.5", default-features = false, features = ["ring", "hyper-rustls", "rcgen"] }
+hyper = { version = "1", features = ["server", "http1", "http2"] }
+hyper-util = { version = "0.1.21", features = ["server-auto", "server-graceful", "tokio", "service"] }
+tokio = { version = "1.54", features = ["macros", "rt-multi-thread", "time", "sync", "signal", "net"] }
+tokio-util = "0.7"
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.7", features = ["trace", "timeout", "limit"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+url = "2.5"
+p256 = { version = "0.14", features = ["ecdh", "ecdsa"] }
+aes-gcm = "0.11"
+uuid = { version = "1.29", features = ["v7", "serde"] }
+zeroize = "1.9"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "warn"
+
+# Keep debug builds lean: line tables for our crates (backtraces still show file:line), no
+# debug info for dependencies. Without this every test binary carries full DWARF.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
+
+[profile.release-probe]
+inherits = "release"
+opt-level = "z"
+panic = "abort"

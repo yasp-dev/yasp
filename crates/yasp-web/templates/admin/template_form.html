@@ -1,0 +1,24 @@
+{% extends "admin/base.html" %}
+{% block title %}{% if id.is_some() %}Edit template{% else %}New template{% endif %}{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/incidents">Incidents</a>{{ "right"|icon }}<a href="/admin/templates">Templates</a>{{ "right"|icon }}<span>{% if id.is_some() %}{{ name }}{% else %}New{% endif %}</span></p>
+<h1>{% if id.is_some() %}Edit template{% else %}New {{ kind }} template{% endif %}</h1>
+<div data-modal-body>
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+<form method="post" action="{% if let Some(i) = id %}/admin/templates/{{ i }}{% else %}/admin/templates{% endif %}" class="card">
+<input type="hidden" name="_csrf" value="{{ nav.csrf }}"><input type="hidden" name="kind" value="{{ kind }}">
+<label for="name">Template name</label><input id="name" name="name" value="{{ name }}" required placeholder="{% if kind == "maintenance" %}Monthly database upgrade{% else %}Payment provider outage{% endif %}">
+<label for="title">Title it fills in</label><input id="title" name="title" value="{{ title }}" required maxlength="200" placeholder="{% if kind == "maintenance" %}Database upgrade{% else %}Card payments failing{% endif %}">
+{% if kind == "incident" %}
+<label>Status</label>
+<div class="seg" role="radiogroup" aria-label="Status">{% for s in ["investigating","identified","monitoring"] %}<label><input type="radio" name="status" value="{{ s }}"{% if status == *s %} checked{% endif %}><span>{{ s|human }}</span></label>{% endfor %}</div>
+<label>Impact</label>
+<div class="seg" role="radiogroup" aria-label="Impact">{% for (s, c) in [("none","operational"),("minor","degraded"),("major","partial_outage"),("critical","major_outage")] %}<label><input type="radio" name="impact" value="{{ s }}"{% if impact == *s %} checked{% endif %}><span><i class="sq {{ c }}"></i>{{ s|human }}</span></label>{% endfor %}</div>
+{% else %}<input type="hidden" name="status" value="scheduled"><input type="hidden" name="impact" value="none">{% endif %}
+<label for="body">Message</label><textarea id="body" name="body" placeholder="{% if kind == "maintenance" %}We're upgrading the database. Expect a few seconds of failed requests.{% else %}Card payments through our provider are failing. We're working with them and will update this page every 30 minutes.{% endif %}">{{ body }}</textarea><p class="field-note">Markdown. Edit it before posting if the details differ.</p>
+<label>Components it marks as affected</label>
+{% if comps.is_empty() %}<p class="hint">No components yet.</p>{% else %}<div class="checklist">{% for c in comps %}<label class="check"><input type="checkbox" name="component" value="{{ c.id }}"{% if c.checked %} checked{% endif %}><span>{{ c.name }}</span></label>{% endfor %}</div>{% endif %}
+<div class="actions"><button class="primary">{{ "check"|icon }}Save template</button><a class="btn ghost" href="/admin/templates">Cancel</a></div>
+</form>
+</div>
+{% endblock %}

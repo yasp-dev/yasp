@@ -1,0 +1,27 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/incidents">Incidents</a>{{ "right"|icon }}<span>{% if kind == "maintenance" %}Maintenance{% else %}Incident{% endif %}</span></p>
+<div class="pagehead"><h1>{{ title }}</h1><div class="actions">{% if draft && can_edit %}<form method="post" action="/admin/incidents/{{ id }}/delete" class="inline" data-confirm="Delete this draft?" data-confirm-detail="It was never public, so nobody will notice." data-confirm-label="Delete draft"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="danger">{{ "trash"|icon }}Delete draft</button></form>{% else %}<a class="btn" href="/incidents/{{ id }}">{{ "external"|icon }}Public page</a>{% endif %}</div></div>
+<p class="sub">{% if draft %}<span class="tag draft">Draft</span>{% else %}<span class="s {{ phase }}">{{ phase|human }}</span>{% endif %}<span>{% if kind == "maintenance" %}{{ "calendar"|icon }}Maintenance{% else %}{{ "alert"|icon }}Incident{% endif %}</span>{% if auto %}<span class="tag blue">{{ "zap"|icon }}Opened by monitoring</span>{% endif %}{% if let Some(s) = schedule %}<span class="mono">{{ "clock"|icon }}{{ s }}</span>{% endif %}</p>
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+{% if draft && can_edit %}<form method="post" action="/admin/incidents/{{ id }}/publish" class="card"><div class="card-head">{{ "eye"|icon }}<h3>Not public yet</h3></div><p>Review the message below, then publish it to the status page.</p><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<label class="check"><input type="checkbox" role="switch" name="notify" checked><span>Notify subscribers</span></label><div class="actions"><button class="primary">{{ "megaphone"|icon }}Publish</button></div></form>{% endif %}
+<div class="cols2">
+<section>
+<h2>{{ "history"|icon }}Timeline</h2>
+<ol class="timeline">{% for u in updates %}<li><div class="t-head"><strong>{{ u.status|human }}</strong><time>{{ u.when }}</time>{% if !u.notified %}<span class="tag">Not notified</span>{% endif %}{% if u.edited %}<span class="tag">Edited</span>{% endif %}{% if can_edit %}<a class="icon-btn t-edit" href="/admin/incidents/{{ id }}/updates/{{ u.id }}/edit" data-modal data-wide aria-label="Edit this update" title="Edit">{{ "pencil"|icon }}</a>{% endif %}</div><div class="t-body">{{ u.html|safe }}</div></li>{% endfor %}</ol>
+</section>
+{% if !over && can_edit %}<section class="sticky">
+<h2>{{ "megaphone"|icon }}Post an update</h2>
+<form method="post" action="/admin/incidents/{{ id }}/updates" class="card wide-fields"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<label style="margin-top:0">New status</label>
+<div class="seg" role="radiogroup" aria-label="New status">{% for (s, cur) in statuses %}<label><input type="radio" name="status" value="{{ s }}" required{% if *cur %} checked{% endif %}><span>{{ s|human }}</span></label>{% endfor %}</div>
+<label for="body">Message</label><textarea id="body" name="body" required placeholder="What changed, and when the next update will come."></textarea>
+{% if kind == "incident" %}<details class="adv"><summary>Component status</summary>{% include "admin/comp_picks.html" %}</details>{% endif %}
+<label class="check"><input type="checkbox" role="switch" name="notify" checked><span>Notify subscribers</span></label>
+<div class="actions"><button class="primary">{{ "send"|icon }}Post update</button></div></form>
+</section>{% endif %}
+</div>
+{% endblock %}
+{% block toasts %}{% if let Some((n, at)) = held %}{% if can_edit %}<form method="post" action="/admin/incidents/{{ id }}/cancel-sends" class="toast" data-sticky data-until="{{ at }}" role="status">{{ "send"|icon }}<span>Notifying {{ n }} subscriber{% if *n != 1 %}s{% endif %} <b data-countdown>soon</b></span><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="undo">{{ "undo"|icon }}Undo</button></form>{% endif %}{% endif %}{% endblock %}

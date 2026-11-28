@@ -1,0 +1,19 @@
+[package]
+name = "yasp-engine"
+description = "Pure, deterministic yasp state engine: damping, multi-probe quorum, component evaluation, uptime maths."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+yasp-model.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

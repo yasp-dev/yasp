@@ -1,0 +1,32 @@
+{% extends "admin/base.html" %}
+{% block title %}Add an alert channel{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/notifications">Notifications</a>{{ "right"|icon }}<span>New channel</span></p>
+<h1>Add an alert channel</h1>
+<div data-modal-body>
+<form method="post" action="/admin/channels" class="card chanform"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<div class="tiles chantiles" role="radiogroup" aria-label="Where alerts go" style="margin-top:0">
+<label class="tile"><input type="radio" name="kind" value="email" checked>{{ "mail"|icon }}<b>Email</b><span>One or more addresses</span></label>
+<label class="tile"><input type="radio" name="kind" value="slack"><span class="logo">#</span><b>Slack</b><span>Incoming webhook</span></label>
+<label class="tile"><input type="radio" name="kind" value="teams"><span class="logo">T</span><b>Microsoft Teams</b><span>Workflow webhook</span></label>
+<label class="tile"><input type="radio" name="kind" value="discord"><span class="logo">D</span><b>Discord</b><span>Channel webhook</span></label>
+<label class="tile"><input type="radio" name="kind" value="telegram">{{ "send"|icon }}<b>Telegram</b><span>Bot to a chat</span></label>
+<label class="tile"><input type="radio" name="kind" value="ntfy">{{ "bell"|icon }}<b>ntfy</b><span>Push to phones</span></label>
+<label class="tile"><input type="radio" name="kind" value="pagerduty">{{ "zap"|icon }}<b>PagerDuty</b><span>Pages on-call, resolves itself</span></label>
+<label class="tile"><input type="radio" name="kind" value="opsgenie">{{ "alert"|icon }}<b>Opsgenie</b><span>Pages on-call, closes itself</span></label>
+<label class="tile"><input type="radio" name="kind" value="webhook">{{ "plug"|icon }}<b>Webhook</b><span>Signed JSON to your endpoint</span></label>
+</div>
+<label for="ch-name">Name</label><input id="ch-name" name="name" required placeholder="On-call team">
+<div class="ck ck-email"><label for="ch-to">Email addresses</label><input id="ch-to" name="to" placeholder="oncall@example.com, ops@example.com"><p class="field-note">Separate several with commas. Uses the email settings on the Notifications page.</p></div>
+<div class="ck ck-url"><label for="ch-url">URL</label><input id="ch-url" name="url" inputmode="url" placeholder="https://…">
+<p class="field-note ck ck-slack">In Slack: Apps → Incoming Webhooks → Add to a channel, then paste the hooks.slack.com URL.</p>
+<p class="field-note ck ck-teams">In Teams: the channel's ⋯ → Workflows → "Post to a channel when a webhook request is received", then paste its URL.</p>
+<p class="field-note ck ck-discord">In Discord: channel settings → Integrations → Webhooks → New webhook → Copy URL.</p>
+<p class="field-note ck ck-ntfy">The topic URL, like https://ntfy.sh/acme-alerts. Pick a hard-to-guess topic name on public servers.</p>
+<p class="field-note ck ck-webhook">Each request carries <code>Yasp-Signature: t=&lt;unix time&gt;,v1=&lt;hex&gt;</code>, an HMAC-SHA256 of <code>t.body</code> with the channel's secret (shown after saving).</p></div>
+<div class="ck ck-telegram"><label for="ch-chat">Chat id</label><input id="ch-chat" name="chat_id" placeholder="-1001234567890"><p class="field-note">Add your bot to the group or channel, then use its id (send a message and open api.telegram.org/bot&lt;token&gt;/getUpdates), or @channelname.</p></div>
+<div class="ck ck-opsgenie"><label>Region</label><div class="seg" role="radiogroup" aria-label="Region" style="max-width:20rem"><label><input type="radio" name="region" value="us" checked><span>US</span></label><label><input type="radio" name="region" value="eu"><span>EU</span></label></div></div>
+<div class="ck ck-secret"><label for="ch-secret"><span class="ck ck-telegram">Bot token</span><span class="ck ck-pagerduty">Integration routing key</span><span class="ck ck-opsgenie">API key</span><span class="ck ck-ntfy">Access token <span class="opt">optional</span></span></label><input id="ch-secret" name="secret" type="password" autocomplete="off"><p class="field-note">{{ "lock"|icon }} Stored encrypted and never shown again.<span class="ck ck-pagerduty"> In PagerDuty: Service → Integrations → Events API v2.</span><span class="ck ck-opsgenie"> In Opsgenie: Settings → Integrations → API, with create and close alert rights.</span><span class="ck ck-telegram"> From @BotFather.</span></p></div>
+<div class="actions"><button class="primary">{{ "plus"|icon }}Add channel</button></div></form>
+</div>
+{% endblock %}
