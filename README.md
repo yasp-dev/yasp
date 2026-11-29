@@ -32,29 +32,40 @@ One binary on SQLite or Postgres, from a homelab to a company with hundreds of s
   built in), branding, language (English, German, Spanish, French, Japanese, Brazilian
   Portuguese) and subscribers. Pages can be private to identity-provider groups, and single
   components can be limited to an audience.
-- Server-rendered, complete without JavaScript, light and dark themes. No tracking or
-  analytics.
-- History, incident permalinks with postmortems, RSS/Atom feeds, a Statuspage-compatible
+- Server-rendered, complete without JavaScript, nine themes in light and dark, plus your own
+  CSS, header and footer. No cookies or third-party tracking; only anonymous view counts.
+- Private pages for customers and partners: viewers sign in with an emailed link, or use a
+  shared password, or visit from an allowed network.
+- Charts of your own metrics, pushed through the API or taken from a monitor.
+- History, incident permalinks with postmortems, RSS/Atom feeds, a maintenance calendar
+  (iCal), a Statuspage-compatible
   JSON API, status and uptime badges, an embeddable status card, and a script that shows an
   incident notice on your own site.
 - An optional static copy in S3-compatible storage (AWS S3, Cloudflare R2, Backblaze B2,
   MinIO) that stays up when yasp is down.
 
 **Monitoring**
-- HTTP(S) with certificate-expiry warnings, TCP, DNS, ping, TLS certificates, domain
-  registration expiry, heartbeats for cron jobs, and other companies' status pages
-  (Statuspage, status.io, AWS, Google Cloud, Azure, Slack, Stripe).
+- HTTP(S) with certificate-expiry warnings, TCP, DNS, ping, TLS certificates, databases
+  (Postgres, MySQL, Redis), mail servers, processes on a probe's host, domain registration
+  expiry, heartbeats for cron jobs, and other companies' status pages (Statuspage,
+  status.io, AWS, Google Cloud, Azure, Slack, Stripe).
+- **Test now** runs any check once from the probe you pick, before you save it.
+- Alerts from Prometheus Alertmanager, Grafana, Datadog, New Relic and Amazon CloudWatch can
+  drive components, through a webhook per monitor.
 - Flap damping, multi-probe agreement, and a clear line between "the probe's network is down"
   and "the target is down".
-- `yasp-probe`: a small static binary for other regions and networks. It only connects out,
-  and blocks private addresses unless you allow them.
+- `yasp-probe`: a small static binary for other regions and networks, including private
+  ones like NetBird and Tailscale. It only connects out, and blocks private addresses unless
+  you allow them.
 
 **Incidents and communication**
 - Incidents and maintenance with timelines, templates, changeable severity, automatic
   incidents from monitors, recurring maintenance windows, and a hold-before-send so a mistaken
   post can be taken back.
 - Subscribers get updates by email, browser push, Slack, Microsoft Teams or webhook, for the
-  whole page or chosen components.
+  whole page or chosen components. Import them from a CSV, e.g. a Statuspage export.
+- Insights: time to resolve and to declare, incidents per month and component, and how many
+  people read each page during them.
 
 **Alerting and on-call**
 - Alerts by email, webhook, Slack, Teams, Discord, Telegram, ntfy, PagerDuty and Opsgenie, with
@@ -62,8 +73,8 @@ One binary on SQLite or Postgres, from a homelab to a company with hundreds of s
 - On-call rotations with overrides; an alert channel that reaches whoever is on call.
 
 **For organisations**
-- Sign-in with OpenID Connect and/or SAML 2.0, roles mapped from groups, SCIM provisioning,
-  and an audit log of every change.
+- Sign-in with OpenID Connect, SAML 2.0 and/or one-time email links for invited people, roles
+  mapped from groups, SCIM provisioning, and an audit log of every change.
 - A REST API with OpenAPI, scoped API tokens, a Terraform/OpenTofu provider, and config
   export/import.
 - SLA targets and monthly uptime reports, retention settings and GDPR export/erase.
@@ -126,7 +137,9 @@ docker run -d --name yasp -p 8080:8080 -v yasp-data:/data \
 Open <http://localhost:8080>. The SQLite database lives in the `yasp-data` volume. The
 dashboard at `/admin` stays off until you configure sign-in: add `YASP_OIDC__ISSUER`,
 `YASP_OIDC__CLIENT_ID`, `YASP_OIDC__CLIENT_SECRET` and `YASP_BOOTSTRAP__ADMIN_EMAILS` (or use
-the `yasp-saml` image with SAML settings).
+the `yasp-saml` image with SAML settings). Without an identity provider, set
+`YASP_EMAIL_LOGIN__ENABLED=true` and run `docker exec yasp yasp admin invite --email you@example.com --role admin`:
+it prints a one-time sign-in link.
 
 Every setting can be given as a `YASP_` environment variable, with `__` between nested names
 (`[oidc] issuer` becomes `YASP_OIDC__ISSUER`). You can also mount a [`yasp.toml`](#configure):
@@ -179,6 +192,9 @@ url = "sqlite:///var/lib/yasp/yasp.db?mode=rwc"   # or postgres://user:pass@host
 id = "k1"
 key = "base64:…"                                   # from `yasp keys generate`; back it up
 
+[email_login]                                      # one-time links by email for invited people
+enabled = true
+
 [oidc]                                             # dashboard sign-in (or [saml], or both)
 issuer = "https://idp.example.com"
 client_id = "yasp"
@@ -204,6 +220,8 @@ provider.
 - [High availability](docs/high-availability.md): active/standby on Postgres, failover, upgrades, backups
 - [HTTPS and custom domains](docs/https.md): built-in TLS with automatic certificates
 - [SAML sign-in](docs/saml.md): building with SAML, registering at your IdP
+- [Probes](docs/probes.md): adding probes, testing checks, private networks (NetBird, Tailscale), Docker
+- [Alerts from monitoring tools](docs/alerts.md): Alertmanager, Grafana, Datadog, New Relic, CloudWatch
 - [User provisioning (SCIM)](docs/scim.md): Okta, Entra ID and others
 - [Observability](docs/observability.md): health, Prometheus metrics, OpenTelemetry traces
 - [Verifying a release](docs/verifying-releases.md): signatures, provenance and SBOMs

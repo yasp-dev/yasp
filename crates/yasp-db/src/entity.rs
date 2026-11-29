@@ -322,6 +322,74 @@ entity!(pages, "pages", {
     pub created_at: i64,
     pub updated_at: i64,
     pub allow_subscribe: bool,
+    pub access: Option<Json>,
+    pub header_html: Option<String>,
+    pub footer_html: Option<String>,
+    pub email_footer: Option<String>,
+});
+
+entity!(alert_firing, "alert_firing", {
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub monitor_id: Uuid,
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub key: String,
+    pub title: String,
+    pub degraded: bool,
+    pub started_at: i64,
+});
+
+entity!(email_logins, "email_logins", {
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub id: Uuid,
+    pub token_hash: String,
+    pub email: String,
+    pub page_id: Option<Uuid>,
+    pub return_to: String,
+    pub created_at: i64,
+    pub expires_at: i64,
+    pub used_at: Option<i64>,
+});
+
+entity!(metrics, "metrics", {
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub id: Uuid,
+    pub page_id: Uuid,
+    pub name: String,
+    pub unit: String,
+    pub decimals: i32,
+    pub source: String,
+    pub monitor_id: Option<Uuid>,
+    pub position: i32,
+    pub created_at: i64,
+    pub updated_at: i64,
+});
+
+entity!(metric_points, "metric_points", {
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub metric_id: Uuid,
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub at: i64,
+    pub value: f64,
+});
+
+entity!(probe_tests, "probe_tests", {
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub id: Uuid,
+    pub probe_id: Uuid,
+    pub spec_sealed: String,
+    pub timeout_ms: i32,
+    pub created_at: i64,
+    pub delivered_at: Option<i64>,
+    pub finished_at: Option<i64>,
+    pub result: Option<Json>,
+});
+
+entity!(page_views, "page_views", {
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub page_id: Uuid,
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub hour: i64,
+    pub views: i64,
 });
 
 entity!(subscribers, "subscribers", {

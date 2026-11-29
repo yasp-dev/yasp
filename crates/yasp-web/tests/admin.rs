@@ -59,6 +59,7 @@ async fn harness() -> H {
         roles: RoleMapping::default(),
         keyring: kr.clone(),
         lifetimes: Lifetimes::default(),
+        email_login: true,
     })
     .unwrap();
     let (tx, rx) = watch::channel(true);

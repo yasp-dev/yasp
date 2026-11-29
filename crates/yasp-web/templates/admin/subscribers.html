@@ -17,6 +17,12 @@
 <p class="field-note">After you post, you have this long to undo before anything is sent (0 to 120).</p>
 <div class="actions"><button class="primary">{{ "check"|icon }}Save settings</button></div>
 </div></form>{% endif %}
+{% if is_admin %}<form method="post" action="/admin/subscribers/import?_csrf={{ nav.csrf }}{% if !page_q.is_empty() %}&amp;page={{ page_id }}{% endif %}" enctype="multipart/form-data" class="fset" id="import">
+<header><h3>{{ "upload"|icon }}Import</h3><p>Move subscribers over from another service: a CSV with an email column, like Statuspage's or yasp's own export.</p></header><div>
+<div class="drop">{{ "upload"|icon }}<span>Drop a CSV file or choose one</span><small>Up to 1 MB. A "components" or "follows" column picks what each person follows, by component name.</small><input name="file" type="file" accept=".csv,text/csv,text/plain" required aria-label="CSV file"></div>
+<label class="check"><input type="checkbox" name="confirmed"><span>They already confirmed their subscription<small>They start getting updates right away. Otherwise each gets a confirmation link first.</small></span></label>
+<div class="actions"><button class="primary">{{ "upload"|icon }}Import</button></div>
+</div></form>{% endif %}
 <h2>{{ "users"|icon }}People <span class="count">{{ counts.email + counts.push + counts.pending }}</span></h2>
 <form class="toolbar" method="get" action="/admin/subscribers">{% if !page_q.is_empty() %}<input type="hidden" name="page" value="{{ page_id }}">{% endif %}<label class="filter">{{ "search"|icon }}<input type="search" name="q" value="{{ q }}" placeholder="Search by address" aria-label="Search subscribers"></label>{% if !q.is_empty() %}<a class="btn ghost sm" href="/admin/subscribers{{ page_q }}">Clear</a>{% endif %}</form>
 {% if lines.is_empty() %}<div class="empty">{{ "users"|icon }}{% if q.is_empty() %}<strong>No subscribers yet</strong><p>Visitors sign up with "Get updates" on the status page, by email or browser notifications.</p>{% else %}<p>Nobody matches “{{ q }}”.</p>{% endif %}</div>{% else %}

@@ -10,7 +10,7 @@ use surge_ping::{Client, Config, ICMP, PingIdentifier, PingSequence};
 use yasp_model::{ErrorKind, IcmpCheck};
 
 use crate::attempt::Attempt;
-use crate::net::{ResolveError, resolve};
+use crate::net::{ResolveError, resolve_via};
 use crate::policy::Policy;
 
 /// Gap between echo requests in one attempt.
@@ -31,7 +31,12 @@ pub(crate) fn available() -> bool {
 /// One ICMP attempt: `count` echo requests to the first allowed address.
 pub(crate) async fn attempt(c: &IcmpCheck, timeout: Duration, policy: &Policy) -> Attempt {
     let start = Instant::now();
-    let ip = match tokio::time::timeout(timeout, resolve(&c.host, 0, c.ip_version, policy)).await {
+    let ip = match tokio::time::timeout(
+        timeout,
+        resolve_via(&c.host, 0, c.ip_version, policy, c.resolver.as_deref()),
+    )
+    .await
+    {
         Err(_) => {
             return Attempt::fail(
                 start.elapsed(),

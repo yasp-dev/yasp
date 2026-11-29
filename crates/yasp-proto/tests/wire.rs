@@ -82,6 +82,7 @@ fn assignment_set() {
             },
         ],
         rotate_credential: false,
+        tests: Vec::new(),
     };
     golden(
         &set,

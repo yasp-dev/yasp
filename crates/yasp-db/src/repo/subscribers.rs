@@ -446,6 +446,81 @@ pub async fn subscribe_email<C: Db>(
     Ok(out)
 }
 
+/// What importing one address did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Imported {
+    /// Added, already confirmed.
+    Confirmed,
+    /// Added, waiting for the person to confirm (send them the confirmation mail).
+    Pending(Uuid),
+    /// The address already subscribes to this page; left as it was.
+    Exists,
+    /// Not an email address.
+    Invalid,
+}
+
+/// Imports one email subscriber, e.g. from another status page service's export.
+/// `confirmed`: they already opted in there, so they get updates straight away; otherwise
+/// they're pending until they confirm.
+///
+/// # Errors
+/// Database errors.
+pub async fn import_email<C: ConnectionTrait>(
+    db: &C,
+    page: PageId,
+    raw_email: &str,
+    components: &[ComponentId],
+    confirmed: bool,
+    language: &str,
+    now: UnixMs,
+) -> Result<Imported> {
+    let Some(email) = normalize_email(raw_email) else {
+        return Ok(Imported::Invalid);
+    };
+    if s::Entity::find()
+        .filter(s::Column::PageId.eq(page.uuid()))
+        .filter(s::Column::Email.eq(email.clone()))
+        .one(db)
+        .await?
+        .is_some()
+    {
+        return Ok(Imported::Exists);
+    }
+    let id = Uuid::now_v7();
+    s::ActiveModel {
+        id: Set(id),
+        page_id: Set(page.uuid()),
+        kind: Set("email".into()),
+        email: Set(Some(email)),
+        confirmed_at: Set(confirmed.then_some(now)),
+        confirm_sends: Set(i32::from(!confirmed)),
+        last_confirm_sent_at: Set((!confirmed).then_some(now)),
+        push_endpoint: Set(None),
+        push_p256dh: Set(None),
+        push_auth: Set(None),
+        hook_url: Set(None),
+        scope: Set(if components.is_empty() {
+            "page"
+        } else {
+            "components"
+        }
+        .into()),
+        language: Set(language.to_owned()),
+        failures: Set(0),
+        suppressed_at: Set(None),
+        last_success_at: Set(None),
+        created_at: Set(now),
+    }
+    .insert(db)
+    .await?;
+    set_components_on(db, id, components).await?;
+    Ok(if confirmed {
+        Imported::Confirmed
+    } else {
+        Imported::Pending(id)
+    })
+}
+
 /// Confirms an email subscriber. Returns it, or `None` if it no longer exists.
 ///
 /// # Errors

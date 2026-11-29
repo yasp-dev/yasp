@@ -22,6 +22,7 @@ pub(crate) fn router() -> Router<AppState> {
     Router::new()
         .route("/feed.atom", get(site_atom))
         .route("/feed.rss", get(site_rss))
+        .route("/maintenance.ics", get(maintenance_ics))
         .route("/components/{slug}/feed.atom", get(component_atom))
         .route("/components/{slug}/feed.rss", get(component_rss))
 }
@@ -294,5 +295,162 @@ async fn component_rss(
             "application/rss+xml; charset=utf-8",
         ),
         Err(e) => crate::auth::internal_error(e),
+    }
+}
+
+// ----------------------------------------------------------------------- calendar ---
+
+/// Escapes an iCalendar TEXT value (RFC 5545 §3.3.11).
+fn ics_text(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace(';', "\\;")
+        .replace(',', "\\,")
+        .replace("\r\n", "\\n")
+        .replace('\n', "\\n")
+        .replace('\r', "")
+}
+
+/// Folds a content line at 75 octets (RFC 5545 §3.1), never inside a UTF-8 character.
+fn ics_line(out: &mut String, line: &str) {
+    let mut width = 0;
+    for c in line.chars() {
+        let n = c.len_utf8();
+        if width + n > 75 {
+            out.push_str("\r\n ");
+            width = 1;
+        }
+        out.push(c);
+        width += n;
+    }
+    out.push_str("\r\n");
+}
+
+fn ics_time(ms: UnixMs) -> String {
+    ts(ms).strftime("%Y%m%dT%H%M%SZ").to_string()
+}
+
+/// The page's maintenance windows as a calendar people can subscribe to: upcoming ones and
+/// those of the last 90 days. Cancelled windows stay, marked cancelled, so calendars remove
+/// them.
+async fn maintenance_ics(State(st): State<AppState>, headers: HeaderMap) -> Response {
+    let page = match crate::public::load_page(&st).await {
+        Ok(p) => p,
+        Err(r) => return r,
+    };
+    let build = async {
+        let base = crate::public::page_base(&page);
+        let host = url::Url::parse(&base)
+            .ok()
+            .and_then(|u| u.host_str().map(str::to_owned))
+            .unwrap_or_else(|| "localhost".into());
+        let now = yasp_db::now_ms();
+        let mem = crate::public::members(&st, &page).await?;
+        let names: std::collections::HashMap<ComponentId, String> = components::list(&st.db)
+            .await?
+            .into_iter()
+            .map(|c| (c.id, c.def.name))
+            .collect();
+        let mut out = String::new();
+        for l in [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//yasp//status page//EN",
+            "CALSCALE:GREGORIAN",
+            "METHOD:PUBLISH",
+        ] {
+            ics_line(&mut out, l);
+        }
+        let cal = format!("{} maintenance", page.name);
+        ics_line(&mut out, &format!("X-WR-CALNAME:{}", ics_text(&cal)));
+        ics_line(&mut out, &format!("NAME:{}", ics_text(&cal)));
+        ics_line(&mut out, "REFRESH-INTERVAL;VALUE=DURATION:PT1H");
+        ics_line(&mut out, "X-PUBLISHED-TTL:PT1H");
+        let mut list: Vec<Incident> = incidents::between(&st.db, now - 90 * DAY_MS, UnixMs::MAX)
+            .await?
+            .into_iter()
+            .filter(|i| {
+                i.kind == yasp_model::IncidentKind::Maintenance
+                    && i.published_at.is_some()
+                    && i.scheduled_start.is_some()
+                    && i.scheduled_end.is_some()
+                    && crate::public::shows(mem.as_ref(), i)
+            })
+            .collect();
+        list.sort_by_key(|i| i.scheduled_start);
+        for i in list.iter().take(200) {
+            let (Some(start), Some(end)) = (i.scheduled_start, i.scheduled_end) else {
+                continue;
+            };
+            let affected: Vec<&str> = i
+                .components
+                .iter()
+                .filter_map(|(c, _)| names.get(c).map(String::as_str))
+                .collect();
+            let mut parts = Vec::new();
+            if let Some(u) = incidents::updates(&st.db, i.id).await?.first() {
+                let text = crate::public::markdown_text(&u.body_md);
+                if !text.is_empty() {
+                    parts.push(text);
+                }
+            }
+            if !affected.is_empty() {
+                parts.push(format!("Affects: {}", affected.join(", ")));
+            }
+            let link = format!("{base}/incidents/{}", i.id);
+            parts.push(link.clone());
+            let desc = parts.join("\n\n");
+            let cancelled =
+                i.phase == incidents::Phase::Maintenance(yasp_model::MaintenanceStatus::Cancelled);
+            ics_line(&mut out, "BEGIN:VEVENT");
+            ics_line(&mut out, &format!("UID:maintenance-{}@{host}", i.id));
+            ics_line(&mut out, &format!("DTSTAMP:{}", ics_time(i.updated_at)));
+            ics_line(
+                &mut out,
+                &format!("LAST-MODIFIED:{}", ics_time(i.updated_at)),
+            );
+            ics_line(
+                &mut out,
+                &format!("SEQUENCE:{}", (i.updated_at - i.created_at).max(0) / 1000),
+            );
+            ics_line(&mut out, &format!("DTSTART:{}", ics_time(start)));
+            ics_line(&mut out, &format!("DTEND:{}", ics_time(end.max(start))));
+            ics_line(&mut out, &format!("SUMMARY:{}", ics_text(&i.title)));
+            ics_line(&mut out, &format!("DESCRIPTION:{}", ics_text(&desc)));
+            ics_line(&mut out, &format!("URL:{link}"));
+            ics_line(&mut out, "TRANSP:TRANSPARENT");
+            ics_line(
+                &mut out,
+                if cancelled {
+                    "STATUS:CANCELLED"
+                } else {
+                    "STATUS:CONFIRMED"
+                },
+            );
+            ics_line(&mut out, "END:VEVENT");
+        }
+        ics_line(&mut out, "END:VCALENDAR");
+        Ok::<_, yasp_db::Error>(out)
+    };
+    match build.await {
+        Ok(body) => respond(&headers, body, "text/calendar; charset=utf-8"),
+        Err(e) => crate::auth::internal_error(e),
+    }
+}
+
+#[cfg(test)]
+mod ics_tests {
+    use super::{ics_line, ics_text};
+
+    #[test]
+    fn text_is_escaped_and_lines_folded() {
+        assert_eq!(ics_text("a,b;c\\d\ne"), "a\\,b\\;c\\\\d\\ne");
+        let mut out = String::new();
+        let long = format!("DESCRIPTION:{}", "é".repeat(60));
+        ics_line(&mut out, &long);
+        for line in out.split("\r\n").filter(|l| !l.is_empty()) {
+            assert!(line.len() <= 75, "{} octets", line.len());
+        }
+        let unfolded = out.replace("\r\n ", "");
+        assert_eq!(unfolded.trim_end(), long);
     }
 }

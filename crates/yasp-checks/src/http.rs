@@ -73,6 +73,7 @@ fn client(
         .dns_resolver(Arc::new(PolicyResolver {
             policy: Arc::clone(policy),
             version: c.ip_version,
+            server: c.resolver.clone(),
         }))
         .tls_info(true)
         .user_agent(concat!("yasp-probe/", env!("CARGO_PKG_VERSION")));
@@ -90,13 +91,6 @@ fn client(
 /// One HTTP attempt.
 pub(crate) async fn attempt(c: &HttpCheck, timeout: Duration, policy: &Arc<Policy>) -> Attempt {
     let start = Instant::now();
-    if c.resolver.is_some() {
-        return Attempt::fail(
-            start.elapsed(),
-            ErrorKind::Unsupported,
-            "custom DNS resolvers are not supported by this probe version",
-        );
-    }
     let url = match reqwest::Url::parse(&c.url) {
         Ok(u) => u,
         Err(e) => {

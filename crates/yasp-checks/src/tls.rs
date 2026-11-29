@@ -12,15 +12,20 @@ use tokio_rustls::TlsConnector;
 use yasp_model::{ErrorKind, TlsCheck};
 
 use crate::attempt::{Attempt, classify_io};
-use crate::net::{ResolveError, resolve};
+use crate::net::{ResolveError, resolve_via};
 use crate::policy::Policy;
 
 fn config(c: &TlsCheck) -> Result<rustls::ClientConfig, String> {
+    client_config(c.ca_pem.as_deref())
+}
+
+/// A verifying client config: the system trust store plus an optional extra CA.
+pub(crate) fn client_config(ca_pem: Option<&str>) -> Result<rustls::ClientConfig, String> {
     crate::install_crypto_provider();
     let provider = rustls::crypto::CryptoProvider::get_default()
         .cloned()
         .unwrap_or_else(|| Arc::new(rustls::crypto::ring::default_provider()));
-    let extra: Vec<CertificateDer<'static>> = match &c.ca_pem {
+    let extra: Vec<CertificateDer<'static>> = match ca_pem {
         None => Vec::new(),
         Some(pem) => CertificateDer::pem_slice_iter(pem.as_bytes())
             .collect::<Result<_, _>>()
@@ -38,7 +43,11 @@ fn config(c: &TlsCheck) -> Result<rustls::ClientConfig, String> {
 }
 
 /// Maps a handshake error: certificate problems are `cert_invalid`, the rest `tls`.
-fn handshake_error(elapsed: Duration, addr: std::net::SocketAddr, e: &std::io::Error) -> Attempt {
+pub(crate) fn handshake_error(
+    elapsed: Duration,
+    addr: std::net::SocketAddr,
+    e: &std::io::Error,
+) -> Attempt {
     let rustls_err = e.get_ref().and_then(|i| i.downcast_ref::<rustls::Error>());
     match rustls_err {
         Some(rustls::Error::InvalidCertificate(ce)) => Attempt::fail(
@@ -64,13 +73,6 @@ fn handshake_error(elapsed: Duration, addr: std::net::SocketAddr, e: &std::io::E
 /// One TLS attempt.
 pub(crate) async fn attempt(c: &TlsCheck, timeout: Duration, policy: &Policy) -> Attempt {
     let start = Instant::now();
-    if c.resolver.is_some() {
-        return Attempt::fail(
-            start.elapsed(),
-            ErrorKind::Unsupported,
-            "custom DNS resolvers are not supported by this probe version",
-        );
-    }
     let name = c
         .sni
         .clone()
@@ -89,8 +91,11 @@ pub(crate) async fn attempt(c: &TlsCheck, timeout: Duration, policy: &Policy) ->
         Ok(cfg) => TlsConnector::from(Arc::new(cfg)),
         Err(e) => return Attempt::fail(start.elapsed(), ErrorKind::Internal, e),
     };
-    let addrs = match tokio::time::timeout(timeout, resolve(&c.host, c.port, c.ip_version, policy))
-        .await
+    let addrs = match tokio::time::timeout(
+        timeout,
+        resolve_via(&c.host, c.port, c.ip_version, policy, c.resolver.as_deref()),
+    )
+    .await
     {
         Err(_) => {
             return Attempt::fail(

@@ -14,8 +14,9 @@ pub mod monitor;
 pub mod status;
 
 pub use check::{
-    CheckSpec, DnsCheck, DnsRecordType, DomainCheck, HttpCheck, HttpHeader, HttpMethod, IcmpCheck,
-    IpVersion, SpecError, StatusCodes, StatusProvider, StatuspageCheck, TcpCheck, TlsCheck,
+    CheckSpec, DatabaseCheck, DbEngine, DnsCheck, DnsRecordType, DomainCheck, HttpCheck,
+    HttpHeader, HttpMethod, IcmpCheck, IpVersion, ProcessCheck, SmtpCheck, SmtpTls, SpecError,
+    StatusCodes, StatusProvider, StatuspageCheck, TcpCheck, TlsCheck,
 };
 pub use id::{ComponentId, IncidentId, MonitorId, PageId, ProbeId, UserId};
 pub use monitor::{MonitorKind, Quorum, Schedule, Thresholds};

@@ -299,6 +299,29 @@
   });
   document.addEventListener("click", (e) => { if (e.target.closest("[data-palette]")) { e.preventDefault(); palette(); } });
   document.addEventListener("click", (e) => { if (e.target.closest("[data-print]")) window.print(); });
+  // "Test now": run the check once from the chosen probe and show what it saw
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-test-check]");
+    if (!b || !b.form) return;
+    e.preventDefault();
+    const box = b.closest("[data-test-box]") || b.form;
+    const out = $("[data-test-out]", box);
+    const sel = $("select[name=test_probe]", box);
+    const where = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : "the probe";
+    out.className = "testout running";
+    out.textContent = "Testing from " + where + "…";
+    b.disabled = true;
+    try {
+      const r = await fetch(b.formAction, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/x-www-form-urlencoded", "x-yasp-test": "1" }, body: new URLSearchParams(new FormData(b.form)) });
+      out.className = "testout";
+      out.innerHTML = r.ok ? await r.text() : "<p class=\"testres warn\">The test couldn't run (" + r.status + ").</p>";
+    } catch (err) {
+      out.className = "testout";
+      out.textContent = "The test couldn't be sent: " + err.message;
+    } finally {
+      b.disabled = false;
+    }
+  });
 
   // One shared tooltip for the bars. It follows the pointer only when the pointer moves,
   // so scrolling never makes it flicker: it stays on its bar and scrolls with the page,

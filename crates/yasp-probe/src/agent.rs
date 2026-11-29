@@ -120,6 +120,24 @@ async fn enroll(
     }
 }
 
+/// Whether the center turns the saved credential away (revoked, or replaced). Network
+/// trouble counts as "not refused": the credential is kept.
+async fn credential_refused(
+    cfg: &AgentConfig,
+    caps: &[yasp_proto::Capability],
+    cred: &Credential,
+) -> bool {
+    let Ok(client) = CenterClient::new(&cfg.center, cfg.ca_file.as_deref(), caps.to_vec()) else {
+        return false;
+    };
+    let client = client.with_credential(&cred.credential);
+    match client.assignments(None).await {
+        Err(ClientError::Revoked) => true,
+        Err(ClientError::Rejected { status, .. }) => status.as_u16() == 401,
+        _ => false,
+    }
+}
+
 /// Runs until shutdown or revocation.
 ///
 /// # Errors
@@ -128,6 +146,15 @@ pub async fn run(cfg: AgentConfig, shutdown: CancellationToken) -> anyhow::Resul
     let caps = yasp_checks::capabilities();
     let client = CenterClient::new(&cfg.center, cfg.ca_file.as_deref(), caps.clone())?;
     let cred = match state::load_credential(&cfg.data_dir)? {
+        // given a token too: if the center no longer takes the saved credential (an admin
+        // gave this probe new credentials, or revoked it), enroll again with the token
+        Some(c) if cfg.token.is_some() && credential_refused(&cfg, &caps, &c).await => {
+            tracing::warn!("the center refused the saved credential; enrolling with the token");
+            match enroll(&client, &cfg, &shutdown).await? {
+                Some(c) => c,
+                None => return Ok(Exit::Shutdown),
+            }
+        }
         Some(c) => c,
         None => match enroll(&client, &cfg, &shutdown).await? {
             Some(c) => c,
@@ -163,7 +190,10 @@ pub async fn run(cfg: AgentConfig, shutdown: CancellationToken) -> anyhow::Resul
         tokio::select! {
             () = shutdown.cancelled() => break Exit::Shutdown,
             set = sets_rx.recv() => match set {
-                Some(Ok(set)) => scheduler.apply(&set),
+                Some(Ok(set)) => {
+                    run_tests(&client, &set);
+                    scheduler.apply(&set);
+                }
                 Some(Err(exit)) => break exit,
                 None => break Exit::Shutdown,
             },
@@ -216,6 +246,42 @@ pub async fn run(cfg: AgentConfig, shutdown: CancellationToken) -> anyhow::Resul
         tracing::error!("this probe was revoked by an admin; stopping");
     }
     Ok(exit)
+}
+
+/// Runs the set's one-off tests in the background, once each, and reports them. Canaries
+/// are left out: a test shows what the check itself saw.
+fn run_tests(client: &std::sync::Arc<CenterClient>, set: &AssignmentSet) {
+    if set.tests.is_empty() {
+        return;
+    }
+    let ctx = yasp_checks::Context {
+        policy: std::sync::Arc::new(yasp_checks::Policy::from(&set.network_policy)),
+        canaries: Vec::new(),
+    };
+    for t in set.tests.iter().take(10).cloned() {
+        let (client, ctx) = (std::sync::Arc::clone(client), ctx.clone());
+        tokio::spawn(async move {
+            let schedule = yasp_model::Schedule {
+                timeout_ms: t.timeout_ms.clamp(1_000, 60_000),
+                retries: 0,
+                ..yasp_model::Schedule::default()
+            };
+            let out = yasp_checks::run(&t.check, &schedule, &ctx).await;
+            tracing::info!(test = %t.id, outcome = %out.outcome, "ran a test from the dashboard");
+            let result = yasp_proto::TestResult {
+                id: t.id,
+                outcome: out.outcome,
+                duration_ms: out.duration_ms,
+                error_kind: out.error_kind,
+                message: out.message,
+                http_status: out.http_status,
+                cert_expires_at: out.cert_expires_at,
+            };
+            if let Err(e) = client.post_test(&result).await {
+                tracing::warn!(error = %e, "reporting a test failed");
+            }
+        });
+    }
 }
 
 async fn flush(

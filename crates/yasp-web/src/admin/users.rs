@@ -18,6 +18,7 @@ use crate::filters;
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
         .route("/users", get(list))
+        .route("/users/invite", post(invite))
         .route("/users/{id}/role", post(set_role))
         .route("/users/{id}/disable", post(disable))
         .route("/users/{id}/enable", post(enable))
@@ -38,6 +39,8 @@ struct Line {
     /// IdP groups (sign-in claim and SCIM).
     groups: String,
     scim: bool,
+    /// Signs in with emailed links.
+    by_email: bool,
 }
 
 #[derive(Template)]
@@ -45,6 +48,8 @@ struct Line {
 struct ListTpl {
     nav: Nav,
     lines: Vec<Line>,
+    /// `[email_login]` is on: people can be invited by email.
+    email_login: bool,
 }
 
 async fn list(State(st): State<AppState>, user: CurrentUser, Query(n): Query<Notice>) -> Response {
@@ -86,6 +91,7 @@ async fn list(State(st): State<AppState>, user: CurrentUser, Query(n): Query<Not
                         disabled: u.disabled,
                         groups: groups.remove(&u.id).unwrap_or_default(),
                         scim: u.scim_managed,
+                        by_email: u.issuer == users::EMAIL_ISSUER,
                     }
                 })
                 .collect();
@@ -97,8 +103,77 @@ async fn list(State(st): State<AppState>, user: CurrentUser, Query(n): Query<Not
             super::render(&ListTpl {
                 nav: Nav::new(&user, "users", n.ok),
                 lines,
+                email_login: st.auth.as_ref().is_some_and(|a| a.email),
             })
         }
+        Err(e) => internal_error(e),
+    }
+}
+
+/// Invites someone to sign in with emailed links, and mails them a first link.
+async fn invite(State(st): State<AppState>, user: CurrentUser, form: FormData) -> Response {
+    if let Err(r) = user.require(Role::Admin) {
+        return r;
+    }
+    if st.auth.as_ref().is_none_or(|a| !a.email) {
+        return done("/admin/users", "Turn on [email_login] in yasp.toml first");
+    }
+    let email = form.text("email").unwrap_or_default().to_ascii_lowercase();
+    let Some(role) = form.get("role").and_then(|r| r.parse::<Role>().ok()) else {
+        return done("/admin/users", "Pick a role");
+    };
+    let now = yasp_db::now_ms();
+    let invited = match users::invite_email(&st.db, &email, role, now).await {
+        Ok(u) => u,
+        Err(yasp_db::Error::Invalid { reason, .. }) => return done("/admin/users", &reason),
+        Err(e) => return internal_error(e),
+    };
+    let smtp = yasp_notify::worker::smtp_configured(&st.db)
+        .await
+        .unwrap_or(false);
+    if !smtp {
+        return done(
+            "/admin/users",
+            &format!(
+                "Invited {email}. Set up email delivery (Notifications) so they can get sign-in links"
+            ),
+        );
+    }
+    let token = match yasp_db::repo::email_logins::create(&st.db, &email, None, "/admin", now).await
+    {
+        Ok(Some(t)) => t,
+        Ok(None) => {
+            return done(
+                "/admin/users",
+                &format!("Invited {email}; they had too many links this hour, so none was sent"),
+            );
+        }
+        Err(e) => return internal_error(e),
+    };
+    let url = format!(
+        "{}/signin/link/{token}",
+        st.probe_api.base_url.trim_end_matches('/')
+    );
+    let mail = crate::auth::invite_mail(&url, &invited.email.unwrap_or_default());
+    match yasp_notify::worker::send_direct(
+        &st.db,
+        &st.keyring,
+        &st.probe_api.base_url,
+        &email,
+        &mail,
+    )
+    .await
+    {
+        Ok(yasp_notify::Sent::Ok(_)) => done(
+            "/admin/users",
+            &format!("Invited {email}; a sign-in link is on its way"),
+        ),
+        Ok(
+            yasp_notify::Sent::Transient { error, .. } | yasp_notify::Sent::Permanent { error, .. },
+        ) => done(
+            "/admin/users",
+            &format!("Invited {email}, but the email failed: {error}"),
+        ),
         Err(e) => internal_error(e),
     }
 }

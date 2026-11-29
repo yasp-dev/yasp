@@ -28,7 +28,7 @@
 <button type="button" class="btn" data-push>{{ "Turn on notifications"|t }}</button>
 <p class="pstate" role="status" aria-live="polite"></p>
 </section>{% endif %}
-<section class="box"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9M4 19h1"/></svg>{{ "Feeds"|t }}</h2><p>{{ "For feed readers and chat integrations."|t }}</p><div class="feeds"><a href="{{ l.root }}/feed.atom">{{ "Atom feed"|t }}</a><a href="{{ l.root }}/feed.rss">{{ "RSS feed"|t }}</a></div></section>
+<section class="box"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9M4 19h1"/></svg>{{ "Feeds"|t }}</h2><p>{{ "For feed readers and chat integrations."|t }}</p><div class="feeds"><a href="{{ l.root }}/feed.atom">{{ "Atom feed"|t }}</a><a href="{{ l.root }}/feed.rss">{{ "RSS feed"|t }}</a><a href="{{ l.root }}/maintenance.ics">{{ "Maintenance calendar"|t }}</a></div></section>
 {% else if view == "posted" %}
 <h1 class="page-title">{{ "Confirm in your channel"|t }}</h1>
 <p class="lede">{{ "We posted a message with a confirmation link there. Nothing else is sent until someone opens it. The link works for 48 hours."|t }}</p>

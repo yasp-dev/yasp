@@ -164,3 +164,13 @@ footer{margin-top:1rem;border-top:var(--bw) solid var(--ink);background:var(--ra
 .pmbody h3{margin:1.1rem 0 .3rem;font:700 1rem/1.3 var(--display)}.pmbody hr{border:0;border-top:2px solid var(--ink);margin:1.25rem 0}
 .signin-note{margin:-.4rem 0 1.1rem;font:500 .8125rem var(--mono)}.signin-note a{font-weight:600}
 @media(max-width:520px){.grp summary{flex-wrap:wrap;gap:.4rem .6rem}.grp summary h3{font-size:1.1rem}.grp summary small{display:none}}
+/* the page's own header and footer HTML */
+.custom-head{border-bottom:var(--bw,2px) solid var(--line,var(--ink));background:var(--raised)}.custom-head .wrap{padding-top:.7rem;padding-bottom:.7rem;font-size:.9375rem}.custom-head p{margin:0}.custom-head img,.custom-foot img{max-width:100%;height:auto;vertical-align:middle}
+footer .wrap.custom-foot{display:block;padding-bottom:0;font:400 .875rem/1.5 var(--sans);color:var(--ink)}footer .wrap.custom-foot>:last-child{margin-left:0}.custom-foot p{margin:0 0 .4rem}
+/* private pages: the access form */
+.sub .box+.box{margin-top:1rem}
+/* public metrics */
+.mhead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1rem}.mhead h2{margin-bottom:0}
+.mrange{display:flex;gap:.25rem;font:600 .75rem/1 var(--mono)}.mrange a{padding:.4rem .6rem;border:var(--bw,2px) solid var(--line,var(--ink));border-radius:var(--r,0);color:var(--ink);text-decoration:none;background:var(--raised)}.mrange a[aria-current]{background:var(--ink);color:var(--paper)}
+.metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(18rem,1fr));gap:1rem;margin-top:1rem}
+.metric{padding:1rem 1.1rem}.metric .mtop{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;margin-bottom:.75rem}.metric h3{margin:0;flex:1;font-size:1rem}.metric .mtop b{font:600 1.05rem var(--mono);white-space:nowrap}.metric .lplot{height:3.5rem}

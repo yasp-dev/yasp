@@ -92,6 +92,16 @@ impl MonitorDef {
         }
     }
 
+    /// A monitor whose state comes from a monitoring tool's alerts (posted to its alert URL).
+    #[must_use]
+    pub fn alerts(slug: impl Into<String>, name: impl Into<String>) -> Self {
+        Self {
+            kind: MonitorKind::Alerts,
+            heartbeat_grace_s: None,
+            ..Self::heartbeat(slug, name, 3_600)
+        }
+    }
+
     /// Checks the definition as a whole.
     ///
     /// # Errors
@@ -100,9 +110,12 @@ impl MonitorDef {
         validate_slug(&self.slug)?;
         validate_name(&self.name)?;
         match (&self.spec, self.kind) {
-            (None, MonitorKind::Heartbeat) => {}
-            (Some(_), MonitorKind::Heartbeat) => {
-                return Err(invalid("spec", "heartbeat monitors have no check spec"));
+            (None, k) if k.is_push() => {}
+            (Some(_), k) if k.is_push() => {
+                return Err(invalid(
+                    "spec",
+                    "heartbeat and alert monitors have no check spec",
+                ));
             }
             (None, _) => return Err(invalid("spec", "required")),
             (Some(spec), kind) if spec.kind() != kind => {
@@ -123,7 +136,9 @@ impl MonitorDef {
                 }
             }
         }
-        if self.kind == MonitorKind::Heartbeat {
+        if self.kind == MonitorKind::Alerts {
+            // nothing runs: alerts arrive when the tool sends them
+        } else if self.kind == MonitorKind::Heartbeat {
             // Only the period matters; timeouts and retries don't apply to pings.
             let period = self.schedule.interval_s;
             if !(Schedule::MIN_INTERVAL_S..=Schedule::MAX_INTERVAL_S).contains(&period) {
@@ -330,8 +345,8 @@ pub async fn create<C: Db>(
         .insert(&txn)
         .await
         .map_err(conflict(&format!("monitor {:?}", def.slug)))?;
-    if def.kind == MonitorKind::Heartbeat {
-        install_heartbeat_token(&txn, keyring, saved.id.into(), None, now).await?;
+    if def.kind.is_push() {
+        install_heartbeat_token(&txn, keyring, saved.id.into(), def.kind, None, now).await?;
     }
     txn.commit().await?;
     decode(saved)
@@ -339,17 +354,25 @@ pub async fn create<C: Db>(
 
 /// Prefix of heartbeat tokens, so leaked URLs are recognisable.
 pub const HEARTBEAT_TOKEN_PREFIX: &str = "hb_";
+/// Prefix of alert-receiver tokens.
+pub const ALERTS_TOKEN_PREFIX: &str = "al_";
 
 async fn install_heartbeat_token<C: ConnectionTrait>(
     db: &C,
     keyring: &Keyring,
     id: MonitorId,
+    kind: MonitorKind,
     old_secret: Option<Uuid>,
     now: UnixMs,
 ) -> Result<String> {
     let bytes = yasp_crypto::token::random_bytes::<16>().map_err(Error::Crypto)?;
+    let prefix = if kind == MonitorKind::Alerts {
+        ALERTS_TOKEN_PREFIX
+    } else {
+        HEARTBEAT_TOKEN_PREFIX
+    };
     let token = format!(
-        "{HEARTBEAT_TOKEN_PREFIX}{}",
+        "{prefix}{}",
         data_encoding::BASE32_NOPAD
             .encode(&bytes)
             .to_ascii_lowercase()
@@ -424,11 +447,19 @@ pub async fn rotate_heartbeat_token<C: Db>(
         .one(&txn)
         .await?
         .ok_or(Error::NotFound("monitor"))?;
-    if row.kind != MonitorKind::Heartbeat.as_str() {
-        return Err(invalid("kind", "only heartbeat monitors have tokens"));
+    let kind: MonitorKind = row
+        .kind
+        .parse()
+        .map_err(|_| invalid("kind", "unknown monitor kind"))?;
+    if !kind.is_push() {
+        return Err(invalid(
+            "kind",
+            "only heartbeat and alert monitors have tokens",
+        ));
     }
     let token =
-        install_heartbeat_token(&txn, keyring, id, row.heartbeat_token_secret_id, now).await?;
+        install_heartbeat_token(&txn, keyring, id, kind, row.heartbeat_token_secret_id, now)
+            .await?;
     txn.commit().await?;
     Ok(token)
 }
@@ -441,7 +472,7 @@ pub async fn find_by_heartbeat_token<C: ConnectionTrait>(
     db: &C,
     token: &str,
 ) -> Result<Option<Monitor>> {
-    if !token.starts_with(HEARTBEAT_TOKEN_PREFIX) {
+    if !token.starts_with(HEARTBEAT_TOKEN_PREFIX) && !token.starts_with(ALERTS_TOKEN_PREFIX) {
         return Ok(None);
     }
     monitors::Entity::find()

@@ -28,6 +28,7 @@ fn config(db: &Path, key: &str) -> Config {
         oidc: None,
         saml: None,
         bootstrap: Bootstrap::default(),
+        email_login: Default::default(),
         server: Server::default(),
         tls: None,
         self_monitor: SelfMonitor::default(),

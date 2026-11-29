@@ -96,6 +96,30 @@ pub(crate) struct Layout {
     pub(crate) og_image: Option<String>,
     /// Favicon URL.
     pub(crate) favicon: String,
+    /// The page's own CSS (validated not to close the style element).
+    pub(crate) custom_css: String,
+    /// The page's header and footer HTML, sanitised.
+    pub(crate) header_html: Option<String>,
+    pub(crate) footer_html: Option<String>,
+}
+
+/// Admin-written header or footer HTML, cleaned: text, links, lists, images and simple
+/// formatting stay; scripts, styles, forms and event handlers go. Images and links must be
+/// http(s) (images are further limited by the page's CSP).
+pub(crate) fn clean_custom_html(raw: &str) -> String {
+    let tags: std::collections::HashSet<&str> = [
+        "a", "abbr", "b", "br", "code", "div", "em", "h2", "h3", "h4", "hr", "i", "img", "li",
+        "ol", "p", "small", "span", "strong", "sub", "sup", "u", "ul", "nav",
+    ]
+    .into();
+    ammonia::Builder::default()
+        .tags(tags)
+        .add_generic_attributes(["class", "title"])
+        .add_tag_attributes("img", ["src", "alt", "width", "height"])
+        .link_rel(Some("noopener nofollow"))
+        .url_schemes(["http", "https", "mailto"].into())
+        .clean(raw)
+        .to_string()
 }
 
 fn tz_of(page: &Page) -> TimeZone {
@@ -124,6 +148,11 @@ static PUBLIC_BASE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 /// Records the public base URL once (from the router's state).
 pub(crate) fn set_public_base(base: &str) {
     let _ = PUBLIC_BASE.set(base.trim_end_matches('/').to_owned());
+}
+
+/// Whether pages are served over HTTPS (cookies then get `Secure` and `__Host-`).
+pub(crate) fn page_base_is_https() -> bool {
+    public_base().starts_with("https://")
 }
 
 fn public_base() -> &'static str {
@@ -172,6 +201,13 @@ pub(crate) fn layout(page: &Page, now: UnixMs) -> Layout {
             .map(|a| format!("--brand:{a}"))
             .unwrap_or_default(),
         logo: page.logo_asset.map(|id| format!("/assets/{id}")),
+        custom_css: page
+            .custom_css
+            .clone()
+            .filter(|c| !c.contains('<'))
+            .unwrap_or_default(),
+        header_html: page.header_html.as_deref().map(clean_custom_html),
+        footer_html: page.footer_html.as_deref().map(clean_custom_html),
     }
 }
 
@@ -221,6 +257,11 @@ fn status_word(status: &str) -> String {
 
 /// Markdown to sanitised HTML (plan §5: a small allowlist, links get `rel=noopener nofollow`).
 #[must_use]
+/// Markdown as plain text (for calendars).
+pub(crate) fn markdown_text(md: &str) -> String {
+    yasp_notify::markdown::to_text(md).trim().to_owned()
+}
+
 pub fn markdown(md: &str) -> String {
     render_markdown(md, &[])
 }
@@ -386,7 +427,26 @@ pub(crate) async fn with_page(
     } else {
         i18n::supported(&ctx.page.language).unwrap_or("en")
     };
+    let page_id = ctx.page.id;
+    let last = path.rsplit('/').next().unwrap_or("");
+    let counted = req.method() == axum::http::Method::GET
+        && !path.contains("/assets/")
+        && !path.contains("/api/")
+        && !last.contains('.');
+    let req_headers = counted.then(|| req.headers().clone());
     let mut res = i18n::scope(lang, CTX.scope(ctx, next.run(req))).await;
+    // a page someone read: HTML, served fresh or from their cache
+    if let Some(h) = req_headers
+        && (res.status().is_success() || res.status() == StatusCode::NOT_MODIFIED)
+        && (res.status() == StatusCode::NOT_MODIFIED
+            || res
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .is_some_and(|ct| ct.starts_with("text/html")))
+    {
+        crate::views::hit(page_id, &h, yasp_db::now_ms());
+    }
     if auto {
         res.headers_mut().append(
             header::VARY,
@@ -905,6 +965,180 @@ struct IndexTpl {
     component_count: usize,
     recent: Vec<IncidentCard>,
     overall_uptime: Option<String>,
+    /// Public metrics, and the range they show (`day`, `week`, `month`).
+    metrics: Vec<MetricCard>,
+    metric_range: &'static str,
+}
+
+/// One public metric's chart.
+pub(crate) struct MetricCard {
+    name: String,
+    /// Latest value with its unit, or a dash.
+    current: String,
+    avg: String,
+    peak: String,
+    /// The chart's top value, labelled on the axis.
+    top: String,
+    svg: String,
+    empty: bool,
+}
+
+/// A value with the metric's decimals and unit.
+fn metric_value(v: f64, decimals: u8, unit: &str) -> String {
+    let n = format!("{v:.prec$}", prec = usize::from(decimals));
+    match unit {
+        "" => n,
+        "%" => format!("{n}%"),
+        u => format!("{n} {u}"),
+    }
+}
+
+/// Averages `(at, value)` points into `n` equal buckets over `[from, to)`.
+fn metric_buckets(
+    points: &[(UnixMs, f64)],
+    from: UnixMs,
+    to: UnixMs,
+    n: usize,
+) -> Vec<Option<f64>> {
+    let mut sums = vec![(0.0_f64, 0_u32); n];
+    let span = (to - from).max(1);
+    for (at, v) in points {
+        if *at < from || *at >= to {
+            continue;
+        }
+        let i = usize::try_from((at - from) * i64::try_from(n).unwrap_or(1) / span)
+            .unwrap_or(0)
+            .min(n - 1);
+        sums[i].0 += v;
+        sums[i].1 += 1;
+    }
+    sums.into_iter()
+        .map(|(s, c)| (c > 0).then(|| s / f64::from(c)))
+        .collect()
+}
+
+/// A filled line for a metric: buckets drawn between 0 (or the lowest negative value) and
+/// `top`; gaps break the line.
+fn metric_svg(points: &[Option<f64>], low: f64, top: f64) -> String {
+    use std::fmt::Write as _;
+    let n = points.len().max(1);
+    let range = (top - low).max(f64::EPSILON);
+    let mut svg = format!(
+        r#"<svg viewBox="0 0 {n} 40" preserveAspectRatio="none" aria-hidden="true" focusable="false">"#
+    );
+    let mut run: Vec<(f64, f64)> = Vec::new();
+    let flush = |run: &mut Vec<(f64, f64)>, svg: &mut String| {
+        if let (Some(first), Some(last)) = (run.first(), run.last()) {
+            let line: String = run.iter().map(|(x, y)| format!("{x:.1},{y:.2} ")).collect();
+            let _ = write!(
+                svg,
+                r#"<polygon class="la" points="{:.1},40 {line}{:.1},40"/><polyline class="ll" points="{}"/>"#,
+                first.0 - 0.5,
+                last.0 + 0.5,
+                line.trim_end()
+            );
+        }
+        run.clear();
+    };
+    for (i, p) in points.iter().enumerate() {
+        match p {
+            #[allow(clippy::cast_precision_loss)]
+            Some(v) => run.push((
+                i as f64 + 0.5,
+                39.0 - ((v - low) / range).clamp(0.0, 1.0) * 37.0,
+            )),
+            None => flush(&mut run, &mut svg),
+        }
+    }
+    flush(&mut run, &mut svg);
+    svg.push_str("</svg>");
+    svg
+}
+
+/// A round number at or above `v`, for the chart's top.
+fn nice_top(v: f64) -> f64 {
+    if v <= 0.0 {
+        return 1.0;
+    }
+    let mag = 10f64.powf(v.log10().floor());
+    [1.0, 2.0, 2.5, 5.0, 10.0]
+        .iter()
+        .map(|m| m * mag)
+        .find(|t| *t >= v)
+        .unwrap_or(10.0 * mag)
+}
+
+/// The page's metrics over the chosen range.
+async fn metric_cards(
+    st: &AppState,
+    page: &Page,
+    range: &str,
+    now: UnixMs,
+) -> yasp_db::Result<Vec<MetricCard>> {
+    use yasp_db::repo::metrics::{self, Source};
+    let list = metrics::list(&st.db, page.id).await?;
+    if list.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (span, n) = match range {
+        "week" => (7 * DAY_MS, 168),
+        "month" => (30 * DAY_MS, 120),
+        _ => (DAY_MS, 96),
+    };
+    let step = span / i64::try_from(n).unwrap_or(96);
+    let to = now - now.rem_euclid(step) + step;
+    let from = to - span;
+    let needs_rollup = list.iter().any(|m| matches!(m.source, Source::Monitor(_)));
+    let roll = if needs_rollup {
+        yasp_db::repo::results::rollup(&st.db, from, to, step).await?
+    } else {
+        Vec::new()
+    };
+    let mut out = Vec::with_capacity(list.len());
+    for m in list {
+        let (buckets, latest) = match m.source {
+            Source::Push => {
+                let pts = metrics::points(&st.db, m.id, from, to).await?;
+                let latest = pts.last().map(|p| p.1);
+                (metric_buckets(&pts, from, to, n), latest)
+            }
+            Source::Monitor(mid) => {
+                let mut b = vec![None; n];
+                for r in roll.iter().filter(|r| r.monitor_id == mid && r.ok > 0) {
+                    if let Some(slot) = usize::try_from(r.bucket).ok().and_then(|i| b.get_mut(i)) {
+                        #[allow(clippy::cast_precision_loss)]
+                        let avg = r.ok_ms as f64 / r.ok as f64;
+                        *slot = Some(avg);
+                    }
+                }
+                let latest = b.iter().rev().find_map(|v| *v);
+                (b, latest)
+            }
+        };
+        let vals: Vec<f64> = buckets.iter().flatten().copied().collect();
+        let empty = vals.is_empty();
+        #[allow(clippy::cast_precision_loss)]
+        let avg = (!empty).then(|| vals.iter().sum::<f64>() / vals.len() as f64);
+        let peak = vals
+            .iter()
+            .copied()
+            .fold(None, |a: Option<f64>, v| Some(a.map_or(v, |a| a.max(v))));
+        let low = vals.iter().copied().fold(0.0_f64, f64::min);
+        let top = nice_top(peak.unwrap_or(0.0).max(0.0));
+        let fmt = |v: Option<f64>| {
+            v.map_or_else(|| "–".to_owned(), |v| metric_value(v, m.decimals, &m.unit))
+        };
+        out.push(MetricCard {
+            current: fmt(latest),
+            avg: fmt(avg),
+            peak: fmt(peak),
+            top: metric_value(top, 0, &m.unit),
+            svg: metric_svg(&buckets, low, top),
+            empty,
+            name: m.name,
+        });
+    }
+    Ok(out)
 }
 
 /// `[start, end)` of each of the last `n` days in `tz`, oldest first, with the date.
@@ -1110,6 +1344,8 @@ fn per_viewer(mut res: Response, signed_in: bool, restricted: bool) -> Response 
 pub(crate) struct IndexQuery {
     /// Preview another theme (`?look=glass`), for the theme picker; never cached.
     look: Option<String>,
+    /// The range public metrics show: `day` (default), `week` or `month`.
+    metrics: Option<String>,
 }
 
 pub(crate) async fn index(
@@ -1128,7 +1364,18 @@ pub(crate) async fn index(
         page.theme.clone_from(l);
     }
     let (viewer, restricted) = who(&state, &page, &headers).await;
-    match build_index(&state, &page, viewer.as_ref(), restricted).await {
+    let range: &'static str = match q.metrics.as_deref() {
+        Some("week") => "week",
+        Some("month") => "month",
+        _ => "day",
+    };
+    let built = async {
+        let mut t = build_index(&state, &page, viewer.as_ref(), restricted).await?;
+        t.metrics = metric_cards(&state, &page, range, yasp_db::now_ms()).await?;
+        t.metric_range = range;
+        Ok::<_, yasp_db::Error>(t)
+    };
+    match built.await {
         Ok(t) => match render(&t) {
             Ok(html) if preview.is_some() => {
                 let mut r = cached(&headers, html);
@@ -1194,7 +1441,7 @@ async fn build_index(
             roll.entry(r.monitor_id).or_default().push(r);
         }
         for m in yasp_db::repo::monitors::list(&state.db).await? {
-            if m.def.kind == yasp_model::MonitorKind::Heartbeat {
+            if m.def.kind.is_push() {
                 heartbeats.insert(m.id);
             }
         }
@@ -1356,6 +1603,8 @@ async fn build_index(
         overall_uptime: overall
             .uptime(PartialWeight::DEFAULT)
             .map(|u| u.to_string()),
+        metrics: Vec::new(),
+        metric_range: "day",
     })
 }
 

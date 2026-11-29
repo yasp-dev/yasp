@@ -49,6 +49,12 @@ pub enum CheckSpec {
     Statuspage(StatuspageCheck),
     /// Domain registration expiry.
     Domain(DomainCheck),
+    /// A process on the probe's own host.
+    Process(ProcessCheck),
+    /// A mail server.
+    Smtp(SmtpCheck),
+    /// A database answering connections.
+    Database(DatabaseCheck),
 }
 
 impl CheckSpec {
@@ -63,6 +69,9 @@ impl CheckSpec {
             Self::Tls(_) => MonitorKind::Tls,
             Self::Statuspage(_) => MonitorKind::Statuspage,
             Self::Domain(_) => MonitorKind::Domain,
+            Self::Process(_) => MonitorKind::Process,
+            Self::Smtp(_) => MonitorKind::Smtp,
+            Self::Database(_) => MonitorKind::Database,
         }
     }
 
@@ -88,7 +97,7 @@ impl CheckSpec {
                 if !(1..=10).contains(&c.count) {
                     return Err(SpecError::new("count", "must be between 1 and 10"));
                 }
-                Ok(())
+                validate_resolver(c.resolver.as_deref())
             }
             Self::Tls(c) => {
                 validate_host("host", &c.host)?;
@@ -124,6 +133,33 @@ impl CheckSpec {
                     return Err(SpecError::new("region", "too long"));
                 }
                 Ok(())
+            }
+            Self::Process(c) => {
+                if c.name.trim().is_empty() || c.name.chars().count() > 200 {
+                    return Err(SpecError::new("name", "1 to 200 characters"));
+                }
+                if c.min_count > 10_000 || c.max_count.is_some_and(|m| m < c.min_count) {
+                    return Err(SpecError::new(
+                        "max_count",
+                        "must be at least the minimum count",
+                    ));
+                }
+                Ok(())
+            }
+            Self::Smtp(c) => {
+                validate_host("host", &c.host)?;
+                validate_port("port", c.port)?;
+                if c.warn_days > 365 {
+                    return Err(SpecError::new("warn_days", "must be at most 365"));
+                }
+                validate_resolver(c.resolver.as_deref())
+            }
+            Self::Database(c) => {
+                validate_host("host", &c.host)?;
+                if let Some(p) = c.port {
+                    validate_port("port", p)?;
+                }
+                validate_resolver(c.resolver.as_deref())
             }
             Self::Domain(c) => {
                 let d = c.domain.trim_end_matches('.');
@@ -475,6 +511,9 @@ pub struct IcmpCheck {
     /// Address family.
     #[serde(default, skip_serializing_if = "IpVersion::is_any")]
     pub ip_version: IpVersion,
+    /// Custom DNS server, `ip` or `ip:port`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolver: Option<String>,
 }
 
 /// Another company's status page, read through the Statuspage-compatible API
@@ -579,6 +618,152 @@ pub struct TlsCheck {
     /// Custom DNS server, `ip` or `ip:port`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolver: Option<String>,
+}
+
+/// A process on the probe's own host, matched by name. Only probes on Linux (or macOS)
+/// can run it; run a probe on the machine whose processes you want to watch.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProcessCheck {
+    /// The executable's name (`nginx`, `postgres`), or with `match_cmdline` any text in the
+    /// full command line (`gunicorn app:server`).
+    pub name: String,
+    /// Match anywhere in the command line instead of the executable name.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub match_cmdline: bool,
+    /// At least this many must run.
+    #[serde(default = "one")]
+    pub min_count: u32,
+    /// At most this many may run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_count: Option<u32>,
+}
+
+/// How an SMTP check uses TLS.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SmtpTls {
+    /// Plain SMTP; STARTTLS isn't tried.
+    None,
+    /// Upgrade with STARTTLS, which must be offered (ports 25 and 587).
+    #[default]
+    Starttls,
+    /// TLS from the first byte (port 465).
+    Implicit,
+}
+
+impl fmt::Display for SmtpTls {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::None => "none",
+            Self::Starttls => "starttls",
+            Self::Implicit => "implicit",
+        })
+    }
+}
+
+impl FromStr for SmtpTls {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Self, ()> {
+        match s {
+            "none" => Ok(Self::None),
+            "starttls" => Ok(Self::Starttls),
+            "implicit" => Ok(Self::Implicit),
+            _ => Err(()),
+        }
+    }
+}
+
+/// A mail server: the greeting, EHLO, and with TLS the handshake and certificate expiry.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SmtpCheck {
+    /// Hostname or IP.
+    pub host: String,
+    /// Port (25, 587 or 465).
+    pub port: u16,
+    /// TLS mode.
+    #[serde(default)]
+    pub tls: SmtpTls,
+    /// Report `degraded` when the certificate expires within this many days.
+    #[serde(default = "default_warn_days")]
+    pub warn_days: u16,
+    /// Address family.
+    #[serde(default, skip_serializing_if = "IpVersion::is_any")]
+    pub ip_version: IpVersion,
+    /// Custom DNS server, `ip` or `ip:port`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolver: Option<String>,
+}
+
+/// Which database a [`DatabaseCheck`] speaks to.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DbEngine {
+    /// PostgreSQL (and compatible: CockroachDB, TimescaleDB…).
+    #[default]
+    Postgres,
+    /// MySQL and MariaDB.
+    Mysql,
+    /// Redis and Valkey.
+    Redis,
+}
+
+impl DbEngine {
+    /// The usual port.
+    #[must_use]
+    pub const fn default_port(self) -> u16 {
+        match self {
+            Self::Postgres => 5432,
+            Self::Mysql => 3306,
+            Self::Redis => 6379,
+        }
+    }
+}
+
+impl fmt::Display for DbEngine {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Postgres => "postgres",
+            Self::Mysql => "mysql",
+            Self::Redis => "redis",
+        })
+    }
+}
+
+impl FromStr for DbEngine {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Self, ()> {
+        match s {
+            "postgres" => Ok(Self::Postgres),
+            "mysql" => Ok(Self::Mysql),
+            "redis" => Ok(Self::Redis),
+            _ => Err(()),
+        }
+    }
+}
+
+/// A database that answers new connections, checked with its own protocol's opening
+/// exchange (no credentials): Postgres answers an SSL request, MySQL sends its greeting,
+/// Redis answers `PING`. Like `pg_isready`, it tells "accepting connections" from "port open".
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DatabaseCheck {
+    /// Engine.
+    #[serde(default)]
+    pub engine: DbEngine,
+    /// Hostname or IP.
+    pub host: String,
+    /// Port (default: the engine's usual one).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port: Option<u16>,
+    /// Address family.
+    #[serde(default, skip_serializing_if = "IpVersion::is_any")]
+    pub ip_version: IpVersion,
+    /// Custom DNS server, `ip` or `ip:port`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolver: Option<String>,
+}
+
+const fn one() -> u32 {
+    1
 }
 
 fn validate_host(field: &'static str, host: &str) -> Result<(), SpecError> {

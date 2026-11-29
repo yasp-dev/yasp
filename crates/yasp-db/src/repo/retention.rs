@@ -144,6 +144,11 @@ pub async fn purge<C: ConnectionTrait>(db: &C, r: &Retention, now: UnixMs) -> Re
         .all(db)
         .await?;
     let audit = delete_ids::<_, audit_log::Entity>(db, ids, audit_log::Column::Id).await?;
+    // used sign-in links, and view counts and metric points older than about a year
+    super::email_logins::prune(db, now).await?;
+    super::probe_tests::prune(db, now).await?;
+    super::page_views::prune(db, now - 400 * DAY).await?;
+    super::metrics::prune(db, now - 400 * DAY).await?;
     Ok(Purged {
         results,
         deliveries: delivered,

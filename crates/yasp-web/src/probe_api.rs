@@ -26,7 +26,7 @@ use yasp_db::repo::monitors;
 use yasp_db::repo::probes::{self, Contact, Enrollment, Probe};
 use yasp_db::repo::results::{self, NewResult};
 use yasp_engine::MonitorConfig;
-use yasp_model::{MonitorKind, ProbeId, ProbeStatus, Schedule, UnixMs};
+use yasp_model::{ProbeId, ProbeStatus, Schedule, UnixMs};
 use yasp_proto::{
     Assignment, AssignmentSet, Canary, Capability, CheckResult, EnrollRequest, EnrollResponse,
     ErrorBody, ErrorCode, Incompatible, ResultAck, ResultBatch, SUPPORTED_PROTOCOLS, header as h,
@@ -119,6 +119,7 @@ pub(crate) fn router() -> Router<AppState> {
         .route("/enroll", post(enroll))
         .route("/assignments", get(assignments))
         .route("/results", post(post_results))
+        .route("/tests", post(post_test))
         .layer(middleware::from_fn(protocol_and_time))
 }
 
@@ -314,11 +315,11 @@ pub async fn build_assignments(
     for m in monitors::assigned_to(db, probe.id).await? {
         let runnable = m.def.enabled
             && m.def.paused_until.is_none_or(|p| p <= now)
-            && m.def.kind != MonitorKind::Heartbeat
+            && !m.def.kind.is_push()
             && m.def
                 .spec
                 .as_ref()
-                .is_some_and(|s| probe.capabilities.contains(&Capability::for_spec(s)));
+                .is_some_and(|s| Capability::can_run(&probe.capabilities, s));
         if !runnable {
             continue;
         }
@@ -331,12 +332,19 @@ pub async fn build_assignments(
             schedule: m.def.schedule,
         });
     }
+    // the built-in probe's tests run in the dashboard's own process
+    let tests = if !probe.is_local && probe.capabilities.contains(&Capability::Tests) {
+        yasp_db::repo::probe_tests::take_pending(db, keyring, probe.id, now).await?
+    } else {
+        Vec::new()
+    };
     Ok(AssignmentSet {
         rev: probe.assignment_rev,
         network_policy: probe.network_policy.clone(),
         canaries: canaries.to_vec(),
         assignments,
         rotate_credential: false,
+        tests,
     })
 }
 
@@ -442,6 +450,21 @@ pub async fn ingest(
     results::insert_batch(db, &rows).await
 }
 
+/// A probe reports how a one-off test went.
+async fn post_test(
+    State(state): State<AppState>,
+    auth: ProbeAuth,
+    Json(mut result): Json<yasp_proto::TestResult>,
+) -> Response {
+    result.message = result.message.map(|m| yasp_proto::truncate_message(&m));
+    match yasp_db::repo::probe_tests::finish(&state.db, auth.probe.id, &result, yasp_db::now_ms())
+        .await
+    {
+        Ok(_) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => internal(e),
+    }
+}
+
 async fn post_results(
     State(state): State<AppState>,
     auth: ProbeAuth,
@@ -471,3 +494,88 @@ async fn post_results(
         Err(e) => internal(e),
     }
 }
+
+/// `GET /probe/install.sh`: installs `yasp-probe` from this version's GitHub release on a
+/// Linux machine (checking the release's SHA256SUMS), as a systemd service enrolled with
+/// this server. Run as `curl -fsSL …/probe/install.sh | sudo sh -s -- yasp_enr_…`. The script
+/// holds no secret; the token is its argument.
+pub(crate) async fn install_script(State(state): State<AppState>) -> Response {
+    let center = state.probe_api.base_url.trim_end_matches('/');
+    let version = env!("CARGO_PKG_VERSION");
+    let script = INSTALL_SH
+        .replace("@CENTER@", center)
+        .replace("@VERSION@", version);
+    (
+        [
+            (
+                axum::http::header::CONTENT_TYPE,
+                "text/x-shellscript; charset=utf-8",
+            ),
+            (axum::http::header::CACHE_CONTROL, "no-cache"),
+        ],
+        script,
+    )
+        .into_response()
+}
+
+const INSTALL_SH: &str = r#"#!/bin/sh
+# Installs yasp-probe @VERSION@ as a systemd service, enrolled with @CENTER@.
+# Usage: curl -fsSL @CENTER@/probe/install.sh | sudo sh -s -- <enrollment token>
+set -eu
+CENTER="@CENTER@"
+VERSION="@VERSION@"
+TOKEN="${1:-}"
+die() { echo "yasp-probe install: $*" >&2; exit 1; }
+[ -n "$TOKEN" ] || die "pass the enrollment token from the dashboard: sh -s -- yasp_enr_..."
+case "$TOKEN" in yasp_enr_*) ;; *) die "that doesn't look like an enrollment token (yasp_enr_...)" ;; esac
+[ "$(uname -s)" = Linux ] || die "this installer is for Linux; elsewhere run the binary or the Docker image"
+[ "$(id -u)" = 0 ] || die "run it as root (sudo sh -s -- ...)"
+command -v systemctl >/dev/null 2>&1 || die "systemd not found; run: yasp-probe --center $CENTER --token <token>"
+case "$(uname -m)" in
+  x86_64|amd64) ARCH=x86_64 ;;
+  aarch64|arm64) ARCH=aarch64 ;;
+  *) die "no build for $(uname -m); use the Docker image or build from source" ;;
+esac
+FILE="yasp-probe-$ARCH-unknown-linux-musl"
+BASE="https://github.com/Akshit-WTF/yasp/releases/download/v$VERSION"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+fetch() {
+  if command -v curl >/dev/null 2>&1; then curl -fsSL "$1" -o "$2"
+  elif command -v wget >/dev/null 2>&1; then wget -qO "$2" "$1"
+  else die "needs curl or wget"; fi
+}
+echo "Downloading $FILE $VERSION..."
+fetch "$BASE/$FILE" "$TMP/$FILE" || die "download failed: $BASE/$FILE"
+fetch "$BASE/SHA256SUMS" "$TMP/SHA256SUMS" || die "download failed: $BASE/SHA256SUMS"
+(cd "$TMP" && grep "  $FILE\$" SHA256SUMS | sha256sum -c - >/dev/null) || die "checksum mismatch: not installing"
+install -m 0755 "$TMP/$FILE" /usr/local/bin/yasp-probe
+mkdir -p /etc/yasp-probe
+(umask 077; printf 'YASP_PROBE_CENTER=%s\nYASP_PROBE_TOKEN=%s\nYASP_LOG_FORMAT=pretty\n' "$CENTER" "$TOKEN" > /etc/yasp-probe/env)
+cat > /etc/systemd/system/yasp-probe.service <<'UNIT'
+[Unit]
+Description=yasp probe
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/yasp-probe/env
+ExecStart=/usr/local/bin/yasp-probe --data-dir /var/lib/yasp-probe
+DynamicUser=yes
+StateDirectory=yasp-probe
+# ping checks need a raw socket
+AmbientCapabilities=CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_RAW
+NoNewPrivileges=yes
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+systemctl daemon-reload
+systemctl enable yasp-probe >/dev/null 2>&1
+systemctl restart yasp-probe
+echo "yasp-probe $VERSION is running and enrolling with $CENTER."
+echo "Logs: journalctl -u yasp-probe -f"
+"#;

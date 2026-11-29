@@ -489,6 +489,7 @@ fn monitor_def(
         (None, MonitorKind::Heartbeat) => {
             MonitorDef::heartbeat(&m.slug, &m.name, m.schedule.interval_s)
         }
+        (None, MonitorKind::Alerts) => MonitorDef::alerts(&m.slug, &m.name),
         (None, _) => {
             return Err(Error::Invalid {
                 field: "monitors",
@@ -635,7 +636,7 @@ pub async fn import<C: Db>(
                 r.add("monitor", &m.slug, "create");
                 if !dry_run {
                     let created = monitors::create(db, keyring, def, now).await?;
-                    if created.def.kind != MonitorKind::Heartbeat {
+                    if !created.def.kind.is_push() {
                         monitors::set_probes(db, created.id, &probes).await?;
                     }
                     mon_ids.insert(m.slug.clone(), created.id);

@@ -5,7 +5,9 @@
 // Handlers return early responses as `Result<_, Response>`, the usual axum idiom.
 #![allow(clippy::result_large_err)]
 
+mod access;
 mod admin;
+mod alert_hooks;
 mod api;
 mod assets;
 pub mod auth;
@@ -24,6 +26,7 @@ pub mod public;
 mod scim;
 mod stats;
 mod subscribe;
+pub mod views;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -123,7 +126,8 @@ fn page_routes(state: &AppState) -> Router<AppState> {
             .merge(feeds::router())
             .merge(subscribe::router())
             .merge(api::page_router())
-            .merge(embed::router()),
+            .merge(embed::router())
+            .merge(access::router()),
     )
 }
 
@@ -152,10 +156,13 @@ pub fn router(state: AppState) -> Router {
         .route("/metrics", get(metrics::handler))
         .nest("/admin", admin::router(state.clone()))
         .nest("/probe/v1", probe_api::router())
+        .route("/probe/install.sh", get(probe_api::install_script))
         .nest("/hb", heartbeat::router())
+        .nest("/hooks", alert_hooks::router())
         .merge(api::router())
         .nest("/scim/v2", scim::router())
         .merge(auth::saml_routes())
+        .merge(auth::email_routes())
         .merge(assets::router())
         .merge(page_routes(&state))
         .nest("/p/{slug}", page_routes(&state))

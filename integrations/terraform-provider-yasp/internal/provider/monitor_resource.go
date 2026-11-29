@@ -88,11 +88,11 @@ func (r *monitorResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			"kind": schema.StringAttribute{
 				Optional: true, Computed: true,
 				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplace()},
-				Description:   "Set to \"heartbeat\" for a heartbeat monitor (no check); otherwise taken from check.kind. Changing it replaces the monitor.",
+				Description:   "Set to \"heartbeat\" for a heartbeat monitor, or \"alerts\" for one driven by a monitoring tool's alerts (neither has a check); otherwise taken from check.kind. Changing it replaces the monitor.",
 			},
 			"check": schema.StringAttribute{
 				Optional:    true,
-				Description: "The check as JSON, e.g. jsonencode({ kind = \"http\", url = \"https://example.com/health\" }). Kinds: http, tcp, dns, icmp, tls, statuspage, domain. Fields the server fills in with defaults don't cause a diff.",
+				Description: "The check as JSON, e.g. jsonencode({ kind = \"http\", url = \"https://example.com/health\" }). Kinds: http, tcp, dns, icmp, tls, statuspage, domain, process, smtp, database. Fields the server fills in with defaults don't cause a diff.",
 			},
 			"interval_s":  schema.Int64Attribute{Optional: true, Computed: true, PlanModifiers: computedInt(), Description: "Seconds between runs (default 60)."},
 			"timeout_ms":  schema.Int64Attribute{Optional: true, Computed: true, PlanModifiers: computedInt(), Description: "Timeout per attempt in milliseconds."},

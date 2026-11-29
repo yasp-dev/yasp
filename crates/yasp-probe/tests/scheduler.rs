@@ -79,6 +79,7 @@ fn set(rev: u64, assignments: Vec<Assignment>) -> AssignmentSet {
         canaries: vec![],
         assignments,
         rotate_credential: false,
+        tests: Vec::new(),
     }
 }
 

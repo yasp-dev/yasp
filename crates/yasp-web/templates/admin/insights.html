@@ -1,0 +1,21 @@
+{% extends "admin/base.html" %}
+{% block title %}Insights{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>Insights</h1><div class="actions"><nav class="seg days" aria-label="Period">{% for d in [30, 90, 365] %}<a class="btn sm" href="/admin/insights?days={{ d }}{% if !page_id.is_empty() %}&amp;page={{ page_id }}{% endif %}"{% if days == *d %} aria-current="true"{% endif %}>{% if *d == 365 %}12 months{% else %}{{ d }} days{% endif %}</a>{% endfor %}</nav></div></div>
+<p class="lead">How incidents went over the last {% if days == 365 %}12 months{% else %}{{ days }} days{% endif %}, and how many people read your status pages.</p>
+<h2>{{ "alert"|icon }}Incidents</h2>
+<div class="kpis"><div><b>{{ total }}</b><span>incidents{% if open > 0 %}, {{ open }} still open{% endif %}</span></div><div><b>{{ mttr }}</b><span>mean time to resolve</span></div><div><b>{{ median }}</b><span>median time to resolve</span></div><div><b>{{ declare }}</b><span>median time to declare</span></div><div><b>{{ auto_share }}</b><span>opened by monitoring</span></div></div>
+<p class="hint">Time to declare is from when the problem started to when the incident was opened: detection plus the decision to post. Incidents written up afterwards don't count.</p>
+<div class="split insights">
+<section><h3>Per month</h3><div class="ibars months">{{ months_svg|safe }}</div><ol class="ixax">{% for m in months %}<li>{{ m }}</li>{% endfor %}</ol>
+<ul class="ileg">{% for (name, n) in by_impact %}<li><i class="imp {{ name|lower }}"></i>{{ name }} <b>{{ n }}</b></li>{% endfor %}</ul></section>
+<section><h3>By component</h3>{% if comps.is_empty() %}<div class="empty"><p>No incidents in this period.</p></div>{% else %}<table><thead><tr><th>Component</th><th class="end">Incidents</th><th class="end">Time affected</th><th class="end">Mean to resolve</th></tr></thead><tbody>{% for c in comps %}<tr><td>{{ c.name }}</td><td class="num end">{{ c.incidents }}</td><td class="num end">{{ c.impact }}</td><td class="num end">{{ c.mttr }}</td></tr>{% endfor %}</tbody></table>{% endif %}</section>
+</div>
+<div class="charthead"><h2>{{ "eye"|icon }}Visitors</h2>{% if pages.len() > 1 %}<form method="get" action="/admin/insights" class="pagepick"><input type="hidden" name="days" value="{{ days }}"><label for="pagepick">Status page</label><select id="pagepick" name="page" data-autosubmit>{% for (pid, pname, on) in pages %}<option value="{{ pid }}"{% if *on %} selected{% endif %}>{{ pname }}</option>{% endfor %}</select><button class="sm no-js">Show</button></form>{% endif %}</div>
+<div class="kpis"><div><b>{{ views_24h }}</b><span>views, last 24 hours</span></div><div><b>{{ views_7d }}</b><span>views, last 7 days</span></div><div><b>{{ views_30d }}</b><span>views, last 30 days</span></div><div><b class="small">{{ busiest }}</b><span>busiest hour</span></div></div>
+<div class="split insights">
+<section><h3>Last 48 hours</h3><div class="ibars">{{ hours_svg|safe }}</div><p class="hint">Shaded: an incident was open.</p></section>
+<section><h3>Last 30 days</h3><div class="ibars">{{ days_svg|safe }}</div><p class="hint">Shaded: an incident was open that day.</p></section>
+</div>
+<p class="hint">Views are counted per page and hour, without cookies, addresses or visitor ids. Bots and link previews aren't counted. Counts are kept for about a year.</p>
+{% endblock %}

@@ -27,6 +27,9 @@ pub(super) fn routes() -> Router<AppState> {
         .route("/monitors/{id}/channels", post(set_channels))
         .route("/monitors/{id}/delete", post(delete))
         .route("/monitors/{id}/heartbeat-token", post(rotate_token))
+        .route("/monitors/{id}/alerts/clear", post(clear_alerts))
+        .route("/monitors/test", post(super::probe_test::from_form))
+        .route("/monitors/{id}/test", post(super::probe_test::saved))
 }
 
 /// Form field values (strings), shared by "new" and "edit".
@@ -71,12 +74,25 @@ pub(crate) struct Fields {
     sp_provider: String,
     /// Domain expiry: the domain.
     domain: String,
+    /// Probes picked to run it (new monitors) or to test from.
+    probes: Vec<String>,
+    /// Process: name or command-line text, how to match, how many.
+    proc_name: String,
+    match_cmdline: bool,
+    min_count: String,
+    max_count: String,
+    /// SMTP: TLS mode.
+    smtp_tls: String,
+    /// Database: engine.
+    db_engine: String,
 }
 
 impl Fields {
     fn blank(kind: MonitorKind) -> Self {
         let d = if kind == MonitorKind::Heartbeat {
             MonitorDef::heartbeat("x", "x", 3_600)
+        } else if kind == MonitorKind::Alerts {
+            MonitorDef::alerts("x", "x")
         } else {
             MonitorDef::new("x", "x", CheckSpec::Http(HttpCheck::get("https://")))
         };
@@ -94,6 +110,16 @@ impl Fields {
         }
         if kind == MonitorKind::Tls {
             f.port = "443".into();
+        }
+        if kind == MonitorKind::Smtp {
+            f.port = "587".into();
+            f.smtp_tls = "starttls".into();
+        }
+        if kind == MonitorKind::Database {
+            f.db_engine = "postgres".into();
+        }
+        if kind == MonitorKind::Process {
+            f.min_count = "1".into();
         }
         f
     }
@@ -144,8 +170,10 @@ impl Fields {
                     f.has_secret_header = true;
                 }
                 f.warn_days = h.cert_warn_days.to_string();
+                f.resolver = h.resolver.clone().unwrap_or_default();
             }
             Some(CheckSpec::Tls(t)) => {
+                f.resolver = t.resolver.clone().unwrap_or_default();
                 f.host.clone_from(&t.host);
                 f.port = t.port.to_string();
                 f.sni = t.sni.clone().unwrap_or_default();
@@ -160,10 +188,12 @@ impl Fields {
             Some(CheckSpec::Icmp(c)) => {
                 f.host.clone_from(&c.host);
                 f.ping_count = c.count.to_string();
+                f.resolver = c.resolver.clone().unwrap_or_default();
             }
             Some(CheckSpec::Tcp(t)) => {
                 f.host.clone_from(&t.host);
                 f.port = t.port.to_string();
+                f.resolver = t.resolver.clone().unwrap_or_default();
             }
             Some(CheckSpec::Statuspage(c)) => {
                 f.url.clone_from(&c.url);
@@ -178,6 +208,25 @@ impl Fields {
             Some(CheckSpec::Domain(c)) => {
                 f.domain.clone_from(&c.domain);
                 f.warn_days = c.warn_days.to_string();
+            }
+            Some(CheckSpec::Process(c)) => {
+                f.proc_name.clone_from(&c.name);
+                f.match_cmdline = c.match_cmdline;
+                f.min_count = c.min_count.to_string();
+                f.max_count = c.max_count.map(|m| m.to_string()).unwrap_or_default();
+            }
+            Some(CheckSpec::Smtp(c)) => {
+                f.host.clone_from(&c.host);
+                f.port = c.port.to_string();
+                f.smtp_tls = c.tls.to_string();
+                f.warn_days = c.warn_days.to_string();
+                f.resolver = c.resolver.clone().unwrap_or_default();
+            }
+            Some(CheckSpec::Database(c)) => {
+                f.host.clone_from(&c.host);
+                f.port = c.port.map(|p| p.to_string()).unwrap_or_default();
+                f.db_engine = c.engine.to_string();
+                f.resolver = c.resolver.clone().unwrap_or_default();
             }
             _ => {}
         }
@@ -203,6 +252,13 @@ impl Fields {
             sp_region: g("sp_region"),
             sp_provider: g("sp_provider"),
             domain: g("domain"),
+            probes: form.all("probe").into_iter().map(str::to_owned).collect(),
+            proc_name: g("proc_name"),
+            match_cmdline: form.checked("match_cmdline"),
+            min_count: g("min_count"),
+            max_count: g("max_count"),
+            smtp_tls: g("smtp_tls"),
+            db_engine: g("db_engine"),
             interval_s: g("interval_s"),
             timeout_ms: g("timeout_ms"),
             retries: g("retries"),
@@ -230,7 +286,7 @@ fn num<T: std::str::FromStr>(v: &str, field: &str) -> Result<T, String> {
 }
 
 /// Builds a definition from the form. A blank secret header value keeps the stored one.
-fn def_from(form: &FormData) -> Result<MonitorDef, String> {
+pub(super) fn def_from(form: &FormData) -> Result<MonitorDef, String> {
     let mut f = Fields::from_form(form);
     if f.slug.is_empty() {
         f.slug = yasp_db::repo::slugify(&f.name);
@@ -243,6 +299,7 @@ fn def_from(form: &FormData) -> Result<MonitorDef, String> {
         MonitorKind::Heartbeat => {
             MonitorDef::heartbeat(&f.slug, &f.name, num(&f.interval_s, "period")?)
         }
+        MonitorKind::Alerts => MonitorDef::alerts(&f.slug, &f.name),
         MonitorKind::Http => {
             let mut h = HttpCheck::get(&f.url);
             h.method = f.method.parse::<HttpMethod>().unwrap_or_default();
@@ -277,6 +334,7 @@ fn def_from(form: &FormData) -> Result<MonitorDef, String> {
             if !f.warn_days.is_empty() {
                 h.cert_warn_days = num(&f.warn_days, "certificate warning")?;
             }
+            h.resolver = Some(f.resolver.clone()).filter(|s| !s.is_empty());
             MonitorDef::new(&f.slug, &f.name, CheckSpec::Http(h))
         }
         MonitorKind::Statuspage => {
@@ -341,7 +399,7 @@ fn def_from(form: &FormData) -> Result<MonitorDef, String> {
                 },
                 ca_pem: None,
                 ip_version: Default::default(),
-                resolver: None,
+                resolver: Some(f.resolver.clone()).filter(|s| !s.is_empty()),
             }),
         ),
         MonitorKind::Dns => MonitorDef::new(
@@ -375,6 +433,61 @@ fn def_from(form: &FormData) -> Result<MonitorDef, String> {
                     num(&f.ping_count, "pings per check")?
                 },
                 ip_version: Default::default(),
+                resolver: Some(f.resolver.clone()).filter(|s| !s.is_empty()),
+            }),
+        ),
+        MonitorKind::Process => MonitorDef::new(
+            &f.slug,
+            &f.name,
+            CheckSpec::Process(yasp_model::ProcessCheck {
+                name: f.proc_name.clone(),
+                match_cmdline: f.match_cmdline,
+                min_count: if f.min_count.is_empty() {
+                    1
+                } else {
+                    num(&f.min_count, "at least")?
+                },
+                max_count: Some(f.max_count.clone())
+                    .filter(|m| !m.is_empty())
+                    .map(|m| num(&m, "at most"))
+                    .transpose()?,
+            }),
+        ),
+        MonitorKind::Smtp => MonitorDef::new(
+            &f.slug,
+            &f.name,
+            CheckSpec::Smtp(yasp_model::SmtpCheck {
+                host: f.host.clone(),
+                port: if f.port.is_empty() {
+                    587
+                } else {
+                    num(&f.port, "port")?
+                },
+                tls: f.smtp_tls.parse().unwrap_or_default(),
+                warn_days: if f.warn_days.is_empty() {
+                    14
+                } else {
+                    num(&f.warn_days, "warning")?
+                },
+                ip_version: Default::default(),
+                resolver: Some(f.resolver.clone()).filter(|s| !s.is_empty()),
+            }),
+        ),
+        MonitorKind::Database => MonitorDef::new(
+            &f.slug,
+            &f.name,
+            CheckSpec::Database(yasp_model::DatabaseCheck {
+                engine: f
+                    .db_engine
+                    .parse()
+                    .map_err(|()| "pick a database".to_owned())?,
+                host: f.host.clone(),
+                port: Some(f.port.clone())
+                    .filter(|p| !p.is_empty())
+                    .map(|p| num(&p, "port"))
+                    .transpose()?,
+                ip_version: Default::default(),
+                resolver: Some(f.resolver.clone()).filter(|s| !s.is_empty()),
             }),
         ),
         MonitorKind::Tcp => MonitorDef::new(
@@ -384,10 +497,15 @@ fn def_from(form: &FormData) -> Result<MonitorDef, String> {
                 host: f.host.clone(),
                 port: num(&f.port, "port")?,
                 ip_version: Default::default(),
-                resolver: None,
+                resolver: Some(f.resolver.clone()).filter(|s| !s.is_empty()),
             }),
         ),
     };
+    if kind == MonitorKind::Alerts {
+        // nothing to schedule or damp: the tool already decided it is an alert
+        def.enabled = f.enabled;
+        return Ok(def);
+    }
     def.schedule.interval_s = num(&f.interval_s, "interval")?;
     if kind != MonitorKind::Heartbeat {
         def.schedule.timeout_ms = num(&f.timeout_ms, "timeout")?;
@@ -425,6 +543,32 @@ struct FormTpl {
     heartbeat_periods: Vec<(String, String)>,
     components: Vec<(String, String)>,
     show_advanced: bool,
+    /// Probes that can run checks: (id, name, picked, where it is).
+    probe_choices: Vec<(String, String, bool, String)>,
+    /// The monitor being edited (empty for a new one).
+    monitor_id: String,
+}
+
+/// Active probes to pick from: the ones in `picked`, or the built-in one when none are.
+async fn probe_choices(st: &AppState, picked: &[String]) -> Vec<(String, String, bool, String)> {
+    let all = probes::list(&st.db).await.unwrap_or_default();
+    all.into_iter()
+        .filter(|p| p.status == yasp_model::ProbeStatus::Active)
+        .map(|p| {
+            let id = p.id.to_string();
+            let on = if picked.is_empty() {
+                p.is_local
+            } else {
+                picked.contains(&id)
+            };
+            let place = if p.is_local {
+                String::new()
+            } else {
+                p.location.clone().unwrap_or_default()
+            };
+            (id, p.name, on, place)
+        })
+        .collect()
 }
 
 const INTERVALS: &[(u32, &str)] = &[
@@ -494,6 +638,8 @@ async fn form_tpl(st: &AppState, user: &CurrentUser, f: Fields, error: Option<St
         heartbeat_periods: options(PERIODS, &f.interval_s),
         components: component_choices(st).await,
         show_advanced: false,
+        probe_choices: probe_choices(st, &f.probes).await,
+        monitor_id: String::new(),
         f,
         error,
         editing: false,
@@ -554,12 +700,21 @@ async fn create(State(st): State<AppState>, user: CurrentUser, form: FormData) -
             };
         }
     };
-    // New monitors run on the local probe until other probes are assigned.
-    if m.def.kind != MonitorKind::Heartbeat
-        && let Ok(Some(local)) = probes::get_by_slug(&st.db, "local").await
-        && let Err(e) = monitors::set_probes(&st.db, m.id, &[local.id]).await
-    {
-        tracing::warn!(error = %e, "assigning the local probe failed");
+    // the probes picked in the form, else the built-in one
+    if !m.def.kind.is_push() {
+        let mut chosen: Vec<yasp_model::ProbeId> = form
+            .all("probe")
+            .into_iter()
+            .filter_map(|p| p.parse().ok())
+            .collect();
+        if chosen.is_empty()
+            && let Ok(Some(local)) = probes::get_by_slug(&st.db, "local").await
+        {
+            chosen.push(local.id);
+        }
+        if let Err(e) = monitors::set_probes(&st.db, m.id, &chosen).await {
+            tracing::warn!(error = %e, "assigning probes failed");
+        }
     }
     if let Err(e) = show_on_page(&st, &m, form.get("show_on").unwrap_or("new"), now).await {
         tracing::warn!(error = %e, "adding the monitor to the status page failed");
@@ -623,6 +778,9 @@ struct DetailTpl {
     state: MonitorState,
     since: String,
     heartbeat_url: Option<String>,
+    /// Alert monitors: where tools send alerts, and what is firing.
+    alerts_url: Option<String>,
+    firing: Vec<(String, String, bool)>,
     probes: Vec<ProbeChoice>,
     results: Vec<ResultLine>,
     can_edit: bool,
@@ -661,6 +819,20 @@ fn target_of(spec: Option<&yasp_model::CheckSpec>) -> String {
         Some(C::Domain(d)) => d.domain.clone(),
         Some(C::Dns(d)) => format!("{} {}", d.name, d.record_type),
         Some(C::Icmp(i)) => i.host.clone(),
+        Some(C::Process(p)) => {
+            if p.match_cmdline {
+                format!("command line contains {:?}", p.name)
+            } else {
+                format!("process {}", p.name)
+            }
+        }
+        Some(C::Smtp(s)) => format!("smtp://{}:{}", s.host, s.port),
+        Some(C::Database(d)) => format!(
+            "{}://{}:{}",
+            d.engine,
+            d.host,
+            d.port.unwrap_or_else(|| d.engine.default_port())
+        ),
         None => String::new(),
     }
 }
@@ -785,7 +957,7 @@ async fn metrics(
     let mut by_probe: std::collections::BTreeMap<(String, String), Vec<_>> = Default::default();
     for x in &every {
         let name = x.probe_id.map_or_else(
-            || "heartbeat".to_owned(),
+            || push_source(kind).to_owned(),
             |p| names.get(&p).cloned().unwrap_or_else(|| p.to_string()),
         );
         let key = x.probe_id.map(|p| p.to_string()).unwrap_or_default();
@@ -898,7 +1070,7 @@ async fn load_detail(
                 .result
                 .probe_id
                 .and_then(|p| names.get(&p).cloned())
-                .unwrap_or_else(|| "heartbeat".into()),
+                .unwrap_or_else(|| push_source(m.def.kind).into()),
             outcome: r.result.outcome.to_string(),
             duration_ms: r.result.duration_ms,
             detail: match (editor, r.result.error_kind) {
@@ -912,6 +1084,24 @@ async fn load_detail(
             },
         })
         .collect();
+    let alerts_url = if m.def.kind == MonitorKind::Alerts && editor {
+        Some(format!(
+            "{}/hooks/alerts/{}",
+            st.probe_api.base_url,
+            monitors::heartbeat_token(&st.db, &st.keyring, id).await?
+        ))
+    } else {
+        None
+    };
+    let firing = if m.def.kind == MonitorKind::Alerts {
+        yasp_db::repo::firing::list(&st.db, id)
+            .await?
+            .into_iter()
+            .map(|f| (f.title, ago(Some(f.started_at), now), f.degraded))
+            .collect()
+    } else {
+        Vec::new()
+    };
     let heartbeat_url = if m.def.kind == MonitorKind::Heartbeat && editor {
         Some(format!(
             "{}/hb/{}",
@@ -942,14 +1132,19 @@ async fn load_detail(
         now,
     )
     .await?;
-    let needs = m.def.spec.as_ref().map(yasp_proto::Capability::for_spec);
-    let no_capable_probe = needs.is_some_and(|cap| {
+    let can = |caps: &[yasp_proto::Capability]| {
+        m.def
+            .spec
+            .as_ref()
+            .is_none_or(|s| yasp_proto::Capability::can_run(caps, s))
+    };
+    let no_capable_probe = {
         let assigned: Vec<_> = all_probes
             .iter()
             .filter(|p| assigned.contains(&p.id))
             .collect();
-        !assigned.is_empty() && assigned.iter().all(|p| !p.capabilities.contains(&cap))
-    });
+        !assigned.is_empty() && assigned.iter().all(|p| !can(&p.capabilities))
+    };
     let esc = yasp_db::repo::alerts::escalation(&st.db, id).await?;
     let escalate_to = yasp_db::repo::channels::list(&st.db)
         .await?
@@ -975,12 +1170,14 @@ async fn load_detail(
         state: s,
         since: ago(Some(since), now),
         heartbeat_url,
+        alerts_url,
+        firing,
         probes: all_probes
             .into_iter()
             .filter(|p| p.status != yasp_model::ProbeStatus::Revoked)
             .map(|p| ProbeChoice {
                 checked: assigned.contains(&p.id),
-                unable: needs.is_some_and(|c| !p.capabilities.contains(&c)),
+                unable: !can(&p.capabilities),
                 id: p.id.to_string(),
                 name: p.name,
             })
@@ -1053,7 +1250,17 @@ async fn edit_tpl(
     t.title = format!("Edit {}", m.def.name);
     t.action = format!("/admin/monitors/{}", m.id);
     t.editing = true;
+    t.monitor_id = m.id.to_string();
     t.show_advanced = t.error.is_some();
+    if t.f.probes.is_empty() {
+        let assigned: Vec<String> = monitors::probes_of(&st.db, m.id)
+            .await
+            .unwrap_or_default()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        t.probe_choices = probe_choices(st, &assigned).await;
+    }
     t
 }
 
@@ -1158,9 +1365,61 @@ async fn rotate_token(
     match monitors::rotate_heartbeat_token(&st.db, &st.keyring, id, yasp_db::now_ms()).await {
         Ok(_) => done(
             &format!("/admin/monitors/{id}"),
-            "New ping URL created; the old one no longer works",
+            "New URL created; the old one no longer works",
         ),
         Err(e) => internal_error(e),
+    }
+}
+
+/// Forgets an alert monitor's firing alerts, for a tool that never sent the resolution.
+async fn clear_alerts(
+    State(st): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<String>,
+) -> Response {
+    if let Err(r) = user.require(Role::Editor) {
+        return r;
+    }
+    let Some(id) = parse_id(&id) else {
+        return crate::public_not_found();
+    };
+    let now = yasp_db::now_ms();
+    let res = async {
+        let txn = yasp_db::migrate::begin_write(&st.db).await?;
+        yasp_db::repo::firing::clear(&txn, id).await?;
+        yasp_db::repo::results::insert_batch(
+            &txn,
+            &[yasp_db::repo::results::NewResult {
+                monitor_id: id,
+                probe_id: None,
+                seq: None,
+                started_at: now,
+                received_at: now,
+                duration_ms: 0,
+                outcome: yasp_model::Outcome::Up,
+                error_kind: None,
+                message: Some("alerts marked resolved in the dashboard".into()),
+                http_status: None,
+                cert_expires_at: None,
+                late: false,
+            }],
+        )
+        .await?;
+        txn.commit().await?;
+        Ok::<_, yasp_db::Error>(())
+    };
+    match res.await {
+        Ok(()) => done(&format!("/admin/monitors/{id}"), "Alerts marked resolved"),
+        Err(e) => internal_error(e),
+    }
+}
+
+/// What results without a probe came from.
+fn push_source(kind: MonitorKind) -> &'static str {
+    if kind == MonitorKind::Alerts {
+        "alerts"
+    } else {
+        "heartbeat"
     }
 }
 

@@ -2,21 +2,26 @@
 {% block title %}Enroll {{ name }}{% endblock %}
 {% block main %}
 <p class="crumb"><a href="/admin/probes">Probes</a>{{ "right"|icon }}<span>{{ name }}</span></p>
-<h1>Start {{ name }}</h1>
+<h1>{% if reset %}Restart {{ name }} with new credentials{% else %}Start {{ name }}{% endif %}</h1>
+{% if reset %}<p class="lead">Its old credential no longer works. Run one of these on the probe's machine. An existing installation re-enrolls by itself once it has the new token: update the token in its settings (for the installer, <code>/etc/yasp-probe/env</code>) and restart it.</p>{% endif %}
 <p class="warnbox">{{ "key"|icon }}<span>This token is shown once. It works for 24 hours and only for one probe.</span></p>
 <label>Enrollment token</label>
 <pre data-copy>{{ token }}</pre>
 <label>Run it</label>
 <div class="tabs">
-<input type="radio" name="how" id="how-docker" checked><input type="radio" name="how" id="how-compose"><input type="radio" name="how" id="how-bin"><input type="radio" name="how" id="how-systemd">
-<nav class="tab-list" aria-label="How to run it"><label for="how-docker">Docker</label><label for="how-compose">Compose</label><label for="how-bin">Binary</label><label for="how-systemd">systemd</label></nav>
+<input type="radio" name="how" id="how-line" checked><input type="radio" name="how" id="how-docker"><input type="radio" name="how" id="how-compose"><input type="radio" name="how" id="how-bin"><input type="radio" name="how" id="how-systemd">
+<nav class="tab-list" aria-label="How to run it"><label for="how-line">One line (Linux)</label><label for="how-docker">Docker</label><label for="how-compose">Compose</label><label for="how-bin">Binary</label><label for="how-systemd">systemd</label></nav>
+<div class="tab-panel"><pre data-copy>curl -fsSL {{ center }}/probe/install.sh | sudo sh -s -- {{ token }}</pre><p class="hint">Downloads the matching yasp-probe release for this machine's architecture, checks it against the release's checksums, and installs it as a systemd service. Read the script first: <a href="{{ center }}/probe/install.sh">{{ center }}/probe/install.sh</a>.</p></div>
 <div class="tab-panel"><pre data-copy>docker run -d --name yasp-probe --restart unless-stopped -v yasp-probe:/data \
+  --network host --pid host \
   -e YASP_PROBE_CENTER={{ center }} -e YASP_PROBE_TOKEN={{ token }} \
   -e YASP_PROBE_DATA_DIR=/data ghcr.io/akshit-wtf/yasp-probe</pre></div>
 <div class="tab-panel"><pre data-copy>services:
   yasp-probe:
     image: ghcr.io/akshit-wtf/yasp-probe
     restart: unless-stopped
+    network_mode: host   # reach hosts on this machine's VPN (NetBird, Tailscale) and use its DNS
+    pid: host            # see this machine's processes, for process monitors
     environment:
       YASP_PROBE_CENTER: {{ center }}
       YASP_PROBE_TOKEN: {{ token }}
@@ -41,6 +46,7 @@ Restart=always
 [Install]
 WantedBy=multi-user.target</pre></div>
 </div>
-<p class="hint">The token is only needed on first start; afterwards the probe keeps its own credential in its data directory.</p>
+<p class="hint">The token is only needed on first start; afterwards the probe keeps its own credential in its data directory. The Docker commands share the host's network and processes so the probe can reach hosts on a VPN and run process monitors; drop <code>--network host --pid host</code> if it needs neither.</p>
+<p class="hint">Once it's connected (it shows as active under Probes), pick it under <b>Run from</b> when creating a monitor, and use <b>Test now</b> to check it can reach the host. Hosts on a private network also need their addresses in the probe's allowlist, e.g. <code>100.64.0.0/10</code> for NetBird and Tailscale.</p>
 <div class="actions"><a class="btn primary" href="/admin/probes">{{ "check"|icon }}Done</a></div>
 {% endblock %}

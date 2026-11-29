@@ -31,6 +31,16 @@ pub enum Capability {
     StatusFeeds,
     /// Domain registration expiry checks (RDAP).
     Domain,
+    /// HTTP, TCP, TLS and ping checks through a given DNS server instead of the system's.
+    CustomDns,
+    /// Process checks on the probe's own host (Linux and macOS).
+    Process,
+    /// Mail server (SMTP) checks.
+    Smtp,
+    /// Database readiness checks (Postgres, MySQL, Redis).
+    Database,
+    /// Runs one-off tests the dashboard asks for (`AssignmentSet::tests`).
+    Tests,
     /// A capability this build doesn't know (from a newer probe).
     #[serde(other)]
     Other,
@@ -48,7 +58,10 @@ impl Capability {
             MonitorKind::Tls => Some(Self::Tls),
             MonitorKind::Statuspage => Some(Self::Statuspage),
             MonitorKind::Domain => Some(Self::Domain),
-            MonitorKind::Heartbeat => None,
+            MonitorKind::Process => Some(Self::Process),
+            MonitorKind::Smtp => Some(Self::Smtp),
+            MonitorKind::Database => Some(Self::Database),
+            MonitorKind::Heartbeat | MonitorKind::Alerts => None,
         }
     }
 
@@ -69,7 +82,37 @@ impl Capability {
             yasp_model::CheckSpec::Tls(_) => Self::Tls,
             yasp_model::CheckSpec::Statuspage(_) => Self::Statuspage,
             yasp_model::CheckSpec::Domain(_) => Self::Domain,
+            yasp_model::CheckSpec::Process(_) => Self::Process,
+            yasp_model::CheckSpec::Smtp(_) => Self::Smtp,
+            yasp_model::CheckSpec::Database(_) => Self::Database,
         }
+    }
+}
+
+impl Capability {
+    /// Everything a probe needs to run `spec`: [`Self::for_spec`], plus [`Self::CustomDns`]
+    /// when the check names its own DNS server.
+    #[must_use]
+    pub fn required(spec: &yasp_model::CheckSpec) -> Vec<Self> {
+        use yasp_model::CheckSpec as S;
+        let custom_dns = match spec {
+            S::Http(c) => c.resolver.is_some(),
+            S::Tcp(c) => c.resolver.is_some(),
+            S::Tls(c) => c.resolver.is_some(),
+            S::Icmp(c) => c.resolver.is_some(),
+            _ => false,
+        };
+        let mut v = vec![Self::for_spec(spec)];
+        if custom_dns {
+            v.push(Self::CustomDns);
+        }
+        v
+    }
+
+    /// Whether a probe with `caps` can run `spec`.
+    #[must_use]
+    pub fn can_run(caps: &[Self], spec: &yasp_model::CheckSpec) -> bool {
+        Self::required(spec).iter().all(|c| caps.contains(c))
     }
 }
 
@@ -151,6 +194,44 @@ pub struct AssignmentSet {
     /// The center asks the probe to rotate its credential on this poll.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub rotate_credential: bool,
+    /// One-off tests to run once now and report to [`crate::path::TESTS`] (only for probes
+    /// that advertise [`Capability::Tests`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tests: Vec<TestRequest>,
+}
+
+/// A check the dashboard wants run once, now, on this probe.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TestRequest {
+    /// Test id, echoed in the result.
+    pub id: uuid::Uuid,
+    /// What to run.
+    pub check: CheckSpec,
+    /// Timeout for the single attempt.
+    pub timeout_ms: u32,
+}
+
+/// `POST /probe/v1/tests` body: how a test went.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TestResult {
+    /// The test.
+    pub id: uuid::Uuid,
+    /// Result.
+    pub outcome: Outcome,
+    /// How long it took.
+    pub duration_ms: u32,
+    /// Why it failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_kind: Option<ErrorKind>,
+    /// Detail.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    /// Final HTTP status.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub http_status: Option<u16>,
+    /// Certificate or registration expiry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cert_expires_at: Option<UnixMs>,
 }
 
 /// One monitor to run. Sensitive values (headers) arrive in clear text over TLS; the probe

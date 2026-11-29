@@ -95,6 +95,80 @@ fn decode(m: users::Model) -> Result<User> {
     })
 }
 
+/// Issuer of accounts that sign in with emailed links; their subject is the address.
+pub const EMAIL_ISSUER: &str = "email";
+
+/// The email-link account for `email`, if one was invited.
+///
+/// # Errors
+/// Database errors or corrupt rows.
+pub async fn email_account<C: ConnectionTrait>(db: &C, email: &str) -> Result<Option<User>> {
+    users::Entity::find()
+        .filter(users::Column::OidcIssuer.eq(EMAIL_ISSUER))
+        .filter(users::Column::OidcSubject.eq(email.trim().to_ascii_lowercase()))
+        .one(db)
+        .await?
+        .map(decode)
+        .transpose()
+}
+
+/// Invites someone to sign in with emailed links: creates their account with `role`, or
+/// sets the role of an existing one (and re-enables it).
+///
+/// # Errors
+/// [`Error::Invalid`] for a malformed address, or database errors.
+pub async fn invite_email<C: ConnectionTrait>(
+    db: &C,
+    email: &str,
+    role: Role,
+    now: UnixMs,
+) -> Result<User> {
+    let email = email.trim().to_ascii_lowercase();
+    let ok = email.len() <= 254
+        && email
+            .split_once('@')
+            .is_some_and(|(l, d)| !l.is_empty() && d.contains('.') && !d.starts_with('.'))
+        && !email
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || "<>\",;".contains(c));
+    if !ok {
+        return Err(Error::Invalid {
+            field: "email",
+            reason: format!("{email:?} is not an email address"),
+        });
+    }
+    if let Some(u) = email_account(db, &email).await? {
+        users::Entity::update_many()
+            .col_expr(users::Column::LocalRole, Expr::value(role.as_str()))
+            .col_expr(users::Column::Disabled, Expr::value(false))
+            .filter(users::Column::Id.eq(u.id.uuid()))
+            .exec(db)
+            .await?;
+        return Ok(User {
+            local_role: Some(role),
+            disabled: false,
+            ..u
+        });
+    }
+    let m = users::ActiveModel {
+        id: Set(UserId::new().uuid()),
+        oidc_issuer: Set(EMAIL_ISSUER.into()),
+        oidc_subject: Set(email.clone()),
+        email: Set(Some(email)),
+        name: Set(None),
+        claim_role: Set(None),
+        local_role: Set(Some(role.as_str().to_owned())),
+        disabled: Set(false),
+        last_login_at: Set(None),
+        created_at: Set(now),
+        idp_groups: Set(Some(serde_json::json!([]))),
+        external_id: Set(None),
+        scim_managed: Set(false),
+    };
+    let row = users::Entity::insert(m).exec_with_returning(db).await?;
+    decode(row)
+}
+
 /// Subject placeholder for users SCIM created before their first sign-in.
 pub const SCIM_SUBJECT_PREFIX: &str = "scim:";
 
@@ -107,6 +181,7 @@ pub async fn record_login<C: ConnectionTrait>(db: &C, login: &Login, now: UnixMs
     // first sign-in of a user SCIM provisioned: take over the placeholder row (matched by
     // verified email) so their groups and role carry over
     if login.email_verified
+        && login.issuer != EMAIL_ISSUER
         && let Some(email) = &login.email
         && users::Entity::find()
             .filter(C::OidcIssuer.eq(&login.issuer))

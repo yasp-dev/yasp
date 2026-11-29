@@ -25,6 +25,8 @@
 </div>{% endfor %}</div>{% endif %}{% if sec.group.is_some() %}</details>{% endif %}{% endfor %}
 <ul class="legend" aria-label="{{ "Bar colours"|t }}"><li><i class="lo"></i>{{ "Operational"|t }}</li><li><i class="ld"></i>{{ "Degraded"|t }}</li><li><i class="lp"></i>{{ "Partial outage"|t }}</li><li><i class="lm"></i>{{ "Major outage"|t }}</li><li><i class="lw"></i>{{ "Maintenance"|t }}</li><li><i class="ln"></i>{{ "No data"|t }}</li></ul>
 </section>
+{% if !metrics.is_empty() %}<section aria-labelledby="h-metrics" id="metrics"><div class="mhead"><h2 id="h-metrics">{{ "Metrics"|t }}</h2><nav class="mrange" aria-label="{{ "Time range"|t }}"><a href="{{ l.root }}/#metrics"{% if metric_range == "day" %} aria-current="true"{% endif %}>{{ "24 hours"|t }}</a><a href="{{ l.root }}/?metrics=week#metrics"{% if metric_range == "week" %} aria-current="true"{% endif %}>{{ "7 days"|t }}</a><a href="{{ l.root }}/?metrics=month#metrics"{% if metric_range == "month" %} aria-current="true"{% endif %}>{{ "30 days"|t }}</a></nav></div>
+<div class="metrics">{% for m in metrics %}<article class="entry metric"><div class="mtop"><h3>{{ m.name }}</h3><b>{{ m.current }}</b></div>{% if m.empty %}<p class="small">{{ "No data yet"|t }}</p>{% else %}<div class="lplot"><span class="ltop" aria-hidden="true">{{ m.top }}</span>{{ m.svg|safe }}</div><p class="lmeta"><span>{{ "{0} average"|tf(m.avg) }}</span><span>{{ "Peak {0}"|tf(m.peak) }}</span></p>{% endif %}</article>{% endfor %}</div></section>{% endif %}
 {% if !recent.is_empty() %}<section aria-labelledby="h-recent"><h2 id="h-recent">{{ "Past 7 days"|t }}</h2>
 <div class="log">{% for i in recent %}{% include "public/incident_card.html" %}{% endfor %}</div></section>{% endif %}
 {% endblock %}

@@ -1868,3 +1868,124 @@ async fn chat_and_webhook_subscribers_validate_and_dedupe() {
     ));
     t.cleanup().await;
 }
+
+#[tokio::test]
+async fn views_metrics_alerts_and_sign_in_links_round_trip() {
+    use yasp_db::repo::firing::{self, AlertEvent};
+    use yasp_db::repo::metrics::{self, MetricDef, Source};
+    use yasp_db::repo::{email_logins, page_views, pages};
+    let t = db().await;
+    let now = 1_800_000_000_000;
+    let page = pages::ensure_default(&t.db, now).await.unwrap();
+
+    // views add up per hour, on both backends' upsert
+    let hour = now - now.rem_euclid(page_views::HOUR_MS);
+    page_views::add(&t.db, &[(page.id, now, 3)]).await.unwrap();
+    page_views::add(
+        &t.db,
+        &[(page.id, now + 60_000, 2), (PageId::new(), now, 9)],
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        page_views::hourly(&t.db, page.id, hour, hour + page_views::HOUR_MS)
+            .await
+            .unwrap(),
+        vec![(hour, 5)]
+    );
+
+    // metric points: replaced at the same time, refused when not finite
+    let m = metrics::create(
+        &t.db,
+        page.id,
+        &MetricDef {
+            name: "Queue".into(),
+            unit: "jobs".into(),
+            decimals: 1,
+            source: Source::Push,
+        },
+        now,
+    )
+    .await
+    .unwrap();
+    metrics::push(&t.db, m.id, &[(now - 10, 1.5), (now, 2.0)], now)
+        .await
+        .unwrap();
+    metrics::push(&t.db, m.id, &[(now, 4.25)], now)
+        .await
+        .unwrap();
+    assert_eq!(
+        metrics::points(&t.db, m.id, now - 100, now + 1)
+            .await
+            .unwrap(),
+        vec![(now - 10, 1.5), (now, 4.25)]
+    );
+    assert!(
+        metrics::push(&t.db, m.id, &[(now, f64::NAN)], now)
+            .await
+            .is_err()
+    );
+    assert_eq!(metrics::prune(&t.db, now).await.unwrap(), 1);
+
+    // firing alerts: upsert by key, resolved ones removed
+    let mon = monitors::create(&t.db, &KR, MonitorDef::alerts("alerts", "Alerts"), now)
+        .await
+        .unwrap();
+    let ev = |key: &str, firing: bool, degraded: bool| AlertEvent {
+        key: key.into(),
+        title: format!("alert {key}"),
+        firing,
+        degraded,
+    };
+    firing::apply(
+        &t.db,
+        mon.id,
+        &[ev("a", true, true), ev("b", true, false)],
+        now,
+    )
+    .await
+    .unwrap();
+    firing::apply(
+        &t.db,
+        mon.id,
+        &[ev("a", true, true), ev("b", false, false)],
+        now,
+    )
+    .await
+    .unwrap();
+    let f = firing::list(&t.db, mon.id).await.unwrap();
+    assert_eq!(f.len(), 1);
+    assert_eq!(firing::outcome(&f).0, Outcome::Degraded);
+
+    // sign-in links: once, before they expire
+    let token = email_logins::create(&t.db, "Ana@Acme.com", Some(page.id), "/", now)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        email_logins::peek(&t.db, &token, now)
+            .await
+            .unwrap()
+            .map(|l| l.email),
+        Some("ana@acme.com".into())
+    );
+    assert!(
+        email_logins::consume(&t.db, &token, now + email_logins::TTL_MS)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        email_logins::consume(&t.db, &token, now)
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        email_logins::consume(&t.db, &token, now)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    t.cleanup().await;
+}

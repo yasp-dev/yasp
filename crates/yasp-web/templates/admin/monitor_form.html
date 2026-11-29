@@ -13,11 +13,18 @@
 <a class="tile" data-modal href="/admin/monitors/new?kind=icmp"{% if f.kind == "icmp" %} aria-current="true"{% endif %}>{{ "zap"|icon }}<b>Ping</b><span>Hosts and network gear</span></a>
 <a class="tile" data-modal href="/admin/monitors/new?kind=statuspage"{% if f.kind == "statuspage" %} aria-current="true"{% endif %}>{{ "layers"|icon }}<b>Third-party service</b><span>Another company's status page</span></a>
 <a class="tile" data-modal href="/admin/monitors/new?kind=domain"{% if f.kind == "domain" %} aria-current="true"{% endif %}>{{ "calendar"|icon }}<b>Domain expiry</b><span>Warns before the registration lapses</span></a>
+<a class="tile" data-modal href="/admin/monitors/new?kind=database"{% if f.kind == "database" %} aria-current="true"{% endif %}>{{ "server"|icon }}<b>Database</b><span>Postgres, MySQL or Redis accepting connections</span></a>
+<a class="tile" data-modal href="/admin/monitors/new?kind=smtp"{% if f.kind == "smtp" %} aria-current="true"{% endif %}>{{ "mail"|icon }}<b>Mail server</b><span>SMTP greeting, STARTTLS and certificate</span></a>
+<a class="tile" data-modal href="/admin/monitors/new?kind=process"{% if f.kind == "process" %} aria-current="true"{% endif %}>{{ "activity"|icon }}<b>Process</b><span>Something keeps running on a probe's host</span></a>
 <a class="tile" data-modal href="/admin/monitors/new?kind=heartbeat"{% if f.kind == "heartbeat" %} aria-current="true"{% endif %}>{{ "refresh"|icon }}<b>Scheduled job</b><span>Your cron job pings yasp</span></a>
+<a class="tile" data-modal href="/admin/monitors/new?kind=alerts"{% if f.kind == "alerts" %} aria-current="true"{% endif %}>{{ "bell"|icon }}<b>Alerts from your monitoring</b><span>Prometheus, Grafana, Datadog, New Relic, CloudWatch</span></a>
 </div>{% endif %}
 {% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
 <form method="post" action="{{ action }}" class="card">
 {% include "admin/monitor_fields.html" %}
+{% if f.kind != "heartbeat" && f.kind != "alerts" %}<div class="testbox" data-test-box>{% if !monitor_id.is_empty() %}<input type="hidden" name="monitor" value="{{ monitor_id }}">{% endif %}
+<div class="testrow"><label for="test_probe">Try it from</label><select id="test_probe" name="test_probe">{% for (pid, pname, on, place) in probe_choices %}<option value="{{ pid }}"{% if *on %} selected{% endif %}>{{ pname }}{% if !place.is_empty() %} ({{ place }}){% endif %}</option>{% endfor %}</select><button class="sm" formaction="/admin/monitors/test" formnovalidate data-test-check>{{ "play"|icon }}Test now</button></div>
+<div class="testout" data-test-out aria-live="polite"></div></div>{% endif %}
 <div class="actions"><button class="primary">{{ "check"|icon }}{% if editing %}Save{% else %}Start monitoring{% endif %}</button>{% if !editing %}<a class="btn ghost" href="/admin/monitors">Cancel</a>{% endif %}</div>
 </form>
 </div>

@@ -256,6 +256,22 @@ impl CenterClient {
     }
 }
 
+impl CenterClient {
+    /// Reports how a one-off test went.
+    ///
+    /// # Errors
+    /// Network, protocol or auth errors.
+    pub async fn post_test(&self, result: &yasp_proto::TestResult) -> Result<(), ClientError> {
+        self.send(
+            self.http
+                .post(format!("{}{}", self.base, path::TESTS))
+                .json(result),
+        )
+        .await
+        .map(|_| ())
+    }
+}
+
 fn error_chain(e: &dyn std::error::Error) -> String {
     let mut s = e.to_string();
     let mut cur = e.source();

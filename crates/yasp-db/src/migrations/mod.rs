@@ -18,6 +18,8 @@ mod m20261129_000011_postmortems_recurring;
 mod m20261129_000012_subscriber_hooks;
 mod m20261129_000013_component_audience;
 mod m20261129_000014_oncall;
+mod m20261129_000015_access_metrics;
+mod m20261129_000016_probe_tests;
 
 pub(crate) use m20261128_000001_meta::LeaderLease;
 pub use m20261128_000002_core::TABLES as CORE_TABLES;
@@ -33,6 +35,8 @@ pub fn all_tables() -> impl Iterator<Item = &'static str> {
         .chain(m20261128_000008_directory::TABLES)
         .chain(m20261129_000011_postmortems_recurring::TABLES)
         .chain(m20261129_000014_oncall::TABLES)
+        .chain(m20261129_000015_access_metrics::TABLES)
+        .chain(m20261129_000016_probe_tests::TABLES)
         .copied()
 }
 
@@ -58,6 +62,8 @@ impl MigratorTrait for Migrator {
             Box::new(m20261129_000012_subscriber_hooks::Migration),
             Box::new(m20261129_000013_component_audience::Migration),
             Box::new(m20261129_000014_oncall::Migration),
+            Box::new(m20261129_000015_access_metrics::Migration),
+            Box::new(m20261129_000016_probe_tests::Migration),
         ]
     }
 

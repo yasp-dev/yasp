@@ -21,6 +21,9 @@ pub(super) fn routes() -> Router<AppState> {
             .route("/", get(show).post(save))
             .route("/logo", post(upload_logo))
             .route("/access", post(save_access))
+            .route("/customise", post(save_customise))
+            .route("/metrics", post(add_metric))
+            .route("/metrics/delete", post(delete_metric))
             .route("/seo", post(save_seo))
             .route("/image", post(upload_image))
             .route("/image/remove", post(remove_image))
@@ -90,6 +93,22 @@ struct PageTpl {
     error: Option<String>,
     private: bool,
     oidc: bool,
+    /// Other ways into a private page.
+    viewers: String,
+    networks: String,
+    has_password: bool,
+    smtp: bool,
+    /// Custom code and emails.
+    custom_css: String,
+    header_html: String,
+    footer_html: String,
+    email_footer: String,
+    email_from: String,
+    reply_to: String,
+    /// Public metrics: (id, name, unit, where from, push URL for pushed ones).
+    metrics: Vec<(String, String, String, String, Option<String>)>,
+    /// Monitors a metric can chart: (id, name).
+    monitors: Vec<(String, String)>,
     indexable: bool,
     seo_title: String,
     favicon: Option<String>,
@@ -229,6 +248,37 @@ async fn tpl(
             false,
         ),
     });
+    let all_monitors = yasp_db::repo::monitors::list(&st.db).await?;
+    let metric_lines = yasp_db::repo::metrics::list(&st.db, p.id)
+        .await?
+        .into_iter()
+        .map(|m| {
+            use yasp_db::repo::metrics::Source;
+            let (from, push) = match m.source {
+                Source::Push => (
+                    "Pushed through the API".to_owned(),
+                    Some(format!(
+                        "{}/api/v1/metrics/{}/points",
+                        st.probe_api.base_url.trim_end_matches('/'),
+                        m.id
+                    )),
+                ),
+                Source::Monitor(id) => (
+                    all_monitors.iter().find(|x| x.id == id).map_or_else(
+                        || "A deleted monitor".to_owned(),
+                        |x| format!("Response time of {}", x.def.name),
+                    ),
+                    None,
+                ),
+            };
+            (m.id.to_string(), m.name, m.unit, from, push)
+        })
+        .collect();
+    let monitor_choices = all_monitors
+        .iter()
+        .filter(|m| !m.def.kind.is_push())
+        .map(|m| (m.id.to_string(), m.def.name.clone()))
+        .collect();
     Ok(PageTpl {
         theme: p.theme.clone(),
         themes: THEMES,
@@ -259,6 +309,24 @@ async fn tpl(
         error,
         private: p.private,
         oidc: st.auth.is_some(),
+        viewers: p.access.viewers.join("\n"),
+        networks: p
+            .access
+            .networks
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("\n"),
+        has_password: p.access.password_hash.is_some(),
+        smtp: yasp_notify::worker::smtp_configured(&st.db).await?,
+        custom_css: p.custom_css.clone().unwrap_or_default(),
+        header_html: p.header_html.clone().unwrap_or_default(),
+        footer_html: p.footer_html.clone().unwrap_or_default(),
+        email_footer: p.email_footer.clone().unwrap_or_default(),
+        email_from: p.email_from.clone().unwrap_or_default(),
+        reply_to: p.reply_to.clone().unwrap_or_default(),
+        metrics: metric_lines,
+        monitors: monitor_choices,
         indexable: p.indexable,
         seo_title: p.seo_title.clone().unwrap_or_default(),
         favicon: p.favicon_asset.map(|id| format!("/assets/{id}")),
@@ -456,7 +524,40 @@ async fn save_access(
         .map(|g| g.trim().to_owned())
         .filter(|g| !g.is_empty())
         .collect();
+    let mut access = p.access.clone();
+    match pages::Access::parse_viewers(form.get("viewers").unwrap_or("")) {
+        Ok(v) => access.viewers = v,
+        Err(e) => return respond(&st, &user, id.as_ref(), None, Some(e.to_string())).await,
+    }
+    match pages::Access::parse_networks(form.get("networks").unwrap_or("")) {
+        Ok(n) => access.networks = n,
+        Err(e) => return respond(&st, &user, id.as_ref(), None, Some(e.to_string())).await,
+    }
+    let new_password = form.get("page_password").unwrap_or("").to_owned();
+    if form.get("clear_password").is_some() {
+        access.password_hash = None;
+    } else if !new_password.is_empty() {
+        if new_password.chars().count() < 8 {
+            return respond(
+                &st,
+                &user,
+                id.as_ref(),
+                None,
+                Some("The page password needs at least 8 characters".into()),
+            )
+            .await;
+        }
+        match tokio::task::spawn_blocking(move || yasp_crypto::password::hash(&new_password)).await
+        {
+            Ok(Ok(h)) => access.password_hash = Some(h),
+            Ok(Err(e)) => return internal_error(e),
+            Err(e) => return internal_error(e),
+        }
+    }
     if let Err(e) = pages::set_allowed_groups(&st.db, p.id, &groups).await {
+        return internal_error(e);
+    }
+    if let Err(e) = pages::set_access(&st.db, p.id, &access, now).await {
         return internal_error(e);
     }
     match pages::update_access(
@@ -472,7 +573,7 @@ async fn save_access(
         Ok(()) => done(
             &back(id.as_ref()),
             if private {
-                "The status page is now private: only signed-in dashboard users can see it"
+                "Saved: the status page is private"
             } else {
                 "The status page is public again"
             },
@@ -481,6 +582,136 @@ async fn save_access(
             Ok(msg) => done(&back(id.as_ref()), &msg),
             Err(r) => r,
         },
+    }
+}
+
+async fn save_customise(
+    State(st): State<AppState>,
+    user: CurrentUser,
+    id: Option<Path<String>>,
+    form: FormData,
+) -> Response {
+    if let Err(r) = user.require(Role::Admin) {
+        return r;
+    }
+    let p = match target(&st, id.as_ref()).await {
+        Ok(p) => p,
+        Err(e) => return internal_error(e),
+    };
+    let field = |k: &str| form.get(k).map(str::to_owned);
+    let c = pages::Customisation {
+        custom_css: field("custom_css"),
+        header_html: field("header_html"),
+        footer_html: field("footer_html"),
+        email_footer: field("email_footer"),
+        email_from: field("email_from"),
+        reply_to: field("reply_to"),
+    };
+    match pages::set_customisation(&st.db, p.id, &c, yasp_db::now_ms()).await {
+        Ok(()) => done(&back(id.as_ref()), "Custom code and emails saved"),
+        Err(yasp_db::Error::Invalid { field, reason }) => {
+            respond(
+                &st,
+                &user,
+                id.as_ref(),
+                None,
+                Some(format!("{field}: {reason}")),
+            )
+            .await
+        }
+        Err(e) => internal_error(e),
+    }
+}
+
+async fn add_metric(
+    State(st): State<AppState>,
+    user: CurrentUser,
+    id: Option<Path<String>>,
+    form: FormData,
+) -> Response {
+    use yasp_db::repo::metrics::{self, MetricDef, Source};
+    if let Err(r) = user.require(Role::Admin) {
+        return r;
+    }
+    let p = match target(&st, id.as_ref()).await {
+        Ok(p) => p,
+        Err(e) => return internal_error(e),
+    };
+    let source = match form.get("source").unwrap_or("push") {
+        "push" => Source::Push,
+        m => match m.parse() {
+            Ok(mid) => Source::Monitor(mid),
+            Err(_) => {
+                return respond(
+                    &st,
+                    &user,
+                    id.as_ref(),
+                    None,
+                    Some("Pick where the numbers come from".into()),
+                )
+                .await;
+            }
+        },
+    };
+    let def = MetricDef {
+        name: form.text("metric_name").unwrap_or_default(),
+        unit: form.text("unit").unwrap_or_else(|| {
+            if matches!(source, Source::Monitor(_)) {
+                "ms".into()
+            } else {
+                String::new()
+            }
+        }),
+        decimals: form
+            .get("decimals")
+            .and_then(|d| d.parse().ok())
+            .unwrap_or(0),
+        source,
+    };
+    match metrics::create(&st.db, p.id, &def, yasp_db::now_ms()).await {
+        Ok(_) => done(&back(id.as_ref()), "Metric added"),
+        Err(yasp_db::Error::Invalid { field, reason }) => {
+            respond(
+                &st,
+                &user,
+                id.as_ref(),
+                None,
+                Some(format!("{field}: {reason}")),
+            )
+            .await
+        }
+        Err(e) => internal_error(e),
+    }
+}
+
+async fn delete_metric(
+    State(st): State<AppState>,
+    user: CurrentUser,
+    id: Option<Path<String>>,
+    form: FormData,
+) -> Response {
+    if let Err(r) = user.require(Role::Admin) {
+        return r;
+    }
+    let p = match target(&st, id.as_ref()).await {
+        Ok(p) => p,
+        Err(e) => return internal_error(e),
+    };
+    let Some(mid) = form
+        .get("metric")
+        .and_then(|m| m.parse::<uuid::Uuid>().ok())
+    else {
+        return crate::public_not_found();
+    };
+    // only a metric of this page
+    match yasp_db::repo::metrics::get(&st.db, mid).await {
+        Ok(Some(m)) if m.page_id == p.id => {}
+        Ok(_) => return crate::public_not_found(),
+        Err(e) => return internal_error(e),
+    }
+    match yasp_db::repo::metrics::delete(&st.db, mid).await {
+        Ok(_) => done(&back(id.as_ref()), "Metric removed"),
+        Err(e) => internal_error(e),
     }
 }
 

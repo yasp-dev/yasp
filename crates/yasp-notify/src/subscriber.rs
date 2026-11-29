@@ -18,6 +18,8 @@ pub struct PageInfo {
     pub base_url: String,
     /// Brand colour (`#rrggbb`), validated.
     pub accent: Option<String>,
+    /// The page's email footer (Markdown), added above the subscription links.
+    pub footer_md: Option<String>,
 }
 
 /// A rendered email.
@@ -93,6 +95,12 @@ fn colours(kind: &str, payload: &Value) -> (&'static str, &'static str) {
 fn frame(page: &PageInfo, banner: (&str, &str, &str), content: &str, footer: &str) -> String {
     let (bg, fg, label) = banner;
     let stripe = page.accent.as_deref().unwrap_or("#000000");
+    let custom = page.footer_md.as_deref().map_or_else(String::new, |md| {
+        format!(
+            r#"<div style="margin:0 0 10px;color:#000">{}</div>"#,
+            markdown::to_html(md)
+        )
+    });
     format!(
         r#"<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="light"><title>{name}</title></head>
 <body style="margin:0;padding:0;background:#E4E5E0;color:#000;font-family:'Helvetica Neue',Helvetica,Arial,sans-serif">
@@ -102,7 +110,7 @@ fn frame(page: &PageInfo, banner: (&str, &str, &str), content: &str, footer: &st
 <tr><td style="padding:18px 24px;border-bottom:3px solid #000;font-weight:800;font-size:20px;letter-spacing:-0.5px"><a href="{base}" style="color:#000;text-decoration:none">{name}</a></td></tr>
 <tr><td style="padding:14px 24px;background:{bg};color:{fg};border-bottom:3px solid #000;font-weight:800;font-size:15px">{label}</td></tr>
 <tr><td style="padding:24px;font-size:16px;line-height:1.5">{content}</td></tr>
-<tr><td style="padding:16px 24px;border-top:3px solid #000;font-size:13px;line-height:1.5;color:#333">{footer}</td></tr>
+<tr><td style="padding:16px 24px;border-top:3px solid #000;font-size:13px;line-height:1.5;color:#333">{custom}{footer}</td></tr>
 </table></td></tr></table></body></html>"#,
         name = esc(&page.name),
         base = esc(&page.base_url),
@@ -225,8 +233,12 @@ pub fn event_mail(
     if !body_md.is_empty() {
         text.push_str(&format!("\n{}\n", markdown::to_text(body_md)));
     }
+    text.push_str(&format!("\nFull timeline: {link}\n\n-- \n"));
+    if let Some(md) = &page.footer_md {
+        text.push_str(&format!("{}\n\n", markdown::to_text(md)));
+    }
     text.push_str(&format!(
-        "\nFull timeline: {link}\n\n-- \nYou get this because you subscribed to {name}.\nManage or unsubscribe: {manage_url}\n",
+        "You get this because you subscribed to {name}.\nManage or unsubscribe: {manage_url}\n",
         name = page.name
     ));
     let mut meta = String::new();
@@ -468,6 +480,7 @@ mod tests {
             name: "Acme <Status>".into(),
             base_url: "https://status.acme.test".into(),
             accent: Some("#1f6feb".into()),
+            footer_md: None,
         }
     }
 

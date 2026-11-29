@@ -14,6 +14,7 @@
 //!   comparison.
 
 mod keyring;
+pub mod password;
 pub mod token;
 
 pub use keyring::{KEY_LEN, Keyring, MasterKey, Purpose, Sealed, Tag};

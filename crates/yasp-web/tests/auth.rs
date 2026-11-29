@@ -180,6 +180,7 @@ async fn harness(with_auth: bool) -> Harness {
             },
             keyring,
             lifetimes: Default::default(),
+            email_login: false,
         })
         .unwrap()
     });

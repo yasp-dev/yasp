@@ -116,6 +116,14 @@ pub(super) async fn spec(State(st): State<AppState>) -> Response {
         json!({ "parameters": id_param(), "delete": op("Remove a subscriber and their data", "admin", None, "204") }),
     );
     add(
+        "/metrics",
+        json!({ "get": op("Public metrics on the status pages", "viewer", None, "200") }),
+    );
+    add(
+        "/metrics/{id}/points",
+        json!({ "parameters": id_param(), "post": op("Add points to a pushed metric: `{\"value\": 12.5}`, optionally with `\"timestamp\"`, or `{\"points\": [...]}` (up to 1000)", "editor", None, "202") }),
+    );
+    add(
         "/audit",
         json!({ "get": op("The audit log, newest first (`before` and `limit` page through it)", "admin", None, "200") }),
     );

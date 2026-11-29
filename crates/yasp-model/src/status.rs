@@ -265,6 +265,10 @@ str_enum! {
         Blocked => "blocked",
         /// A bug or resource problem on the probe.
         Internal => "internal",
+        /// The server answered, but not in the protocol expected (SMTP, a database).
+        Protocol => "protocol",
+        /// Too few (or too many) matching processes run on the probe's host.
+        Process => "process",
         /// A kind this build doesn't know.
         #[serde(other)]
         Other => "other",

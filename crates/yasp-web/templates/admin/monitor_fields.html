@@ -1,6 +1,6 @@
 <input type="hidden" name="_csrf" value="{{ nav.csrf }}">
 <input type="hidden" name="kind" value="{{ f.kind }}">
-<label for="name">Name</label><input id="name" name="name" value="{{ f.name }}" required placeholder="{% if f.kind == "statuspage" %}GitHub{% else if f.kind == "heartbeat" %}Nightly backup{% else if f.kind == "tcp" %}Primary database{% else if f.kind == "tls" %}Main site certificate{% else if f.kind == "dns" %}Mail records{% else if f.kind == "icmp" %}Office router{% else if f.kind == "domain" %}Company domain{% else %}Checkout API{% endif %}">
+<label for="name">Name</label><input id="name" name="name" value="{{ f.name }}" required placeholder="{% if f.kind == "statuspage" %}GitHub{% else if f.kind == "heartbeat" %}Nightly backup{% else if f.kind == "alerts" %}Payments API alerts{% else if f.kind == "process" %}Web server process{% else if f.kind == "smtp" %}Outgoing mail{% else if f.kind == "database" %}Primary database{% else if f.kind == "tcp" %}Primary database{% else if f.kind == "tls" %}Main site certificate{% else if f.kind == "dns" %}Mail records{% else if f.kind == "icmp" %}Office router{% else if f.kind == "domain" %}Company domain{% else %}Checkout API{% endif %}">
 {% if f.kind == "http" %}
 <label for="url">URL to check</label><input id="url" name="url" value="{{ f.url }}" required inputmode="url" placeholder="https://api.example.com/health">
 <p class="field-note">yasp requests it and expects a 2xx or 3xx answer.</p>
@@ -26,11 +26,27 @@
 <label for="domain">Domain</label><input id="domain" name="domain" value="{{ f.domain }}" required placeholder="example.com" autocapitalize="off" spellcheck="false">
 <label for="warn_days">Warn when it expires within</label><select id="warn_days" name="warn_days">{% for d in ["14","30","60","90"] %}<option value="{{ d }}"{% if f.warn_days == *d %} selected{% endif %}>{{ d }} days</option>{% endfor %}</select>
 <p class="field-note">yasp reads the registry's record (RDAP, or WHOIS where a registry has no RDAP). Inside the warning window the monitor is degraded; an expired registration is down. A subdomain is checked at its registered domain.</p>
+{% else if f.kind == "process" %}
+<label for="proc_name">Process name</label><input id="proc_name" name="proc_name" value="{{ f.proc_name }}" required placeholder="nginx" autocapitalize="off" spellcheck="false">
+<label class="check"><input type="checkbox" name="match_cmdline"{% if f.match_cmdline %} checked{% endif %}><span>Match anywhere in the command line<small>For processes started by an interpreter, e.g. "gunicorn app:server" or "node server.js".</small></span></label>
+<div class="row"><div class="narrow"><label for="min_count">At least</label><input id="min_count" name="min_count" value="{{ f.min_count }}" inputmode="numeric"></div><div class="narrow"><label for="max_count">At most <span class="opt">optional</span></label><input id="max_count" name="max_count" value="{{ f.max_count }}" inputmode="numeric" placeholder="any"></div></div>
+<p class="field-note">Checked on the probe's own machine, so run it on a probe installed there. A probe in Docker needs <code>pid: host</code> to see the host's processes.</p>
+{% else if f.kind == "smtp" %}
+<div class="row"><div><label for="host">Mail server</label><input id="host" name="host" value="{{ f.host }}" required placeholder="mail.example.com"></div><div class="narrow"><label for="port">Port</label><input id="port" name="port" value="{{ f.port }}" inputmode="numeric"></div></div>
+<label for="smtp_tls">Encryption</label><select id="smtp_tls" name="smtp_tls">{% for (v, l) in [("starttls", "STARTTLS (ports 25 and 587)"), ("implicit", "TLS from the start (port 465)"), ("none", "None")] %}<option value="{{ v }}"{% if f.smtp_tls == *v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+<label for="warn_days">Warn when the certificate expires within</label><select id="warn_days" name="warn_days">{% for d in ["7","14","21","30","60"] %}<option value="{{ d }}"{% if f.warn_days == *d %} selected{% endif %}>{{ d }} days</option>{% endfor %}</select>
+<p class="field-note">yasp waits for the greeting, says EHLO and, with encryption, completes a verified TLS handshake. No mail is sent.</p>
+{% else if f.kind == "database" %}
+<label for="db_engine">Database</label><select id="db_engine" name="db_engine">{% for (v, l) in [("postgres", "PostgreSQL"), ("mysql", "MySQL or MariaDB"), ("redis", "Redis or Valkey")] %}<option value="{{ v }}"{% if f.db_engine == *v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+<div class="row"><div><label for="host">Host</label><input id="host" name="host" value="{{ f.host }}" required placeholder="db.internal"></div><div class="narrow"><label for="port">Port</label><input id="port" name="port" value="{{ f.port }}" inputmode="numeric" placeholder="default"></div></div>
+<p class="field-note">No credentials needed: yasp uses each database's opening exchange, like <code>pg_isready</code>, so it tells "accepting connections" apart from "port open". Too many connections, or a server still starting, is down.</p>
 {% else if f.kind == "icmp" %}
 <label for="host">Host</label><input id="host" name="host" value="{{ f.host }}" required placeholder="203.0.113.1 or router.example.com">
 <p class="field-note">yasp sends ping (ICMP echo) requests. Any reply is up; lost packets mark it degraded.</p>
 {% endif %}
-{% if f.kind == "heartbeat" %}
+{% if f.kind == "alerts" %}
+<p class="field-note">After saving you get a URL to paste into Prometheus Alertmanager, Grafana, Datadog, New Relic or Amazon CloudWatch (through SNS). While any alert sent there is firing the monitor is down, or degraded if they are all warnings. It recovers when the tool reports them resolved.</p>
+{% else if f.kind == "heartbeat" %}
 <label for="interval_s">Your job pings at least every</label>
 <select id="interval_s" name="interval_s">{% for (v, label) in heartbeat_periods %}<option value="{{ v }}"{% if f.interval_s == *v %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
 <p class="field-note">If no ping arrives in time (plus a grace period), the monitor goes down. You get the ping URL after saving.</p>
@@ -41,6 +57,8 @@
 {% if !editing %}
 <label for="show_on">On the status page</label>
 <select id="show_on" name="show_on"><option value="new" selected>Show as a new component with this name</option>{% for (id, name) in components %}<option value="{{ id }}">Part of “{{ name }}”</option>{% endfor %}<option value="none">Don't show it (internal monitor)</option></select>
+{% if f.kind != "heartbeat" && f.kind != "alerts" && probe_choices.len() > 1 %}<label>Run from</label><div class="checklist runfrom">{% for (pid, pname, on, place) in probe_choices %}<label class="check"><input type="checkbox" name="probe" value="{{ pid }}"{% if *on %} checked{% endif %}><span>{{ pname }}{% if !place.is_empty() %}<small>{{ place }}</small>{% endif %}</span></label>{% endfor %}</div>
+<p class="field-note">Hosts on a private network (NetBird, Tailscale, a VPN or a LAN) need a probe inside that network.</p>{% endif %}
 {% endif %}
 <label class="check"><input type="checkbox" role="switch" name="enabled"{% if f.enabled %} checked{% endif %}><span>Active<small>Paused monitors don't run and don't affect the status page.</small></span></label>
 <details class="adv"{% if show_advanced %} open{% endif %}><summary>Advanced options <small>timeouts, retries, thresholds</small></summary>
@@ -62,7 +80,8 @@
 {% else if f.kind == "icmp" %}
 <label for="ping_count">Pings per check</label><div class="affix"><input id="ping_count" name="ping_count" value="{{ f.ping_count }}" inputmode="numeric"><span>echo requests</span></div>
 {% endif %}
-<div class="row">
+{% if ["http", "tcp", "tls", "icmp", "smtp", "database"].contains(&f.kind.as_str()) %}<label for="resolver">DNS server</label><input id="resolver" name="resolver" value="{{ f.resolver }}" placeholder="the probe's own resolver"><p class="field-note">Look the host up through this server instead of the probe's system resolver, e.g. a private network's resolver (NetBird, Tailscale) when the probe runs in a container that can't see it. An IP, optionally with a port: 100.64.0.1 or 10.0.0.2:53. The probe's network allowlist must include it.</p>{% endif %}
+{% if f.kind != "alerts" %}<div class="row">
 {% if f.kind == "heartbeat" %}<div><label for="grace_s">Grace period</label><div class="affix"><input id="grace_s" name="grace_s" value="{{ f.grace_s }}" inputmode="numeric"><span>s</span></div></div>
 {% else %}<div><label for="timeout_ms">Timeout</label><div class="affix"><input id="timeout_ms" name="timeout_ms" value="{{ f.timeout_ms }}" inputmode="numeric"><span>ms</span></div></div>
 <div><label for="degraded_ms">Slow above</label><div class="affix"><input id="degraded_ms" name="degraded_ms" value="{{ f.degraded_ms }}" inputmode="numeric" placeholder="off"><span>ms</span></div></div>
@@ -72,6 +91,6 @@
 <div><label for="down_after">Down after</label><div class="affix"><input id="down_after" name="down_after" value="{{ f.down_after }}" inputmode="numeric"><span>failures in a row</span></div></div>
 <div><label for="up_after">Up after</label><div class="affix"><input id="up_after" name="up_after" value="{{ f.up_after }}" inputmode="numeric"><span>successes in a row</span></div></div>
 </div>
-{% if f.kind != "heartbeat" %}<label for="quorum">Probes that must agree</label><select id="quorum" name="quorum">{% for (v, l) in [("majority", "Most of them (majority)"), ("any", "Any one probe"), ("all", "All of them"), ("n:2", "At least 2"), ("n:3", "At least 3")] %}<option value="{{ v }}"{% if f.quorum == *v || (f.quorum.is_empty() && *v == "majority") %} selected{% endif %}>{{ l }}</option>{% endfor %}{% if !f.quorum.is_empty() && !["majority", "any", "all", "n:2", "n:3"].contains(&f.quorum.as_str()) %}<option value="{{ f.quorum }}" selected>{{ f.quorum }}</option>{% endif %}</select><p class="field-note">How many probes must see a problem before the monitor counts as down. With probes in several regions, one region's network trouble then can't mark you down.</p>{% endif %}
+{% endif %}{% if f.kind != "heartbeat" && f.kind != "alerts" %}<label for="quorum">Probes that must agree</label><select id="quorum" name="quorum">{% for (v, l) in [("majority", "Most of them (majority)"), ("any", "Any one probe"), ("all", "All of them"), ("n:2", "At least 2"), ("n:3", "At least 3")] %}<option value="{{ v }}"{% if f.quorum == *v || (f.quorum.is_empty() && *v == "majority") %} selected{% endif %}>{{ l }}</option>{% endfor %}{% if !f.quorum.is_empty() && !["majority", "any", "all", "n:2", "n:3"].contains(&f.quorum.as_str()) %}<option value="{{ f.quorum }}" selected>{{ f.quorum }}</option>{% endif %}</select><p class="field-note">How many probes must see a problem before the monitor counts as down. With probes in several regions, one region's network trouble then can't mark you down.</p>{% endif %}
 <label for="slug">ID in URLs and exports</label><div class="affix"><span>/</span><input id="slug" name="slug" value="{{ f.slug }}" pattern="[a-z0-9\-]*" placeholder="made from the name"></div>
 </details>

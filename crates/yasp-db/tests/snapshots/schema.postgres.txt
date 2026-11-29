@@ -15,6 +15,11 @@ alert_episodes | acked_by | uuid | YES | NULL
 alert_episodes | acked_via | text | YES | NULL
 alert_episodes | escalated_at | bigint | YES | NULL
 alert_episodes | resolved_at | bigint | YES | NULL
+alert_firing | monitor_id | uuid | NO | NULL
+alert_firing | key | text | NO | NULL
+alert_firing | title | text | NO | NULL
+alert_firing | degraded | boolean | NO | false
+alert_firing | started_at | bigint | NO | NULL
 api_clients | id | uuid | NO | NULL
 api_clients | oidc_client_id | text | NO | NULL
 api_clients | name | text | NO | NULL
@@ -114,6 +119,14 @@ deliveries | last_error | text | YES | NULL
 deliveries | response_code | integer | YES | NULL
 deliveries | sent_at | bigint | YES | NULL
 deliveries | created_at | bigint | NO | NULL
+email_logins | id | uuid | NO | NULL
+email_logins | token_hash | text | NO | NULL
+email_logins | email | text | NO | NULL
+email_logins | page_id | uuid | YES | NULL
+email_logins | return_to | text | NO | NULL
+email_logins | created_at | bigint | NO | NULL
+email_logins | expires_at | bigint | NO | NULL
+email_logins | used_at | bigint | YES | NULL
 events | id | bigint | NO | NULL
 events | kind | text | NO | NULL
 events | payload | jsonb | NO | NULL
@@ -194,6 +207,19 @@ maintenance_schedules | created_at | bigint | NO | NULL
 maintenance_schedules | updated_at | bigint | NO | NULL
 meta | key | text | NO | NULL
 meta | value | text | NO | NULL
+metric_points | metric_id | uuid | NO | NULL
+metric_points | at | bigint | NO | NULL
+metric_points | value | double precision | NO | NULL
+metrics | id | uuid | NO | NULL
+metrics | page_id | uuid | NO | NULL
+metrics | name | text | NO | NULL
+metrics | unit | text | NO | NULL
+metrics | decimals | integer | NO | 0
+metrics | source | text | NO | NULL
+metrics | monitor_id | uuid | YES | NULL
+metrics | position | integer | NO | 0
+metrics | created_at | bigint | NO | NULL
+metrics | updated_at | bigint | NO | NULL
 monitor_channels | monitor_id | uuid | NO | NULL
 monitor_channels | channel_id | uuid | NO | NULL
 monitor_daily | monitor_id | uuid | NO | NULL
@@ -272,6 +298,9 @@ page_components | page_id | uuid | NO | NULL
 page_components | component_id | uuid | NO | NULL
 page_components | group_id | uuid | YES | NULL
 page_components | position | integer | NO | NULL
+page_views | page_id | uuid | NO | NULL
+page_views | hour | bigint | NO | NULL
+page_views | views | bigint | NO | NULL
 pages | id | uuid | NO | NULL
 pages | slug | text | NO | NULL
 pages | name | text | NO | NULL
@@ -297,6 +326,18 @@ pages | hold_seconds | integer | NO | NULL
 pages | created_at | bigint | NO | NULL
 pages | updated_at | bigint | NO | NULL
 pages | allow_subscribe | boolean | NO | true
+pages | access | jsonb | YES | NULL
+pages | header_html | text | YES | NULL
+pages | footer_html | text | YES | NULL
+pages | email_footer | text | YES | NULL
+probe_tests | id | uuid | NO | NULL
+probe_tests | probe_id | uuid | NO | NULL
+probe_tests | spec_sealed | text | NO | NULL
+probe_tests | timeout_ms | integer | NO | NULL
+probe_tests | created_at | bigint | NO | NULL
+probe_tests | delivered_at | bigint | YES | NULL
+probe_tests | finished_at | bigint | YES | NULL
+probe_tests | result | jsonb | YES | NULL
 probes | id | uuid | NO | NULL
 probes | slug | text | NO | NULL
 probes | name | text | NO | NULL
@@ -384,6 +425,8 @@ alert_channels | fk_alert_channels_secret_id | FOREIGN KEY (secret_id) REFERENCE
 alert_episodes | alert_episodes_pkey | PRIMARY KEY (id)
 alert_episodes | fk_alert_episodes_acked_by | FOREIGN KEY (acked_by) REFERENCES users(id) ON DELETE SET NULL
 alert_episodes | fk_alert_episodes_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
+alert_firing | alert_firing_pkey | PRIMARY KEY (monitor_id, key)
+alert_firing | fk_alert_firing_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
 api_clients | api_clients_pkey | PRIMARY KEY (id)
 api_tokens | api_tokens_pkey | PRIMARY KEY (id)
 api_tokens | fk_api_tokens_created_by | FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
@@ -408,6 +451,8 @@ component_status_intervals | fk_component_status_intervals_component_id | FOREIG
 components | components_pkey | PRIMARY KEY (id)
 deliveries | deliveries_pkey | PRIMARY KEY (id)
 deliveries | fk_deliveries_event_id | FOREIGN KEY (event_id) REFERENCES events(id) ON DELETE CASCADE
+email_logins | email_logins_pkey | PRIMARY KEY (id)
+email_logins | fk_email_logins_page_id | FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
 events | events_pkey | PRIMARY KEY (id)
 events | fk_events_incident_id | FOREIGN KEY (incident_id) REFERENCES incidents(id) ON DELETE SET NULL
 events | fk_events_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE SET NULL
@@ -433,6 +478,11 @@ maintenance_occurrences | fk_maintenance_occurrences_schedule_id | FOREIGN KEY (
 maintenance_occurrences | maintenance_occurrences_pkey | PRIMARY KEY (schedule_id, starts_at)
 maintenance_schedules | maintenance_schedules_pkey | PRIMARY KEY (id)
 meta | meta_pkey | PRIMARY KEY (key)
+metric_points | fk_metric_points_metric_id | FOREIGN KEY (metric_id) REFERENCES metrics(id) ON DELETE CASCADE
+metric_points | metric_points_pkey | PRIMARY KEY (metric_id, at)
+metrics | fk_metrics_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
+metrics | fk_metrics_page_id | FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
+metrics | metrics_pkey | PRIMARY KEY (id)
 monitor_channels | fk_monitor_channels_channel_id | FOREIGN KEY (channel_id) REFERENCES alert_channels(id) ON DELETE CASCADE
 monitor_channels | fk_monitor_channels_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
 monitor_channels | monitor_channels_pkey | PRIMARY KEY (monitor_id, channel_id)
@@ -459,10 +509,14 @@ page_components | fk_page_components_component_id | FOREIGN KEY (component_id) R
 page_components | fk_page_components_group_id | FOREIGN KEY (group_id) REFERENCES component_groups(id) ON DELETE SET NULL
 page_components | fk_page_components_page_id | FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
 page_components | page_components_pkey | PRIMARY KEY (page_id, component_id)
+page_views | fk_page_views_page_id | FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
+page_views | page_views_pkey | PRIMARY KEY (page_id, hour)
 pages | fk_pages_favicon_asset | FOREIGN KEY (favicon_asset) REFERENCES assets(id) ON DELETE SET NULL
 pages | fk_pages_logo_asset | FOREIGN KEY (logo_asset) REFERENCES assets(id) ON DELETE SET NULL
 pages | fk_pages_og_asset | FOREIGN KEY (og_asset) REFERENCES assets(id) ON DELETE SET NULL
 pages | pages_pkey | PRIMARY KEY (id)
+probe_tests | fk_probe_tests_probe_id | FOREIGN KEY (probe_id) REFERENCES probes(id) ON DELETE CASCADE
+probe_tests | probe_tests_pkey | PRIMARY KEY (id)
 probes | probes_pkey | PRIMARY KEY (id)
 scim_group_members | fk_scim_group_members_group_id | FOREIGN KEY (group_id) REFERENCES scim_groups(id) ON DELETE CASCADE
 scim_group_members | fk_scim_group_members_user_id | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -486,6 +540,7 @@ alert_channels | alert_channels_pkey | CREATE UNIQUE INDEX alert_channels_pkey O
 alert_channels | uq_alert_channels_slug | CREATE UNIQUE INDEX uq_alert_channels_slug ON <schema>.alert_channels USING btree (slug)
 alert_episodes | alert_episodes_pkey | CREATE UNIQUE INDEX alert_episodes_pkey ON <schema>.alert_episodes USING btree (id)
 alert_episodes | idx_alert_episodes_monitor_id_resolved_at | CREATE INDEX idx_alert_episodes_monitor_id_resolved_at ON <schema>.alert_episodes USING btree (monitor_id, resolved_at)
+alert_firing | alert_firing_pkey | CREATE UNIQUE INDEX alert_firing_pkey ON <schema>.alert_firing USING btree (monitor_id, key)
 api_clients | api_clients_pkey | CREATE UNIQUE INDEX api_clients_pkey ON <schema>.api_clients USING btree (id)
 api_clients | uq_api_clients_oidc_client_id | CREATE UNIQUE INDEX uq_api_clients_oidc_client_id ON <schema>.api_clients USING btree (oidc_client_id)
 api_tokens | api_tokens_pkey | CREATE UNIQUE INDEX api_tokens_pkey ON <schema>.api_tokens USING btree (id)
@@ -511,6 +566,9 @@ components | uq_components_slug | CREATE UNIQUE INDEX uq_components_slug ON <sch
 deliveries | deliveries_pkey | CREATE UNIQUE INDEX deliveries_pkey ON <schema>.deliveries USING btree (id)
 deliveries | idx_deliveries_status_transport_run_at | CREATE INDEX idx_deliveries_status_transport_run_at ON <schema>.deliveries USING btree (status, transport, run_at)
 deliveries | uq_deliveries_event_id_target_kind_target_id_transport | CREATE UNIQUE INDEX uq_deliveries_event_id_target_kind_target_id_transport ON <schema>.deliveries USING btree (event_id, target_kind, target_id, transport)
+email_logins | email_logins_pkey | CREATE UNIQUE INDEX email_logins_pkey ON <schema>.email_logins USING btree (id)
+email_logins | idx_email_logins_email | CREATE INDEX idx_email_logins_email ON <schema>.email_logins USING btree (email)
+email_logins | uq_email_logins_token_hash | CREATE UNIQUE INDEX uq_email_logins_token_hash ON <schema>.email_logins USING btree (token_hash)
 events | events_pkey | CREATE UNIQUE INDEX events_pkey ON <schema>.events USING btree (id)
 events | idx_events_fanned_out_at | CREATE INDEX idx_events_fanned_out_at ON <schema>.events USING btree (fanned_out_at)
 incident_components | idx_incident_components_component_id | CREATE INDEX idx_incident_components_component_id ON <schema>.incident_components USING btree (component_id)
@@ -531,6 +589,9 @@ leader_lease | leader_lease_pkey | CREATE UNIQUE INDEX leader_lease_pkey ON <sch
 maintenance_occurrences | maintenance_occurrences_pkey | CREATE UNIQUE INDEX maintenance_occurrences_pkey ON <schema>.maintenance_occurrences USING btree (schedule_id, starts_at)
 maintenance_schedules | maintenance_schedules_pkey | CREATE UNIQUE INDEX maintenance_schedules_pkey ON <schema>.maintenance_schedules USING btree (id)
 meta | meta_pkey | CREATE UNIQUE INDEX meta_pkey ON <schema>.meta USING btree (key)
+metric_points | metric_points_pkey | CREATE UNIQUE INDEX metric_points_pkey ON <schema>.metric_points USING btree (metric_id, at)
+metrics | idx_metrics_page_id | CREATE INDEX idx_metrics_page_id ON <schema>.metrics USING btree (page_id)
+metrics | metrics_pkey | CREATE UNIQUE INDEX metrics_pkey ON <schema>.metrics USING btree (id)
 monitor_channels | idx_monitor_channels_channel_id | CREATE INDEX idx_monitor_channels_channel_id ON <schema>.monitor_channels USING btree (channel_id)
 monitor_channels | monitor_channels_pkey | CREATE UNIQUE INDEX monitor_channels_pkey ON <schema>.monitor_channels USING btree (monitor_id, channel_id)
 monitor_daily | monitor_daily_pkey | CREATE UNIQUE INDEX monitor_daily_pkey ON <schema>.monitor_daily USING btree (monitor_id, day, probe_id)
@@ -549,9 +610,12 @@ oncall_overrides | oncall_overrides_pkey | CREATE UNIQUE INDEX oncall_overrides_
 oncall_rotations | oncall_rotations_pkey | CREATE UNIQUE INDEX oncall_rotations_pkey ON <schema>.oncall_rotations USING btree (id)
 page_components | idx_page_components_component_id | CREATE INDEX idx_page_components_component_id ON <schema>.page_components USING btree (component_id)
 page_components | page_components_pkey | CREATE UNIQUE INDEX page_components_pkey ON <schema>.page_components USING btree (page_id, component_id)
+page_views | page_views_pkey | CREATE UNIQUE INDEX page_views_pkey ON <schema>.page_views USING btree (page_id, hour)
 pages | pages_pkey | CREATE UNIQUE INDEX pages_pkey ON <schema>.pages USING btree (id)
 pages | uq_pages_custom_domain | CREATE UNIQUE INDEX uq_pages_custom_domain ON <schema>.pages USING btree (custom_domain)
 pages | uq_pages_slug | CREATE UNIQUE INDEX uq_pages_slug ON <schema>.pages USING btree (slug)
+probe_tests | idx_probe_tests_probe_id | CREATE INDEX idx_probe_tests_probe_id ON <schema>.probe_tests USING btree (probe_id)
+probe_tests | probe_tests_pkey | CREATE UNIQUE INDEX probe_tests_pkey ON <schema>.probe_tests USING btree (id)
 probes | probes_pkey | CREATE UNIQUE INDEX probes_pkey ON <schema>.probes USING btree (id)
 probes | uq_probes_enroll_hash | CREATE UNIQUE INDEX uq_probes_enroll_hash ON <schema>.probes USING btree (enroll_hash)
 probes | uq_probes_slug | CREATE UNIQUE INDEX uq_probes_slug ON <schema>.probes USING btree (slug)

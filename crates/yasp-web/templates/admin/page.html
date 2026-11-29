@@ -40,14 +40,22 @@
 <div class="actions"><button class="primary">{{ "check"|icon }}Save components</button></div>
 </div></form>{% endif %}
 <form method="post" action="{{ root }}/access" class="fset"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
-<header><h3>{{ "lock"|icon }}Who can see it</h3><p>A private page needs a dashboard sign-in. Feeds, email and browser subscriptions are off while it's private.</p></header><div>
+<header><h3>{{ "lock"|icon }}Who can see it</h3><p>A private page needs a sign-in. Feeds, email and browser subscriptions are off while it's private.</p></header><div>
 <div class="tiles" role="radiogroup" aria-label="Visibility" style="margin-top:0;max-width:38rem">
 <label class="tile"><input type="radio" name="visibility" value="public"{% if !private %} checked{% endif %}>{{ "globe"|icon }}<b>Public</b><span>Anyone with the link, and search engines</span></label>
-<label class="tile"><input type="radio" name="visibility" value="private"{% if private %} checked{% endif %}>{{ "lock"|icon }}<b>Private</b><span>Only people who can sign in to this dashboard</span></label>
+<label class="tile"><input type="radio" name="visibility" value="private"{% if private %} checked{% endif %}>{{ "lock"|icon }}<b>Private</b><span>Only the people and networks you list below</span></label>
 </div>
+<h4 class="subhead">Dashboard users</h4>
 <label for="groups">Allowed groups <span class="opt">optional</span></label><input id="groups" name="groups" value="{{ groups }}" placeholder="support, engineering" style="max-width:30rem">
-<p class="field-note">Identity-provider groups that may see it while private, comma-separated. Empty: anyone who can sign in.</p>
-{% if !oidc %}<p class="warnbox">{{ "alert"|icon }}<span>Sign-in isn't configured, so a private page would be visible to nobody.</span></p>{% endif %}
+<p class="field-note">{% if oidc %}People who can sign in to this dashboard see the page. List identity-provider groups, comma-separated, to limit it to them (admins always see it).{% else %}Sign-in to the dashboard isn't configured, so only the ways below let people in.{% endif %}</p>
+<h4 class="subhead">Customers and partners</h4>
+<label for="viewers">Viewers <span class="opt">optional</span></label><textarea id="viewers" name="viewers" rows="3" placeholder="ana@acme.com&#10;@partner.example" style="max-width:30rem">{{ viewers }}</textarea>
+<p class="field-note">Email addresses, or <code>@domain</code> for everyone at a company, one per line. They get a sign-in link by email{% if !smtp %}; <a href="/admin/notifications">set up email delivery</a> first{% endif %}. Removing someone locks them out at once.</p>
+<label for="page_password">Shared password <span class="opt">optional</span></label><input id="page_password" name="page_password" type="password" autocomplete="new-password" placeholder="{% if has_password %}set; leave blank to keep{% else %}none{% endif %}" style="max-width:20rem">
+{% if has_password %}<label class="check"><input type="checkbox" name="clear_password"><span>Remove the password<small>Everyone who signed in with it is signed out.</small></span></label>{% endif %}
+<p class="field-note">At least 8 characters. Anyone with it can see the page; changing it signs everyone out.</p>
+<label for="networks">Allowed networks <span class="opt">optional</span></label><textarea id="networks" name="networks" rows="2" placeholder="203.0.113.0/24&#10;2001:db8::/32" style="max-width:30rem">{{ networks }}</textarea>
+<p class="field-note">Visitors from these addresses (office or VPN) see the page without signing in. One address or CIDR block per line.</p>
 <div class="actions"><button class="primary">{{ "check"|icon }}Save visibility</button></div>
 </div></form>
 <section class="fset"><header><h3>{{ "upload"|icon }}Logo</h3><p>Shown at the top left instead of the yasp logo. Use a transparent PNG or an SVG that reads on light and dark backgrounds.</p></header><div>
@@ -105,6 +113,32 @@
 </div>
 <div class="actions"><button class="primary">{{ "check"|icon }}Save</button>{% if stat.enabled %}<button formaction="{{ root }}/static/publish">{{ "upload"|icon }}Publish now</button>{% endif %}</div>
 </div></form>{% endif %}
+<section class="fset" id="metrics"><header><h3>{{ "activity"|icon }}Metrics</h3><p>Charts of your own numbers on the status page, such as API response time or queue depth.</p></header><div>
+{% if !metrics.is_empty() %}<ul class="metriclist">{% for (mid, mname, unit, from, push) in metrics %}<li><div><strong>{{ mname }}</strong>{% if !unit.is_empty() %} <span class="hint">({{ unit }})</span>{% endif %}<small>{{ from }}</small>
+{% if let Some(u) = push %}<details class="adv"><summary>How to send numbers</summary><pre data-copy>curl -fsS -X POST {{ u }}   -H "Authorization: Bearer $YASP_TOKEN" -H "Content-Type: application/json"   -d '{"value": 42}'</pre><p class="field-note">Use an API token with the editor role. Add <code>"timestamp"</code> (RFC 3339) for past values, or send <code>{"points": [{"value": 1, "timestamp": "…"}, …]}</code>.</p></details>{% endif %}</div>
+<form method="post" action="{{ root }}/metrics/delete" data-confirm="Remove {{ mname }}?" data-confirm-detail="Its chart and stored numbers are deleted." data-confirm-label="Remove"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><input type="hidden" name="metric" value="{{ mid }}"><button class="danger sm icon-only" aria-label="Remove {{ mname }}">{{ "trash"|icon }}</button></form></li>{% endfor %}</ul>{% endif %}
+<form method="post" action="{{ root }}/metrics"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<div class="row"><div><label for="metric_name">Name</label><input id="metric_name" name="metric_name" required placeholder="API response time"></div>
+<div class="narrow"><label for="unit">Unit</label><input id="unit" name="unit" placeholder="ms"></div>
+<div class="narrow"><label for="decimals">Decimals</label><select id="decimals" name="decimals">{% for d in ["0", "1", "2", "3"] %}<option>{{ d }}</option>{% endfor %}</select></div></div>
+<label for="source">Numbers come from</label><select id="source" name="source"><option value="push">Pushed through the API</option>{% for (mid, mname) in monitors %}<option value="{{ mid }}">Response time of {{ mname }}</option>{% endfor %}</select>
+<div class="actions"><button class="sm">{{ "plus"|icon }}Add metric</button></div></form>
+</div></section>
+<form method="post" action="{{ root }}/customise" class="fset" id="customise"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<header><h3>{{ "pencil"|icon }}Custom code and emails</h3><p>Your own CSS, a header and footer, and how subscriber emails look.</p></header><div>
+<label for="custom_css">Custom CSS <span class="opt">optional</span></label><textarea id="custom_css" name="custom_css" rows="6" class="mono" spellcheck="false" placeholder=".banner h1 { letter-spacing: 0 }">{{ custom_css }}</textarea>
+<p class="field-note">Added after the theme. Images and fonts must come from this server (upload them as the logo or images above).</p>
+<label for="header_html">Header HTML <span class="opt">optional</span></label><textarea id="header_html" name="header_html" rows="3" class="mono" spellcheck="false" placeholder="&lt;p&gt;Questions? &lt;a href=&quot;https://acme.com/support&quot;&gt;Contact support&lt;/a&gt;&lt;/p&gt;">{{ header_html }}</textarea>
+<label for="footer_html">Footer HTML <span class="opt">optional</span></label><textarea id="footer_html" name="footer_html" rows="3" class="mono" spellcheck="false" placeholder="&lt;a href=&quot;https://acme.com&quot;&gt;acme.com&lt;/a&gt; · &lt;a href=&quot;https://acme.com/privacy&quot;&gt;Privacy&lt;/a&gt;">{{ footer_html }}</textarea>
+<p class="field-note">Shown above the page content and in the footer. Text, links, lists, images and simple formatting; scripts, styles and forms are removed.</p>
+<h4 class="subhead">Subscriber emails</h4>
+<div class="row"><div><label for="email_from">Sender name</label><input id="email_from" name="email_from" value="{{ email_from }}" placeholder="{{ name }}"></div>
+<div><label for="reply_to">Reply-to address</label><input id="reply_to" name="reply_to" type="email" value="{{ reply_to }}" placeholder="support@example.com"></div></div>
+<p class="field-note">The address stays the one set in email delivery; the name is what inboxes show.</p>
+<label for="email_footer">Email footer <span class="opt">optional</span></label><textarea id="email_footer" name="email_footer" rows="3" placeholder="Acme Inc. · 1 Market St · Questions? Reply to this email.">{{ email_footer }}</textarea>
+<p class="field-note">Added to the end of every update email, above the unsubscribe link. Markdown links work.</p>
+<div class="actions"><button class="primary">{{ "check"|icon }}Save</button></div>
+</div></form>
 {% if !is_default %}<form method="post" action="{{ root }}/delete" class="fset" data-confirm="Delete {{ name }}? Its subscribers are removed. Components and incidents stay." data-confirm-label="Delete page"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
 <header><h3>{{ "trash"|icon }}Delete page</h3><p>Removes the page and its subscribers. Components, monitors and incidents stay.</p></header><div><div class="actions" style="margin-top:0"><button class="danger">{{ "trash"|icon }}Delete page</button></div></div></form>{% endif %}
 {% endblock %}

@@ -317,10 +317,45 @@ async fn dead_canaries_make_failures_inconclusive() {
 }
 
 #[tokio::test]
-async fn custom_resolvers_are_unsupported_for_http() {
-    let mut h = HttpCheck::get("https://example.com/");
-    h.resolver = Some("1.1.1.1".into());
-    assert_eq!(check(h).await.error_kind, Some(ErrorKind::Unsupported));
+async fn checks_can_resolve_through_a_given_dns_server() {
+    // the fake server answers 192.0.2.7: proof the name went through it, and the policy
+    // still judges the answer
+    let s = dns_server().await;
+    let tcp = |resolver: &str| {
+        CheckSpec::Tcp(yasp_model::TcpCheck {
+            host: "app.private.test".into(),
+            port: 443,
+            ip_version: Default::default(),
+            resolver: Some(resolver.into()),
+        })
+    };
+    let r = run(&tcp(&s.to_string()), &sched(), &ctx()).await;
+    assert_eq!(r.error_kind, Some(ErrorKind::Blocked), "{r:?}");
+    assert!(
+        r.message.as_deref().unwrap_or("").contains("192.0.2.7"),
+        "{r:?}"
+    );
+    let mut h = HttpCheck::get("http://app.private.test/");
+    h.resolver = Some(s.to_string());
+    let r = check(h).await;
+    assert_eq!(r.outcome, Outcome::Down, "{r:?}");
+    // a DNS server outside the policy is refused
+    let r = run(&tcp("10.0.0.53"), &sched(), &ctx()).await;
+    assert_eq!(r.error_kind, Some(ErrorKind::Blocked), "{r:?}");
+    assert!(r.message.unwrap().contains("DNS server 10.0.0.53"));
+    // names that look private say so when the system resolver can't find them
+    let r = run(
+        &CheckSpec::Tcp(yasp_model::TcpCheck {
+            host: "nas.netbird.cloud.invalid-test".into(),
+            port: 22,
+            ip_version: Default::default(),
+            resolver: None,
+        }),
+        &sched(),
+        &ctx(),
+    )
+    .await;
+    assert_eq!(r.error_kind, Some(ErrorKind::Dns), "{r:?}");
 }
 
 #[tokio::test]
@@ -542,6 +577,7 @@ async fn icmp_pings_loopback_or_explains_why_not() {
         host: "127.0.0.1".into(),
         count: 2,
         ip_version: Default::default(),
+        resolver: None,
     });
     let r = run(&spec, &sched(), &ctx()).await;
     // CI and the Docker check set this where ping sockets are known to work
@@ -565,9 +601,150 @@ async fn icmp_pings_loopback_or_explains_why_not() {
         host: "10.1.2.3".into(),
         count: 1,
         ip_version: Default::default(),
+        resolver: None,
     });
     assert_eq!(
         run(&blocked, &sched(), &ctx()).await.error_kind,
         Some(ErrorKind::Blocked)
     );
+}
+
+// ------------------------------------------------------------- mail and databases ---
+
+/// A one-connection-at-a-time TCP server that answers with `script`: for each line it
+/// receives (after the greeting), the next canned reply.
+async fn scripted(greeting: &'static [u8], replies: Vec<&'static [u8]>) -> SocketAddr {
+    use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move {
+        loop {
+            let Ok((s, _)) = l.accept().await else { return };
+            let replies = replies.clone();
+            tokio::spawn(async move {
+                let (r, mut w) = s.into_split();
+                let mut r = BufReader::new(r);
+                if !greeting.is_empty() {
+                    let _ = w.write_all(greeting).await;
+                }
+                for rep in replies {
+                    let mut line = String::new();
+                    if r.read_line(&mut line).await.unwrap_or(0) == 0 {
+                        return;
+                    }
+                    let _ = w.write_all(rep).await;
+                }
+            });
+        }
+    });
+    addr
+}
+
+fn smtp(a: SocketAddr, tls: yasp_model::SmtpTls) -> CheckSpec {
+    CheckSpec::Smtp(yasp_model::SmtpCheck {
+        host: "127.0.0.1".into(),
+        port: a.port(),
+        tls,
+        warn_days: 14,
+        ip_version: Default::default(),
+        resolver: None,
+    })
+}
+
+#[tokio::test]
+async fn smtp_checks_greeting_ehlo_and_starttls() {
+    use yasp_model::SmtpTls;
+    let ok = scripted(
+        b"220 mail.test ESMTP\r\n",
+        vec![
+            b"250-mail.test\r\n250-PIPELINING\r\n250 SIZE 1000\r\n",
+            b"221 bye\r\n",
+        ],
+    )
+    .await;
+    let r = run(&smtp(ok, SmtpTls::None), &sched(), &ctx()).await;
+    assert_eq!(r.outcome, Outcome::Up, "{r:?}");
+    // STARTTLS wanted but not offered
+    let r = run(&smtp(ok, SmtpTls::Starttls), &sched(), &ctx()).await;
+    assert_eq!(
+        (r.outcome, r.error_kind),
+        (Outcome::Down, Some(ErrorKind::Tls)),
+        "{r:?}"
+    );
+    assert!(r.message.unwrap().contains("doesn't offer STARTTLS"));
+    // a server refusing service
+    let busy = scripted(b"554 no service\r\n", vec![]).await;
+    let r = run(&smtp(busy, SmtpTls::None), &sched(), &ctx()).await;
+    assert_eq!(r.error_kind, Some(ErrorKind::Protocol), "{r:?}");
+    assert!(r.message.unwrap().contains("554"));
+    // not SMTP at all
+    let web = scripted(b"HTTP/1.1 400 Bad Request\r\n", vec![]).await;
+    let r = run(&smtp(web, SmtpTls::None), &sched(), &ctx()).await;
+    assert_eq!(r.error_kind, Some(ErrorKind::Protocol), "{r:?}");
+}
+
+/// A server that reads up to 8 bytes, then writes `answer`.
+async fn answers(answer: &'static [u8], read_first: bool) -> SocketAddr {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = l.local_addr().unwrap();
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut s, _)) = l.accept().await else {
+                return;
+            };
+            tokio::spawn(async move {
+                if read_first {
+                    let mut buf = [0u8; 8];
+                    let _ = s.read(&mut buf).await;
+                }
+                let _ = s.write_all(answer).await;
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            });
+        }
+    });
+    addr
+}
+
+fn db(engine: yasp_model::DbEngine, a: SocketAddr) -> CheckSpec {
+    CheckSpec::Database(yasp_model::DatabaseCheck {
+        engine,
+        host: "127.0.0.1".into(),
+        port: Some(a.port()),
+        ip_version: Default::default(),
+        resolver: None,
+    })
+}
+
+#[tokio::test]
+async fn databases_answer_their_opening_exchange() {
+    use yasp_model::DbEngine as E;
+    let pg = answers(b"N", true).await;
+    assert_eq!(
+        run(&db(E::Postgres, pg), &sched(), &ctx()).await.outcome,
+        Outcome::Up
+    );
+    let redis = answers(b"+PONG\r\n", true).await;
+    assert_eq!(
+        run(&db(E::Redis, redis), &sched(), &ctx()).await.outcome,
+        Outcome::Up
+    );
+    let locked = answers(b"-NOAUTH Authentication required.\r\n", true).await;
+    assert_eq!(
+        run(&db(E::Redis, locked), &sched(), &ctx()).await.outcome,
+        Outcome::Up
+    );
+    let greeting: &'static [u8] = b"\x0a\x00\x00\x00\x0a8.0.36\x00ab";
+    let mysql = answers(greeting, false).await;
+    assert_eq!(
+        run(&db(E::Mysql, mysql), &sched(), &ctx()).await.outcome,
+        Outcome::Up
+    );
+    let full: &'static [u8] = b"\x17\x00\x00\x00\xff\x10\x04Too many connections";
+    let r = run(&db(E::Mysql, answers(full, false).await), &sched(), &ctx()).await;
+    assert_eq!(r.error_kind, Some(ErrorKind::Protocol), "{r:?}");
+    assert!(r.message.unwrap().contains("Too many connections"));
+    // a Redis port answering something else
+    let r = run(&db(E::Postgres, redis), &sched(), &ctx()).await;
+    assert_eq!(r.error_kind, Some(ErrorKind::Protocol), "{r:?}");
 }

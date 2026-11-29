@@ -12,12 +12,15 @@
 
 mod attempt;
 mod cert;
+mod database;
 mod dns;
 mod domain;
 mod http;
 mod icmp;
 mod net;
 pub mod policy;
+mod process;
+mod smtp;
 mod statuspage;
 mod tcp;
 mod tls;
@@ -42,6 +45,10 @@ pub const CAPABILITIES: &[Capability] = &[
     Capability::Statuspage,
     Capability::StatusFeeds,
     Capability::Domain,
+    Capability::CustomDns,
+    Capability::Tests,
+    Capability::Smtp,
+    Capability::Database,
 ];
 
 /// What this process can run: [`CAPABILITIES`], plus ICMP when a ping socket opens (an
@@ -52,6 +59,9 @@ pub fn capabilities() -> Vec<Capability> {
     let mut caps = CAPABILITIES.to_vec();
     if icmp::available() {
         caps.push(Capability::Icmp);
+    }
+    if process::available() {
+        caps.push(Capability::Process);
     }
     caps
 }
@@ -106,6 +116,9 @@ async fn attempt_once(spec: &CheckSpec, timeout: Duration, ctx: &Context) -> Att
         CheckSpec::Tls(c) => tls::attempt(c, timeout, &ctx.policy).await,
         CheckSpec::Statuspage(c) => statuspage::attempt(c, timeout, &ctx.policy).await,
         CheckSpec::Domain(c) => domain::attempt(c, timeout, &ctx.policy).await,
+        CheckSpec::Process(c) => process::attempt(c, timeout).await,
+        CheckSpec::Smtp(c) => smtp::attempt(c, timeout, &ctx.policy).await,
+        CheckSpec::Database(c) => database::attempt(c, timeout, &ctx.policy).await,
     }
 }
 
@@ -208,6 +221,7 @@ pub fn guarded_client(policy: Arc<Policy>, timeout: Duration) -> Result<reqwest:
         .dns_resolver(Arc::new(net::PolicyResolver {
             policy,
             version: yasp_model::IpVersion::Any,
+            server: None,
         }))
         .user_agent(concat!("yasp/", env!("CARGO_PKG_VERSION")))
         .build()

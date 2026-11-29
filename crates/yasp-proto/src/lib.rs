@@ -45,6 +45,8 @@ pub mod path {
     pub const RESULTS: &str = "/probe/v1/results";
     /// `POST` (empty body) → [`RotateResponse`](crate::RotateResponse).
     pub const ROTATE: &str = "/probe/v1/rotate";
+    /// `POST`: the result of a one-off test.
+    pub const TESTS: &str = "/probe/v1/tests";
 }
 
 /// Header names (lowercase, ready for `HeaderName::from_static`).

@@ -50,7 +50,140 @@ pub struct Page {
     pub allowed_groups: Vec<String>,
     /// Visual theme of the public page (`brutalist`, `minimal`, `glass`…).
     pub theme: String,
+    /// Other ways into a private page: viewer emails, a password, allowed networks.
+    pub access: Access,
+    /// Extra CSS appended after the theme.
+    pub custom_css: Option<String>,
+    /// HTML shown above the page content (sanitised when rendered).
+    pub header_html: Option<String>,
+    /// HTML shown in the footer (sanitised when rendered).
+    pub footer_html: Option<String>,
+    /// Text (Markdown) at the end of every subscriber email.
+    pub email_footer: Option<String>,
+    /// Sender name on subscriber emails (the address is the SMTP one).
+    pub email_from: Option<String>,
+    /// Reply-To address on subscriber emails.
+    pub reply_to: Option<String>,
 }
+
+/// Ways into a private page besides a dashboard sign-in. Anyone matching one of them gets in.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Access {
+    /// Email addresses (`ana@acme.com`) or whole domains (`@acme.com`) that may sign in with
+    /// an emailed link.
+    #[serde(default)]
+    pub viewers: Vec<String>,
+    /// Argon2 hash of a shared password.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password_hash: Option<String>,
+    /// Networks (`203.0.113.0/24`, `2001:db8::/32`) whose visitors get in without signing in.
+    #[serde(default)]
+    pub networks: Vec<ipnet::IpNet>,
+}
+
+impl Access {
+    /// Whether `email` is on the viewer list (exactly, or by its domain). Case-insensitive.
+    #[must_use]
+    pub fn admits_email(&self, email: &str) -> bool {
+        let email = email.trim().to_ascii_lowercase();
+        let domain = email.rsplit_once('@').map(|(_, d)| d);
+        self.viewers.iter().any(|v| {
+            let v = v.to_ascii_lowercase();
+            match v.strip_prefix('@') {
+                Some(d) => domain == Some(d),
+                None => v == email,
+            }
+        })
+    }
+
+    /// Whether a visitor from `ip` gets in.
+    #[must_use]
+    pub fn admits_ip(&self, ip: std::net::IpAddr) -> bool {
+        self.networks.iter().any(|n| n.contains(&ip))
+    }
+
+    /// Parses viewer entries, one per line or comma: addresses and `@domain`s.
+    ///
+    /// # Errors
+    /// [`Error::Invalid`] naming the first entry that is neither.
+    pub fn parse_viewers(text: &str) -> Result<Vec<String>> {
+        let mut out: Vec<String> = Vec::new();
+        for v in text
+            .split(['\n', ',', ';'])
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+        {
+            let v = v.to_ascii_lowercase();
+            let ok = match v.strip_prefix('@') {
+                Some(d) => valid_domain(d),
+                None => v
+                    .split_once('@')
+                    .is_some_and(|(l, d)| !l.is_empty() && valid_domain(d)),
+            };
+            if !ok || v.chars().any(|c| c.is_whitespace() || c.is_control()) {
+                return Err(Error::Invalid {
+                    field: "viewers",
+                    reason: format!("{v:?} is not an email address or @domain"),
+                });
+            }
+            if !out.contains(&v) {
+                out.push(v);
+            }
+        }
+        if out.len() > 1000 {
+            return Err(Error::Invalid {
+                field: "viewers",
+                reason: "at most 1000 entries".into(),
+            });
+        }
+        Ok(out)
+    }
+
+    /// Parses networks, one per line or comma: CIDR blocks or single addresses.
+    ///
+    /// # Errors
+    /// [`Error::Invalid`] naming the first entry that is neither.
+    pub fn parse_networks(text: &str) -> Result<Vec<ipnet::IpNet>> {
+        let mut out = Vec::new();
+        for v in text
+            .split(['\n', ',', ';'])
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+        {
+            let net = v
+                .parse::<ipnet::IpNet>()
+                .or_else(|_| v.parse::<std::net::IpAddr>().map(ipnet::IpNet::from))
+                .map_err(|_| Error::Invalid {
+                    field: "networks",
+                    reason: format!("{v:?} is not an address or CIDR block"),
+                })?
+                .trunc();
+            if !out.contains(&net) {
+                out.push(net);
+            }
+        }
+        if out.len() > 200 {
+            return Err(Error::Invalid {
+                field: "networks",
+                reason: "at most 200 networks".into(),
+            });
+        }
+        Ok(out)
+    }
+}
+
+fn valid_domain(d: &str) -> bool {
+    d.contains('.')
+        && d.len() <= 253
+        && d.split('.').all(|l| {
+            !l.is_empty()
+                && l.len() <= 63
+                && l.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+}
+
+/// Longest custom CSS, header or footer HTML accepted.
+pub const MAX_CUSTOM: usize = 64 * 1024;
 
 /// The themes a page can use, by id. The first is the default.
 pub const THEMES: &[&str] = &[
@@ -109,6 +242,16 @@ fn decode(m: pages::Model) -> Page {
             THEMES[0].to_owned()
         },
         hold_seconds: u32::try_from(m.hold_seconds).unwrap_or(30),
+        access: m
+            .access
+            .and_then(|a| serde_json::from_value(a).ok())
+            .unwrap_or_default(),
+        custom_css: m.custom_css.filter(|v| !v.trim().is_empty()),
+        header_html: m.header_html.filter(|v| !v.trim().is_empty()),
+        footer_html: m.footer_html.filter(|v| !v.trim().is_empty()),
+        email_footer: m.email_footer.filter(|v| !v.trim().is_empty()),
+        email_from: m.email_from.filter(|v| !v.trim().is_empty()),
+        reply_to: m.reply_to.filter(|v| !v.trim().is_empty()),
     }
 }
 
@@ -158,6 +301,10 @@ pub async fn ensure_default<C: ConnectionTrait>(db: &C, now: UnixMs) -> Result<P
         created_at: Set(now),
         updated_at: Set(now),
         allow_subscribe: Set(true),
+        access: Set(None),
+        header_html: Set(None),
+        footer_html: Set(None),
+        email_footer: Set(None),
     };
     match m.insert(db).await {
         Ok(row) => Ok(decode(row)),
@@ -274,6 +421,132 @@ pub async fn update_access<C: ConnectionTrait>(
             pages::Column::HoldSeconds,
             Expr::value(i32::try_from(hold_seconds).unwrap_or(30)),
         )
+        .col_expr(pages::Column::UpdatedAt, Expr::value(now))
+        .filter(pages::Column::Id.eq(id.uuid()))
+        .exec(db)
+        .await?;
+    if res.rows_affected == 0 {
+        return Err(Error::NotFound("page"));
+    }
+    Ok(())
+}
+
+/// Replaces a private page's other ways in.
+///
+/// # Errors
+/// [`Error::NotFound`] or database errors.
+pub async fn set_access<C: ConnectionTrait>(
+    db: &C,
+    id: PageId,
+    access: &Access,
+    now: UnixMs,
+) -> Result<()> {
+    let res = pages::Entity::update_many()
+        .col_expr(
+            pages::Column::Access,
+            Expr::value(serde_json::to_value(access).unwrap_or_default()),
+        )
+        .col_expr(pages::Column::UpdatedAt, Expr::value(now))
+        .filter(pages::Column::Id.eq(id.uuid()))
+        .exec(db)
+        .await?;
+    if res.rows_affected == 0 {
+        return Err(Error::NotFound("page"));
+    }
+    Ok(())
+}
+
+/// Custom CSS, header and footer HTML, and how subscriber emails look.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Customisation {
+    /// CSS appended after the theme.
+    pub custom_css: Option<String>,
+    /// HTML above the content.
+    pub header_html: Option<String>,
+    /// HTML in the footer.
+    pub footer_html: Option<String>,
+    /// Markdown at the end of subscriber emails.
+    pub email_footer: Option<String>,
+    /// Sender name on subscriber emails.
+    pub email_from: Option<String>,
+    /// Reply-To address.
+    pub reply_to: Option<String>,
+}
+
+/// Saves a page's [`Customisation`]. Blank values clear.
+///
+/// # Errors
+/// [`Error::Invalid`] (too long, CSS that would end the style element, a bad address),
+/// [`Error::NotFound`] or database errors.
+pub async fn set_customisation<C: ConnectionTrait>(
+    db: &C,
+    id: PageId,
+    c: &Customisation,
+    now: UnixMs,
+) -> Result<()> {
+    let clean = |v: &Option<String>| {
+        v.as_deref()
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_owned)
+    };
+    let (css, header, footer, email_footer, from, reply) = (
+        clean(&c.custom_css),
+        clean(&c.header_html),
+        clean(&c.footer_html),
+        clean(&c.email_footer),
+        clean(&c.email_from),
+        clean(&c.reply_to),
+    );
+    for (field, v) in [
+        ("custom_css", &css),
+        ("header_html", &header),
+        ("footer_html", &footer),
+        ("email_footer", &email_footer),
+    ] {
+        if v.as_ref().is_some_and(|v| v.len() > MAX_CUSTOM) {
+            return Err(Error::Invalid {
+                field,
+                reason: "at most 64 KiB".into(),
+            });
+        }
+    }
+    // the CSS goes inside a <style> element: it must not be able to close it
+    if css.as_ref().is_some_and(|v| v.contains('<')) {
+        return Err(Error::Invalid {
+            field: "custom_css",
+            reason: "CSS can't contain \"<\"".into(),
+        });
+    }
+    if from
+        .as_ref()
+        .is_some_and(|v| v.len() > 80 || v.chars().any(|c| c.is_control() || "<>\"@".contains(c)))
+    {
+        return Err(Error::Invalid {
+            field: "email_from",
+            reason: "a plain name, up to 80 characters".into(),
+        });
+    }
+    if reply.as_ref().is_some_and(|v| {
+        v.len() > 254
+            || v.chars()
+                .any(|c| c.is_whitespace() || c.is_control() || "<>\",".contains(c))
+            || !v
+                .split_once('@')
+                .is_some_and(|(l, d)| !l.is_empty() && valid_domain(d))
+    }) {
+        return Err(Error::Invalid {
+            field: "reply_to",
+            reason: "an email address".into(),
+        });
+    }
+    let res = pages::Entity::update_many()
+        .col_expr(pages::Column::CustomCss, Expr::value(css))
+        .col_expr(pages::Column::HeaderHtml, Expr::value(header))
+        .col_expr(pages::Column::FooterHtml, Expr::value(footer))
+        .col_expr(pages::Column::EmailFooter, Expr::value(email_footer))
+        .col_expr(pages::Column::EmailFrom, Expr::value(from))
+        .col_expr(pages::Column::ReplyTo, Expr::value(reply))
         .col_expr(pages::Column::UpdatedAt, Expr::value(now))
         .filter(pages::Column::Id.eq(id.uuid()))
         .exec(db)
@@ -485,6 +758,10 @@ pub async fn create<C: ConnectionTrait>(
         created_at: Set(now),
         updated_at: Set(now),
         allow_subscribe: Set(true),
+        access: Set(None),
+        header_html: Set(None),
+        footer_html: Set(None),
+        email_footer: Set(None),
     };
     let row = m
         .insert(db)

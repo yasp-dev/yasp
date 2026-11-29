@@ -338,6 +338,55 @@ pub async fn set_enrollment<C: ConnectionTrait>(
     Ok(())
 }
 
+/// Starts a probe over with new credentials: its current credential stops working at once,
+/// it goes back to pending with a fresh enrollment token, and keeps its name, monitors,
+/// allowlist and history. For a rebuilt machine, a lost data directory, or a revoked probe
+/// that should come back.
+///
+/// # Errors
+/// [`Error::NotFound`], [`Error::Invalid`] for the built-in probe, or database errors.
+pub async fn reset_credentials<C: ConnectionTrait>(
+    db: &C,
+    id: ProbeId,
+    token_hash: &str,
+    expires_at: UnixMs,
+) -> Result<()> {
+    let p = get(db, id).await?.ok_or(Error::NotFound("probe"))?;
+    if p.is_local {
+        return Err(Error::Invalid {
+            field: "probe",
+            reason: "the built-in probe has no credentials".into(),
+        });
+    }
+    probes::Entity::update_many()
+        .col_expr(
+            probes::Column::Status,
+            Expr::value(ProbeStatus::Pending.as_str()),
+        )
+        .col_expr(
+            probes::Column::CredHash,
+            Expr::value(Option::<String>::None),
+        )
+        .col_expr(
+            probes::Column::CredPrevHash,
+            Expr::value(Option::<String>::None),
+        )
+        .col_expr(
+            probes::Column::CredPrevValidUntil,
+            Expr::value(Option::<i64>::None),
+        )
+        .col_expr(probes::Column::EnrollHash, Expr::value(token_hash))
+        .col_expr(probes::Column::EnrollExpiresAt, Expr::value(expires_at))
+        .col_expr(
+            probes::Column::AssignmentRev,
+            Expr::col(probes::Column::AssignmentRev).add(1),
+        )
+        .filter(probes::Column::Id.eq(id.uuid()))
+        .exec(db)
+        .await?;
+    Ok(())
+}
+
 /// Trades an enrollment token (by hash) for a credential (by hash). Single use: the token's
 /// hash stays on the row so a second attempt is recognised as "already enrolled".
 ///

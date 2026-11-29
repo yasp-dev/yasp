@@ -53,6 +53,8 @@ pub(super) fn router() -> Router<AppState> {
         .route("/audit", get(list_audit))
         .route("/alerts", get(list_alerts))
         .route("/alerts/{id}/ack", post(ack_alert))
+        .route("/metrics", get(list_metrics))
+        .route("/metrics/{id}/points", post(push_points))
 }
 
 fn body<T: serde::de::DeserializeOwned>(b: &Bytes) -> Result<T, Response> {
@@ -219,11 +221,12 @@ async fn create_monitor(State(st): State<AppState>, c: Caller, b: Bytes) -> Resp
         (None, Some(MonitorKind::Heartbeat)) => {
             MonitorDef::heartbeat(&slug, &name, m.interval_s.unwrap_or(300))
         }
+        (None, Some(MonitorKind::Alerts)) => MonitorDef::alerts(&slug, &name),
         _ => {
             return error(
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "invalid",
-                "send a check (http, tcp, dns, icmp, tls, statuspage, domain) or kind: heartbeat",
+                "send a check (http, tcp, dns, icmp, tls, statuspage, domain, process, smtp, database), or kind: heartbeat or alerts",
             );
         }
     };
@@ -246,7 +249,7 @@ async fn create_monitor(State(st): State<AppState>, c: Caller, b: Bytes) -> Resp
             })
             .unwrap_or_default(),
     };
-    if created.def.kind != MonitorKind::Heartbeat
+    if !created.def.kind.is_push()
         && let Err(e) = monitors::set_probes(&st.db, created.id, &probes).await
     {
         return db_error(e);
@@ -1097,6 +1100,107 @@ async fn ack_alert(State(st): State<AppState>, c: Caller, Path(raw): Path<String
                 .await;
             ok(json!({ "acknowledged": true, "already": !first }))
         }
+        Err(e) => db_error(e),
+    }
+}
+
+// ------------------------------------------------------------------------ metrics ---
+
+fn metric_json(m: &yasp_db::repo::metrics::Metric) -> Value {
+    use yasp_db::repo::metrics::Source;
+    json!({
+        "id": m.id,
+        "page_id": m.page_id,
+        "name": m.name,
+        "unit": m.unit,
+        "decimals": m.decimals,
+        "source": match m.source { Source::Push => "push", Source::Monitor(_) => "monitor" },
+        "monitor_id": match m.source { Source::Monitor(id) => Some(id), Source::Push => None },
+    })
+}
+
+async fn list_metrics(State(st): State<AppState>, c: Caller) -> Response {
+    if let Err(r) = c.require(Role::Viewer) {
+        return r;
+    }
+    match yasp_db::repo::metrics::all(&st.db).await {
+        Ok(all) => ok(json!({ "metrics": all.iter().map(metric_json).collect::<Vec<_>>() })),
+        Err(e) => db_error(e),
+    }
+}
+
+/// One point: `{"value": 12.5}` (now), or with `"timestamp"` (RFC 3339 or Unix ms).
+#[derive(Deserialize)]
+struct PointIn {
+    value: f64,
+    #[serde(default)]
+    timestamp: Option<Value>,
+}
+
+/// A body: one point, or `{"points": [...]}`.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum PointsIn {
+    Many { points: Vec<PointIn> },
+    One(PointIn),
+}
+
+fn point_time(v: Option<&Value>, now: i64) -> Result<i64, Response> {
+    match v {
+        None | Some(Value::Null) => Ok(now),
+        Some(v) => parse_time(v).ok_or_else(|| {
+            error(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "invalid",
+                "timestamp: RFC 3339, or Unix milliseconds",
+            )
+        }),
+    }
+}
+
+async fn push_points(
+    State(st): State<AppState>,
+    c: Caller,
+    Path(raw): Path<String>,
+    b: Bytes,
+) -> Response {
+    if let Err(r) = c.require(Role::Editor) {
+        return r;
+    }
+    let id: uuid::Uuid = match id(&raw) {
+        Ok(i) => i,
+        Err(r) => return r,
+    };
+    let metric = match yasp_db::repo::metrics::get(&st.db, id).await {
+        Ok(Some(m)) => m,
+        Ok(None) => return error(StatusCode::NOT_FOUND, "not_found", "no such metric"),
+        Err(e) => return db_error(e),
+    };
+    if metric.source != yasp_db::repo::metrics::Source::Push {
+        return error(
+            StatusCode::CONFLICT,
+            "conflict",
+            "this metric shows a monitor's response time; it doesn't take points",
+        );
+    }
+    let input: PointsIn = match body(&b) {
+        Ok(v) => v,
+        Err(r) => return r,
+    };
+    let now = yasp_db::now_ms();
+    let raw_points = match input {
+        PointsIn::Many { points } => points,
+        PointsIn::One(p) => vec![p],
+    };
+    let mut points = Vec::with_capacity(raw_points.len());
+    for p in &raw_points {
+        match point_time(p.timestamp.as_ref(), now) {
+            Ok(t) => points.push((t, p.value)),
+            Err(r) => return r,
+        }
+    }
+    match yasp_db::repo::metrics::push(&st.db, id, &points, now).await {
+        Ok(n) => (StatusCode::ACCEPTED, axum::Json(json!({ "accepted": n }))).into_response(),
         Err(e) => db_error(e),
     }
 }

@@ -127,8 +127,8 @@ pub async fn start(config: Config, opts: Options) -> anyhow::Result<Running> {
             })
         }
     };
-    let auth = if config.oidc.is_none() && saml.is_none() {
-        tracing::warn!("no [oidc] or [saml] configured: the dashboard is disabled");
+    let auth = if config.oidc.is_none() && saml.is_none() && !config.email_login.enabled {
+        tracing::warn!("no [oidc], [saml] or [email_login] configured: the dashboard is disabled");
         None
     } else {
         Some(
@@ -140,6 +140,7 @@ pub async fn start(config: Config, opts: Options) -> anyhow::Result<Running> {
                     client_secret: o.client_secret.clone(),
                 }),
                 saml,
+                email_login: config.email_login.enabled,
                 roles: config.oidc.as_ref().map_or_else(
                     || role_map(&Default::default(), "groups"),
                     |o| role_map(&o.role_map, &o.role_claim),
@@ -154,6 +155,25 @@ pub async fn start(config: Config, opts: Options) -> anyhow::Result<Running> {
         trusted_proxies: config.server.trusted_proxies.clone(),
         ..yasp_web::probe_api::ProbeApiConfig::for_base_url(config.base_url())
     });
+    // page views are counted in memory and written once a minute, by every instance
+    let views = {
+        let (db, stop) = (db.clone(), shutdown.clone());
+        tokio::spawn(async move {
+            let mut every = tokio::time::interval(std::time::Duration::from_secs(60));
+            loop {
+                let last = tokio::select! {
+                    _ = every.tick() => false,
+                    () = stop.cancelled() => true,
+                };
+                if let Err(e) = yasp_web::views::flush(&db).await {
+                    tracing::warn!(error = %e, "saving page view counts failed");
+                }
+                if last {
+                    break;
+                }
+            }
+        })
+    };
     let local_probe = tokio::spawn(crate::local_probe::run(
         db.clone(),
         keyring.clone(),
@@ -260,6 +280,7 @@ pub async fn start(config: Config, opts: Options) -> anyhow::Result<Running> {
             let _ = t.await;
         }
         let _ = local_probe.await;
+        let _ = views.await;
         let _ = engine.await;
         let _ = notifier.await;
         let _ = static_copy.await;

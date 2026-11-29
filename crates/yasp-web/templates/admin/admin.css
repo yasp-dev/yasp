@@ -152,7 +152,7 @@ input[type=file]::file-selector-button{font:700 .85rem var(--sans);border:2px so
 
 /* --------------------------------------------------------------- cards --- */
 .card{border:3px solid var(--rule);background:var(--cell);padding:1.35rem 1.5rem 1.5rem;margin:0 0 1.5rem}
-.card>:first-child{margin-top:0}
+.card>:first-child{margin-top:0}@media screen{.card>.card-head:first-child{margin-top:-1.35rem}}
 .card-head{display:flex;align-items:center;gap:.75rem;margin:-1.35rem -1.5rem 1.25rem;padding:.8rem 1.5rem;border-bottom:3px solid var(--rule);background:var(--bg)}
 .card-head h3{margin:0;font-size:1rem}.card-head .i{width:1.3rem;height:1.3rem}.card-head .end{margin-left:auto}
 /* settings: a title column and a fields column */
@@ -268,8 +268,8 @@ details summary{cursor:pointer;font-weight:700}
 .tabs>.tab-list label{margin:0 -2px -3px 0;padding:.5rem 1rem;border:2px solid var(--rule);border-bottom:3px solid var(--rule);font-size:.85rem;background:var(--field);cursor:pointer}
 .tabs>.tab-list label:hover{background:var(--hover)}
 .tabs .tab-panel{display:none;padding-top:1rem}
-.tabs>input:nth-of-type(1):checked~.tab-list label:nth-child(1),.tabs>input:nth-of-type(2):checked~.tab-list label:nth-child(2),.tabs>input:nth-of-type(3):checked~.tab-list label:nth-child(3),.tabs>input:nth-of-type(4):checked~.tab-list label:nth-child(4){background:var(--ink);color:var(--bg);border-bottom-color:var(--ink)}
-.tabs>input:nth-of-type(1):checked~.tab-panel:nth-of-type(1),.tabs>input:nth-of-type(2):checked~.tab-panel:nth-of-type(2),.tabs>input:nth-of-type(3):checked~.tab-panel:nth-of-type(3),.tabs>input:nth-of-type(4):checked~.tab-panel:nth-of-type(4){display:block}
+.tabs>input:nth-of-type(1):checked~.tab-list label:nth-child(1),.tabs>input:nth-of-type(2):checked~.tab-list label:nth-child(2),.tabs>input:nth-of-type(3):checked~.tab-list label:nth-child(3),.tabs>input:nth-of-type(4):checked~.tab-list label:nth-child(4),.tabs>input:nth-of-type(5):checked~.tab-list label:nth-child(5){background:var(--ink);color:var(--bg);border-bottom-color:var(--ink)}
+.tabs>input:nth-of-type(1):checked~.tab-panel:nth-of-type(1),.tabs>input:nth-of-type(2):checked~.tab-panel:nth-of-type(2),.tabs>input:nth-of-type(3):checked~.tab-panel:nth-of-type(3),.tabs>input:nth-of-type(4):checked~.tab-panel:nth-of-type(4),.tabs>input:nth-of-type(5):checked~.tab-panel:nth-of-type(5){display:block}
 .tabs>input:focus-visible~.tab-list{outline:3px solid var(--brand);outline-offset:2px}
 .copy{position:absolute;top:.4rem;right:.4rem;width:2rem;height:2rem;background:var(--cell);border:2px solid var(--rule)}
 .copy:hover{background:var(--ink);color:var(--bg)}.copy.done{background:var(--o);color:#000}
@@ -488,3 +488,25 @@ table.oc-next{margin-bottom:.5rem}.oc-ovr{list-style:none;margin:.5rem 0;padding
 .oc-head h2{border:0;padding:0;font-size:1.35rem}
 .okline{display:flex;gap:.5rem;align-items:center;margin:0 0 1rem;font-weight:600}
 #static:not(:has(input[name=enabled]:checked)) .statf{display:none}
+/* alert monitors: what is firing, and how to connect a tool */
+.firing{list-style:none;margin:.4rem 0 0;padding:0;display:grid;gap:.4rem}.firing small{color:var(--mute);margin-left:.4rem}
+.card h4{margin:1rem 0 .4rem;font-size:.9rem}
+.howto{margin:.5rem 0 0;display:grid;gap:.15rem .9rem;grid-template-columns:max-content 1fr}.howto dt{font-weight:700}.howto dd{margin:0 0 .5rem;color:var(--mute)}.howto code{word-break:break-all}
+@media(max-width:700px){.howto{grid-template-columns:1fr}}
+.fset h4.subhead{margin:1.6rem 0 .2rem;padding-top:1rem;border-top:1px dashed var(--rule);font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}.fset h4.subhead:first-of-type{margin-top:1.2rem}
+.card.invite{margin-bottom:1.5rem}
+.metriclist{list-style:none;margin:0 0 1rem;padding:0;display:grid;gap:.5rem}.metriclist li{display:flex;gap:1rem;align-items:flex-start;justify-content:space-between;padding:.7rem .9rem;border:2px solid var(--rule);background:var(--field)}.metriclist li>div{min-width:0;flex:1}.metriclist small{display:block;color:var(--mute)}.metriclist pre{white-space:pre-wrap;word-break:break-all}
+/* insights */
+.insights section{min-width:0}.insights h3{margin:0 0 .6rem;font-size:.95rem}
+.ibars{position:relative;height:9rem;border-left:2px solid var(--rule);border-bottom:2px solid var(--rule);background:var(--cell)}.ibars svg{position:absolute;inset:0;width:100%;height:100%}
+.ibars .bar{fill:var(--ink)}.ibars .shade{fill:var(--m);fill-opacity:.22}
+.imp.critical{fill:var(--m);background:var(--m)}.imp.major{fill:var(--pfill);background:var(--pfill)}.imp.minor{fill:var(--d);background:var(--d)}.imp.none{fill:var(--n);background:var(--n)}
+.ixax{display:grid;grid-template-columns:repeat(12,1fr);list-style:none;margin:.3rem 0 0;padding:0 0 0 2px;font:500 .7rem var(--mono);color:var(--mute);text-align:center}
+.ileg{display:flex;flex-wrap:wrap;gap:.4rem 1rem;list-style:none;margin:.75rem 0 0;padding:0;font-size:.85rem}.ileg i{display:inline-block;width:.8rem;height:.8rem;margin-right:.35rem;border:2px solid var(--rule);vertical-align:-1px}
+.kpis b.small{font-size:1.05rem;letter-spacing:0;line-height:1.3}
+.seg.days a[aria-current]{background:var(--ink);color:var(--bg)}
+/* test now */
+.testbox{margin:1.25rem 0 0;padding:.9rem 1rem;border:2px dashed var(--rule)}.testrow{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem .75rem}.testrow label{margin:0}.testrow select{flex:1 1 12rem;width:auto;max-width:22rem}
+.testout:empty{display:none}.testout{margin-top:.75rem}.testout.running{color:var(--mute);font-style:italic}.testout.running::before{content:"";display:inline-block;width:.7rem;height:.7rem;margin-right:.5rem;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-1px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.testres{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}.testres.warn{padding:.6rem .8rem;background:color-mix(in srgb,var(--d) 25%,transparent);border-left:4px solid var(--d)}.testmsg{margin:.4rem 0 0;font:500 .85rem/1.5 var(--mono);word-break:break-word;color:var(--ink)}

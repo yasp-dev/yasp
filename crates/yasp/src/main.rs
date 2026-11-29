@@ -149,6 +149,16 @@ enum AdminCommand {
     },
     /// List users and their roles.
     List,
+    /// Let someone sign in with emailed links (needs `[email_login] enabled = true`), and
+    /// print a one-time sign-in link for them, so the first admin needs no mail server.
+    Invite {
+        /// Their email address.
+        #[arg(long)]
+        email: String,
+        /// Role to grant.
+        #[arg(long, value_parser = ["viewer", "editor", "admin"])]
+        role: String,
+    },
 }
 
 #[tokio::main]
@@ -241,7 +251,7 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
                 .await
                 .context("connecting to the database")?;
             yasp_db::migrate::run(&db).await?;
-            admin(&db, cmd).await?;
+            admin(&db, c.base_url(), cmd).await?;
             db.close().await?;
         }
         Command::Config(cmd) => {
@@ -433,9 +443,27 @@ async fn probe_cmd(
     Ok(())
 }
 
-async fn admin(db: &yasp_db::DatabaseConnection, cmd: AdminCommand) -> anyhow::Result<()> {
+async fn admin(
+    db: &yasp_db::DatabaseConnection,
+    base_url: &str,
+    cmd: AdminCommand,
+) -> anyhow::Result<()> {
     use yasp_db::repo::users;
     match cmd {
+        AdminCommand::Invite { email, role } => {
+            let role: yasp_model::Role = role.parse()?;
+            let now = yasp_db::now_ms();
+            let u = users::invite_email(db, &email, role, now).await?;
+            let token = yasp_db::repo::email_logins::create(db, &email, None, "/admin", now)
+                .await?
+                .context("too many sign-in links for this address in the last hour")?;
+            println!(
+                "{} can sign in as {role} with emailed links.\n\
+                 One-time sign-in link (valid 15 minutes):\n{}/signin/link/{token}",
+                u.email.unwrap_or(email),
+                base_url.trim_end_matches('/')
+            );
+        }
         AdminCommand::Grant { email, role } => {
             let role: yasp_model::Role = role.parse()?;
             let found = users::find_by_email(db, &email).await?;

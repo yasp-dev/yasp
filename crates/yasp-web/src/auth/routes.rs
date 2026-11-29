@@ -48,7 +48,8 @@ fn safe_return_to(r: Option<&str>) -> String {
                 || p.starts_with("/?")
                 || p.starts_with("/incidents/")
                 || p.starts_with("/history")
-                || p.starts_with("/components/"))
+                || p.starts_with("/components/")
+                || p.starts_with("/p/"))
                 && !p.contains("//")
                 && !p.contains('\\')
                 && !p.chars().any(char::is_control) =>
@@ -74,6 +75,10 @@ async fn login(State(state): State<AppState>, Query(q): Query<LoginQuery>) -> Re
     let encoded = url::form_urlencoded::Serializer::new(String::new())
         .append_pair("return_to", &back)
         .finish();
+    // email sign-in on: show every way in, unless one was picked
+    if auth.email && q.via.is_none() {
+        return axum::response::Html(choice_page(&auth, &back, None)).into_response();
+    }
     let oidc = match (&auth.oidc, &auth.saml, q.via.as_deref()) {
         (Some(o), _, Some("oidc")) | (Some(o), None, _) => o,
         (_, Some(_), Some("saml")) | (None, Some(_), _) => {
@@ -81,7 +86,7 @@ async fn login(State(state): State<AppState>, Query(q): Query<LoginQuery>) -> Re
         }
         (Some(_), Some(_), _) => {
             // both configured: let the person pick
-            return axum::response::Html(choice_page(&esc(&encoded))).into_response();
+            return axum::response::Html(choice_page(&auth, &back, None)).into_response();
         }
         (None, None, _) => return pages::dashboard_disabled(),
     };
@@ -605,8 +610,48 @@ async fn saml_continue(State(state): State<AppState>, headers: HeaderMap) -> Res
 }
 
 /// The sign-in page when both OIDC and SAML are configured: yasp's own look, no script.
-fn choice_page(query: &str) -> String {
+/// The sign-in page: every configured way in. `sent` replaces the email form with "check
+/// your inbox".
+fn choice_page(auth: &Auth, back: &str, sent: Option<&str>) -> String {
     let v = &*crate::assets::VERSION;
+    let query = esc(&url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("return_to", back)
+        .finish());
+    let mut ways = String::new();
+    if auth.oidc.is_some() {
+        ways.push_str(&format!(
+            r#"<a class="btn primary" href="/admin/login?via=oidc&amp;{query}">Continue with OpenID Connect</a>"#
+        ));
+    }
+    if auth.saml.is_some() {
+        ways.push_str(&format!(
+            r#"<a class="btn" href="/saml/login?{query}">Continue with SAML</a>"#
+        ));
+    }
+    let sso = !ways.is_empty();
+    if auth.email {
+        if sso {
+            ways.push_str(r#"<p class="or">or</p>"#);
+        }
+        match sent {
+            Some(addr) => ways.push_str(&format!(
+                r#"<p class="sent" role="status">If {} has an account, a sign-in link is on its way. It works once, within 15 minutes.</p>"#,
+                esc(addr)
+            )),
+            None => ways.push_str(&format!(
+                r#"<form method="post" action="/signin/email"><input type="hidden" name="return_to" value="{}"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"><button class="btn{}">Email me a sign-in link</button></form>"#,
+                esc(back),
+                if sso { "" } else { " primary" }
+            )),
+        }
+    }
+    let lede = if sso && auth.email {
+        "Use your organization's account, or a link sent to your email."
+    } else if sso {
+        "Use your organization's account."
+    } else {
+        "We'll email you a link to sign in."
+    };
     format!(
         r#"<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sign in · yasp</title>
 <style>
@@ -619,14 +664,224 @@ fn choice_page(query: &str) -> String {
 main{{width:100%;max-width:26rem;padding:2rem;border:3px solid var(--ink);background:var(--card)}}
 .logo{{display:block;height:1.9rem;margin-bottom:1.75rem}}.dark{{display:none}}@media(prefers-color-scheme:dark){{.light{{display:none}}.dark{{display:block}}}}
 h1{{margin:0 0 .4rem;font:700 1.9rem/1.1 "Chakra Petch","Arial Narrow",sans-serif}}p{{margin:0 0 1.5rem;color:var(--mute)}}
-a.btn{{display:flex;align-items:center;justify-content:center;margin-top:.75rem;padding:.85rem 1rem;border:2px solid var(--ink);font:600 .875rem/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase;text-decoration:none;color:var(--ink);transition:transform .08s,box-shadow .08s}}
-a.btn.primary{{background:var(--ink);color:var(--bg)}}
-a.btn:hover{{transform:translate(-2px,-2px);box-shadow:3px 3px 0 0 var(--bg),3px 3px 0 2px var(--ink)}}a.btn:focus-visible{{outline:3px dashed var(--ink);outline-offset:3px}}
-@media(prefers-reduced-motion:reduce){{a.btn{{transition:none}}}}
+.btn{{display:flex;width:100%;align-items:center;justify-content:center;margin-top:.75rem;padding:.85rem 1rem;border:2px solid var(--ink);background:none;font:600 .875rem/1 "IBM Plex Mono",ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase;text-decoration:none;color:var(--ink);cursor:pointer;transition:transform .08s,box-shadow .08s}}
+.btn.primary{{background:var(--ink);color:var(--bg)}}
+.btn:hover{{transform:translate(-2px,-2px);box-shadow:3px 3px 0 0 var(--bg),3px 3px 0 2px var(--ink)}}.btn:focus-visible,input:focus-visible{{outline:3px dashed var(--ink);outline-offset:3px}}
+label{{display:block;margin:0 0 .35rem;font-weight:600;font-size:.875rem}}input{{width:100%;padding:.7rem .8rem;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:inherit}}
+.or{{margin:1.25rem 0 .75rem;text-align:center;font:600 .75rem "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.1em}}
+.sent{{margin:1rem 0 0;padding:.8rem 1rem;border:2px solid var(--ink);color:var(--ink)}}
+@media(prefers-reduced-motion:reduce){{.btn{{transition:none}}}}
 </style>
 <main><img class="logo light" src="/static/yasp-light.svg?v={v}" alt="YASP"><img class="logo dark" src="/static/yasp-dark.svg?v={v}" alt="YASP">
-<h1>Sign in</h1><p>Use your organization's account.</p>
-<a class="btn primary" href="/admin/login?via=oidc&amp;{query}">Continue with OpenID Connect</a>
-<a class="btn" href="/saml/login?{query}">Continue with SAML</a></main></html>"#
+<h1>Sign in</h1><p>{lede}</p>
+{ways}</main></html>"#
     )
+}
+
+/// Email sign-in (mounted at the root, outside the dashboard's CSRF guard: the person has no
+/// session yet). Form posts must be same-site.
+pub fn email_routes() -> Router<AppState> {
+    Router::new()
+        .route("/signin/email", post(email_send))
+        .route(
+            "/signin/link/{token}",
+            get(email_link_page).post(email_link_use),
+        )
+}
+
+fn cross_site(headers: &HeaderMap) -> bool {
+    headers
+        .get("sec-fetch-site")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|s| s == "cross-site")
+}
+
+/// Whether `email` may get a dashboard sign-in link: an invited, enabled account with a role,
+/// or a bootstrap admin.
+async fn may_use_email(state: &AppState, auth: &Auth, email: &str) -> yasp_db::Result<bool> {
+    if auth
+        .roles
+        .bootstrap_emails
+        .iter()
+        .any(|b| b.eq_ignore_ascii_case(email))
+    {
+        return Ok(true);
+    }
+    Ok(users::email_account(&state.db, email)
+        .await?
+        .is_some_and(|u| !u.disabled && u.role().is_some()))
+}
+
+/// The mail inviting someone to the dashboard, with a first sign-in link.
+pub(crate) fn invite_mail(url: &str, email: &str) -> yasp_notify::subscriber::Mail {
+    let mut m = dashboard_link_mail(url);
+    m.subject = "You're invited to the yasp dashboard".into();
+    let intro = format!(
+        "You've been given access to the yasp dashboard as {email}. Next time, ask for a new link on the sign-in page."
+    );
+    m.text = format!("{intro}\n\n{}", m.text);
+    m.html = m
+        .html
+        .replacen("<p>", &format!("<p>{}</p><p>", esc(&intro)), 1);
+    m
+}
+
+/// The mail with a dashboard sign-in link.
+pub(crate) fn dashboard_link_mail(url: &str) -> yasp_notify::subscriber::Mail {
+    yasp_notify::subscriber::Mail {
+        subject: "Sign in to yasp".into(),
+        text: format!(
+            "Open this link to sign in to the yasp dashboard:\n\n{url}\n\nIt works once, within 15 minutes. If you didn't ask for it, you can ignore this email.\n"
+        ),
+        html: format!(
+            "<!doctype html><html><body style=\"font-family:system-ui,sans-serif;line-height:1.5\">\
+             <p>Open this link to sign in to the yasp dashboard:</p>\
+             <p><a href=\"{u}\" style=\"display:inline-block;padding:.6em 1.1em;background:#161616;color:#fff;text-decoration:none\">Sign in</a></p>\
+             <p style=\"color:#555\">It works once, within 15 minutes. If you didn't ask for it, you can ignore this email.</p></body></html>",
+            u = esc(url)
+        ),
+        unsubscribe: None,
+        thread: None,
+    }
+}
+
+async fn email_send(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    req: axum::extract::Request,
+) -> Response {
+    let Some(auth) = state.auth.clone().filter(|a| a.email) else {
+        return crate::public_not_found();
+    };
+    if cross_site(&headers) {
+        return crate::public_not_found();
+    }
+    let ip = crate::client::ip(
+        req.headers(),
+        req.extensions(),
+        &state.probe_api.trusted_proxies,
+    )
+    .map_or_else(|| "unknown".into(), |ip| ip.to_string());
+    let Ok(form) =
+        <crate::admin::FormData as axum::extract::FromRequest<AppState>>::from_request(req, &state)
+            .await
+    else {
+        return (StatusCode::BAD_REQUEST, "bad form\n").into_response();
+    };
+    let back = safe_return_to(form.get("return_to"));
+    let email = form.get("email").unwrap_or("").trim().to_ascii_lowercase();
+    if !yasp_notify::email::is_valid_mailbox(&email) || !email.contains('@') {
+        return axum::response::Html(choice_page(&auth, &back, None)).into_response();
+    }
+    let now = yasp_db::now_ms();
+    if !crate::client::allow(&format!("signin-mail:{ip}"), 10, 3_600_000, now) {
+        return page(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Too many attempts",
+            "Try again later.",
+        );
+    }
+    // the same answer either way, so the form can't tell who has an account
+    match may_use_email(&state, &auth, &email).await {
+        Ok(true) => match yasp_db::repo::email_logins::create(&state.db, &email, None, &back, now)
+            .await
+        {
+            Ok(Some(token)) => {
+                let url = format!(
+                    "{}/signin/link/{token}",
+                    state.probe_api.base_url.trim_end_matches('/')
+                );
+                let mail = dashboard_link_mail(&url);
+                let (db, keyring, base, to) = (
+                    state.db.clone(),
+                    state.keyring.clone(),
+                    state.probe_api.base_url.clone(),
+                    email.clone(),
+                );
+                tokio::spawn(async move {
+                    match yasp_notify::worker::send_direct(&db, &keyring, &base, &to, &mail).await {
+                        Ok(yasp_notify::Sent::Ok(_)) => {}
+                        Ok(other) => tracing::warn!(?other, "sign-in link not sent"),
+                        Err(e) => tracing::warn!(error = %e, "sign-in link not sent"),
+                    }
+                });
+            }
+            Ok(None) => {}
+            Err(e) => return internal(e),
+        },
+        Ok(false) => tracing::info!("sign-in link asked for an address without an account"),
+        Err(e) => return internal(e),
+    }
+    axum::response::Html(choice_page(&auth, &back, Some(&email))).into_response()
+}
+
+fn link_page(body: &str) -> Response {
+    page(StatusCode::OK, "Sign in", body)
+}
+
+async fn email_link_page(
+    State(state): State<AppState>,
+    axum::extract::Path(token): axum::extract::Path<String>,
+) -> Response {
+    if state.auth.as_ref().is_none_or(|a| !a.email) {
+        return crate::public_not_found();
+    }
+    match yasp_db::repo::email_logins::peek(&state.db, &token, yasp_db::now_ms()).await {
+        Ok(Some(l)) if l.page_id.is_none() => link_page(&format!(
+            "Continue as {}.</p><form method=\"post\"><button>Sign in</button></form><p>",
+            esc(&l.email)
+        )),
+        Ok(_) => page(
+            StatusCode::NOT_FOUND,
+            "This link doesn't work any more",
+            "Sign-in links work once, within 15 minutes. <a href=\"/admin/login\">Ask for a new one</a>.",
+        ),
+        Err(e) => internal(e),
+    }
+}
+
+async fn email_link_use(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    axum::extract::Path(token): axum::extract::Path<String>,
+) -> Response {
+    let Some(auth) = state.auth.clone().filter(|a| a.email) else {
+        return crate::public_not_found();
+    };
+    if cross_site(&headers) {
+        return crate::public_not_found();
+    }
+    let now = yasp_db::now_ms();
+    let link = match yasp_db::repo::email_logins::peek(&state.db, &token, now).await {
+        Ok(Some(l)) if l.page_id.is_none() => {
+            match yasp_db::repo::email_logins::consume(&state.db, &token, now).await {
+                Ok(l) => l,
+                Err(e) => return internal(e),
+            }
+        }
+        Ok(_) => None,
+        Err(e) => return internal(e),
+    };
+    let Some(l) = link else {
+        return page(
+            StatusCode::NOT_FOUND,
+            "This link doesn't work any more",
+            "Sign-in links work once, within 15 minutes. <a href=\"/admin/login\">Ask for a new one</a>.",
+        );
+    };
+    complete_login(
+        &state,
+        &auth,
+        &auth.roles,
+        LoginFacts {
+            issuer: users::EMAIL_ISSUER.into(),
+            subject: l.email.clone(),
+            email: Some(l.email),
+            name: None,
+            email_verified: true,
+            groups: Vec::new(),
+        },
+        &safe_return_to(Some(&l.return_to)),
+    )
+    .await
 }

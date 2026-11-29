@@ -24,8 +24,25 @@ str_enum! {
         Statuspage => "statuspage",
         /// Domain registration expiry (RDAP).
         Domain => "domain",
+        /// A process on the probe's own host.
+        Process => "process",
+        /// A mail server (SMTP).
+        Smtp => "smtp",
+        /// A database answering connections (Postgres, MySQL, Redis).
+        Database => "database",
         /// Push-based: something pings yasp.
         Heartbeat => "heartbeat",
+        /// Push-based: a monitoring tool (Prometheus Alertmanager, Grafana, Datadog, New Relic,
+        /// CloudWatch) sends its alerts to yasp.
+        Alerts => "alerts",
+    }
+}
+
+impl MonitorKind {
+    /// Passive kinds: something sends yasp results, no probe runs a check.
+    #[must_use]
+    pub const fn is_push(self) -> bool {
+        matches!(self, Self::Heartbeat | Self::Alerts)
     }
 }
 

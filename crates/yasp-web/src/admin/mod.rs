@@ -9,10 +9,12 @@ mod audit;
 mod components;
 mod configio;
 mod incidents;
+mod insights;
 mod monitors;
 mod notifications;
 mod oncall;
 mod page;
+mod probe_test;
 mod probes;
 mod recurring;
 mod regions;
@@ -58,6 +60,7 @@ pub(crate) fn router(state: AppState) -> Router<AppState> {
         .merge(templates::routes())
         .merge(alerts::routes())
         .merge(reports::routes())
+        .merge(insights::routes())
         .merge(users::routes())
         .merge(tokens::routes())
         .merge(configio::routes())
@@ -93,6 +96,7 @@ impl Nav {
                 ("/admin/components", "Components", "components", "blocks"),
                 ("/admin/probes", "Probes", "probes", "radar"),
                 ("/admin/reports", "Reports", "reports", "activity"),
+                ("/admin/insights", "Insights", "insights", "eye"),
                 ("/admin/subscribers", "Subscribers", "subscribers", "users"),
                 (
                     "/admin/notifications",
@@ -252,7 +256,11 @@ pub(crate) fn kind_icon(k: yasp_model::MonitorKind) -> &'static str {
         K::Dns => "dns",
         K::Icmp => "zap",
         K::Domain => "calendar",
+        K::Process => "activity",
+        K::Smtp => "mail",
+        K::Database => "server",
         K::Heartbeat => "refresh",
+        K::Alerts => "bell",
     }
 }
 
@@ -267,7 +275,11 @@ pub(crate) fn kind_label(k: yasp_model::MonitorKind) -> &'static str {
         K::Dns => "DNS record",
         K::Icmp => "Ping",
         K::Domain => "Domain expiry",
+        K::Process => "Process",
+        K::Smtp => "Mail server",
+        K::Database => "Database",
         K::Heartbeat => "Scheduled job",
+        K::Alerts => "Alerts from your monitoring",
     }
 }
 

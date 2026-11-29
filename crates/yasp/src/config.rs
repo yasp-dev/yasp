@@ -53,6 +53,10 @@ pub struct Config {
     /// instead of OIDC.
     #[serde(default)]
     pub saml: Option<Saml>,
+    /// Sign-in with one-time links sent by email, for people without an account at the
+    /// identity provider (or instead of one).
+    #[serde(default)]
+    pub email_login: EmailLogin,
     /// Who becomes admin on first login.
     #[serde(default)]
     pub bootstrap: Bootstrap,
@@ -116,6 +120,16 @@ pub struct Oidc {
     /// Audience for API client-credentials tokens.
     #[serde(default)]
     pub api_audience: Option<String>,
+}
+
+/// `[email_login]`
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EmailLogin {
+    /// Invited people and bootstrap admins can sign in to the dashboard with a link sent by
+    /// email (needs SMTP, set up in the dashboard; `yasp admin invite` prints a link instead).
+    #[serde(default)]
+    pub enabled: bool,
 }
 
 /// `[saml]`

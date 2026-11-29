@@ -23,6 +23,7 @@
 <style>{{ l.css|safe }}</style>
 {% if !l.skin_css.is_empty() %}<style>{{ l.skin_css|safe }}</style>{% endif %}
 {% if !l.brand_css.is_empty() %}<style>:root{ {{ l.brand_css|safe }} }</style>{% endif %}
+{% if !l.custom_css.is_empty() %}<style>{{ l.custom_css|safe }}</style>{% endif %}
 <script src="/static/public.js?v={{ l.v }}" defer></script>
 </head>
 <body>
@@ -30,10 +31,11 @@
 <a class="brand" href="{{ l.root }}/">{% if let Some(src) = l.logo %}<img src="{{ src }}" alt="">{% else %}<img class="yasp only-light" src="/static/yasp-light.svg?v={{ l.v }}" alt="YASP" width="124" height="30"><img class="yasp only-dark" src="/static/yasp-dark.svg?v={{ l.v }}" alt="YASP" width="124" height="30" loading="lazy">{% endif %}<span>{{ l.page_name }}</span></a>
 <nav aria-label="{{ "Status page"|t }}"><a href="{{ l.root }}/history">{{ "History"|t }}</a>{% if !l.private %}<a href="{{ l.root }}/feed.atom">{{ "Feed"|t }}</a>{% endif %}<button type="button" class="tb" data-theme-cycle aria-label="{{ "Change theme"|t }}"><svg class="ta" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v18H3z"/><path d="M12 3h9v18h-9z" fill="currentColor"/></svg><svg class="tl" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h8v8H8zM12 1v3M12 20v3M1 12h3M20 12h3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><svg class="td" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/></svg></button>{% if l.allow_subscribe %}<a class="getup" href="{{ l.root }}/subscribe">{{ "Get updates"|t }}</a>{% endif %}</nav>
 </div></header>
+{% if let Some(h) = l.header_html %}<div class="custom-head"><div class="wrap">{{ h|safe }}</div></div>{% endif %}
 {% block hero %}{% endblock %}
 <main class="wrap">
 {% block main %}{% endblock %}
 </main>
-<footer><div class="wrap"><a href="{{ l.root }}/history">{{ "Incident history"|t }}</a>{% if !l.private %}<a href="{{ l.root }}/feed.rss">RSS</a>{% endif %}<span>{{ "Last updated"|t }} <time datetime="{{ l.updated_iso }}">{{ l.updated_text }}</time></span></div></footer>
+<footer>{% if let Some(f) = l.footer_html %}<div class="wrap custom-foot">{{ f|safe }}</div>{% endif %}<div class="wrap"><a href="{{ l.root }}/history">{{ "Incident history"|t }}</a>{% if !l.private %}<a href="{{ l.root }}/feed.rss">RSS</a>{% endif %}<span>{{ "Last updated"|t }} <time datetime="{{ l.updated_iso }}">{{ l.updated_text }}</time></span></div></footer>
 </body>
 </html>

@@ -119,15 +119,20 @@ pub struct StepReport {
 }
 
 fn config_of(m: &monitors::Monitor) -> MonitorConfig {
-    MonitorConfig {
+    let mut c = MonitorConfig {
         schedule: m.def.schedule,
         thresholds: m.def.thresholds,
-        quorum: if m.def.kind == MonitorKind::Heartbeat {
+        quorum: if m.def.kind.is_push() {
             yasp_model::Quorum::Any
         } else {
             m.def.quorum
         },
+    };
+    // alerts arrive only when something changes, so their last result never goes stale
+    if m.def.kind == MonitorKind::Alerts {
+        c.schedule.interval_s = u32::MAX;
     }
+    c
 }
 
 fn active(m: &monitors::Monitor, now: UnixMs) -> bool {
@@ -166,7 +171,7 @@ impl Engine {
         now: UnixMs,
     ) -> Result<()> {
         let is_hb = m.def.kind == MonitorKind::Heartbeat;
-        let probes_assigned = if is_hb {
+        let probes_assigned = if m.def.kind.is_push() {
             vec![HEARTBEAT_PROBE]
         } else {
             monitors::probes_of(db, m.id).await?
@@ -223,7 +228,7 @@ impl Engine {
                         e.name.clone_from(&m.def.name);
                     }
                     e.monitor.set_enabled(active(m, now));
-                    if e.heartbeat.is_some() {
+                    if m.def.kind.is_push() {
                         continue;
                     }
                     let assigned = monitors::probes_of(db, m.id).await?;
@@ -292,6 +297,8 @@ impl Engine {
                     }
                     HEARTBEAT_PROBE
                 }
+                // an alert receiver's results
+                (None, None) if e.monitor.track(HEARTBEAT_PROBE).is_some() => HEARTBEAT_PROBE,
                 _ => continue,
             };
             let obs = Observation {

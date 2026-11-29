@@ -8,6 +8,8 @@
 //!   session's CSRF token (header `x-csrf-token` or form field `_csrf`).
 //! - With the `saml` build feature, SAML 2.0 sign-in works alongside or instead of OIDC
 //!   (`/saml/login`, `/saml/acs`, `/saml/metadata`); see [`saml`].
+//! - With `[email_login]`, invited people (and bootstrap admins) can sign in with a one-time
+//!   link sent by email (`/signin/email`, `/signin/link/{token}`).
 
 pub mod oidc;
 pub mod roles;
@@ -21,7 +23,8 @@ use yasp_crypto::Keyring;
 use yasp_db::repo::sessions::Lifetimes;
 
 pub use roles::RoleMapping;
-pub use routes::{routes, saml_routes};
+pub(crate) use routes::invite_mail;
+pub use routes::{email_routes, routes, saml_routes};
 pub use saml::SamlSettings;
 pub(crate) use session::internal as internal_error;
 pub use session::{CurrentUser, csrf_guard};
@@ -32,6 +35,8 @@ use self::oidc::{Oidc, OidcError, OidcSettings};
 pub struct Auth {
     pub(crate) oidc: Option<Oidc>,
     pub(crate) saml: Option<saml::Saml>,
+    /// Sign-in with links sent by email (invited people and bootstrap admins).
+    pub(crate) email: bool,
     pub(crate) roles: RoleMapping,
     pub(crate) keyring: Keyring,
     pub(crate) origin: String,
@@ -69,6 +74,8 @@ pub struct AuthSettings {
     pub oidc: Option<OidcLogin>,
     /// SAML sign-in (needs the `saml` build feature).
     pub saml: Option<SamlSettings>,
+    /// Sign-in with links sent by email.
+    pub email_login: bool,
     /// Role mapping for OIDC sign-ins.
     pub roles: RoleMapping,
     /// Keyring (login cookies are sealed with it).
@@ -101,14 +108,15 @@ impl Auth {
             .map(|cfg| saml::Saml::new(&base_url, cfg))
             .transpose()
             .map_err(OidcError::Config)?;
-        if oidc.is_none() && saml.is_none() {
+        if oidc.is_none() && saml.is_none() && !s.email_login {
             return Err(OidcError::Config(
-                "configure [oidc] or [saml] sign-in".into(),
+                "configure [oidc], [saml] or [email_login] sign-in".into(),
             ));
         }
         Ok(Arc::new(Self {
             oidc,
             saml,
+            email: s.email_login,
             roles: s.roles,
             keyring: s.keyring,
             origin: base.origin().ascii_serialization(),

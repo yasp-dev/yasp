@@ -56,8 +56,8 @@ async fn fail(State(state): State<AppState>, Path(token): Path<String>) -> Respo
 
 async fn record(state: &AppState, token: &str, outcome: Outcome) -> Response {
     let monitor = match monitors::find_by_heartbeat_token(&state.db, token).await {
-        Ok(Some(m)) => m,
-        Ok(None) => return (StatusCode::NOT_FOUND, "unknown heartbeat token\n").into_response(),
+        Ok(Some(m)) if m.def.kind == yasp_model::MonitorKind::Heartbeat => m,
+        Ok(_) => return (StatusCode::NOT_FOUND, "unknown heartbeat token\n").into_response(),
         Err(e) => {
             tracing::error!(error = %e, "heartbeat lookup failed");
             return (StatusCode::INTERNAL_SERVER_ERROR, "error\n").into_response();

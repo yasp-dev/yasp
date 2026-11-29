@@ -316,6 +316,7 @@ impl Worker {
             name: page.name.clone(),
             base_url: self.page_base(&page),
             accent: page.accent.clone(),
+            footer_md: page.email_footer.clone(),
         };
         let kind = event.event.kind.as_str();
         // components limited to an audience are left out of anything subscribers see
@@ -441,7 +442,11 @@ impl Worker {
                 let password = settings::secret(&self.db, &self.keyring, settings::SMTP).await?;
                 let host = url_host(&self.base_url);
                 Ok(match email::transport(&smtp, password.as_deref()) {
-                    Ok(t) => email::send_mail(&t, &smtp.from, None, to, &mail, &host).await,
+                    Ok(t) => {
+                        let from = sender(&smtp.from, page.email_from.as_deref());
+                        email::send_mail(&t, &from, page.reply_to.as_deref(), to, &mail, &host)
+                            .await
+                    }
                     Err(e) => Sent::Permanent {
                         error: e,
                         code: None,
@@ -499,9 +504,55 @@ impl Worker {
     }
 }
 
+/// The SMTP sender address under the page's own sender name, if it set one.
+fn sender(from: &str, name: Option<&str>) -> String {
+    match (name, from.parse::<lettre::message::Mailbox>()) {
+        (Some(n), Ok(m)) => lettre::message::Mailbox::new(Some(n.to_owned()), m.email).to_string(),
+        _ => from.to_owned(),
+    }
+}
+
 fn url_host(base: &str) -> String {
     url::Url::parse(base)
         .ok()
         .and_then(|u| u.host_str().map(str::to_owned))
         .unwrap_or_else(|| "yasp.invalid".into())
+}
+
+/// Whether SMTP is set up, so mail can be sent at all.
+///
+/// # Errors
+/// Database errors.
+pub async fn smtp_configured(db: &DatabaseConnection) -> Result<bool> {
+    Ok(settings::get::<_, settings::Smtp>(db, settings::SMTP)
+        .await?
+        .is_some())
+}
+
+/// Sends one mail right away, outside the delivery queue (sign-in links: they are useless
+/// once a retry would finally deliver them).
+///
+/// # Errors
+/// Database or crypto errors loading the SMTP settings.
+pub async fn send_direct(
+    db: &DatabaseConnection,
+    keyring: &Keyring,
+    base_url: &str,
+    to: &str,
+    mail: &sub::Mail,
+) -> Result<Sent> {
+    let Some(smtp) = settings::get::<_, settings::Smtp>(db, settings::SMTP).await? else {
+        return Ok(Sent::Permanent {
+            error: "SMTP is not configured".into(),
+            code: None,
+        });
+    };
+    let password = settings::secret(db, keyring, settings::SMTP).await?;
+    Ok(match email::transport(&smtp, password.as_deref()) {
+        Ok(t) => email::send_mail(&t, &smtp.from, None, to, mail, &url_host(base_url)).await,
+        Err(e) => Sent::Permanent {
+            error: e,
+            code: None,
+        },
+    })
 }

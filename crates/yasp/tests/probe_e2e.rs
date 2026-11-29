@@ -38,6 +38,7 @@ fn config(db: &Path, key: &str) -> Config {
         oidc: None,
         saml: None,
         bootstrap: Bootstrap::default(),
+        email_login: Default::default(),
         server: Server::default(),
         tls: None,
         self_monitor: SelfMonitor::default(),
@@ -153,6 +154,39 @@ async fn probe_enrolls_checks_and_uploads() {
     );
     assert!(data_dir.join("credential.json").exists());
 
+    // a one-off test from the dashboard reaches the running probe and comes back
+    let test = yasp_db::repo::probe_tests::create(
+        &db,
+        &keyring,
+        probe.id,
+        &CheckSpec::Http(HttpCheck::get(format!("http://{t}/health"))),
+        2_000,
+        yasp_db::now_ms(),
+    )
+    .await
+    .unwrap();
+    wait_until("the test's result", || {
+        let db = db.clone();
+        async move {
+            matches!(
+                yasp_db::repo::probe_tests::state(&db, test, yasp_db::now_ms())
+                    .await
+                    .unwrap(),
+                Some(yasp_db::repo::probe_tests::State::Done(_))
+            )
+        }
+    })
+    .await;
+    match yasp_db::repo::probe_tests::state(&db, test, yasp_db::now_ms())
+        .await
+        .unwrap()
+    {
+        Some(yasp_db::repo::probe_tests::State::Done(r)) => {
+            assert_eq!((r.outcome, r.http_status), (Outcome::Up, Some(200)));
+        }
+        other => panic!("{other:?}"),
+    }
+
     stop.cancel();
     assert_eq!(agent_task.await.unwrap().unwrap(), Exit::Shutdown);
 
@@ -190,6 +224,38 @@ async fn probe_enrolls_checks_and_uploads() {
         .unwrap()
         .unwrap();
     assert_eq!(exit, Exit::Revoked);
+
+    // new credentials bring it back: the old data directory is kept, the new token given,
+    // and the probe enrolls again on its own, as the same probe
+    let fresh = "yasp_enr_fresh-token-for-the-same-probe";
+    probes::reset_credentials(
+        &db,
+        probe.id,
+        &yasp_crypto::token::sha256_hex(fresh.as_bytes()),
+        yasp_db::now_ms() + 3_600_000,
+    )
+    .await
+    .unwrap();
+    let before = results::latest(&db, m.id, 1).await.unwrap()[0].id;
+    let stop = CancellationToken::new();
+    let back = tokio::spawn(agent::run(
+        AgentConfig {
+            token: Some(fresh.into()),
+            ..cfg.clone()
+        },
+        stop.clone(),
+    ));
+    wait_until("a result after new credentials", || {
+        let db = db.clone();
+        async move { results::latest(&db, m.id, 1).await.unwrap()[0].id > before }
+    })
+    .await;
+    assert_eq!(
+        probes::get(&db, probe.id).await.unwrap().unwrap().status,
+        ProbeStatus::Active
+    );
+    stop.cancel();
+    assert_eq!(back.await.unwrap().unwrap(), Exit::Shutdown);
 
     db.close().await.unwrap();
     center.stop().await.unwrap();

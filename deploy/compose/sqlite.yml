@@ -29,6 +29,8 @@ services:
     environment:
       YASP_PROBE_CENTER: http://yasp:8080
       YASP_LOG_FORMAT: pretty
+    # To check hosts on a VPN (NetBird, Tailscale) or the host's processes, run the probe
+    # on that machine with network_mode: host and pid: host. See docs/probes.md.
 
 volumes:
   yasp-data:

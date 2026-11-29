@@ -22,6 +22,8 @@ pub(super) fn routes() -> Router<AppState> {
         .route("/probes/{id}/policy", post(policy))
         .route("/probes/{id}/details", post(details))
         .route("/probes/{id}/revoke", post(revoke))
+        .route("/probes/{id}/reset", post(reset))
+        .route("/probes/{id}/delete", post(delete))
 }
 
 struct Line {
@@ -116,7 +118,7 @@ struct Grid {
 
 async fn grid(st: &AppState, all: &[Probe], now: i64) -> yasp_db::Result<Option<Grid>> {
     use std::collections::HashMap;
-    use yasp_model::{MonitorKind, MonitorState};
+    use yasp_model::MonitorState;
     let regions = super::regions::regions(all, now);
     let cols: Vec<&Probe> = all
         .iter()
@@ -138,7 +140,7 @@ async fn grid(st: &AppState, all: &[Probe], now: i64) -> yasp_db::Result<Option<
     }
     let mut rows = Vec::new();
     for m in yasp_db::repo::monitors::list(&st.db).await? {
-        if m.def.kind == MonitorKind::Heartbeat || !m.def.enabled {
+        if m.def.kind.is_push() || !m.def.enabled {
             continue;
         }
         let assigned = yasp_db::repo::monitors::probes_of(&st.db, m.id).await?;
@@ -217,22 +219,29 @@ struct TokenTpl {
     name: String,
     token: String,
     center: String,
+    /// New credentials for a probe that was enrolled before.
+    reset: bool,
 }
 
 async fn issue(st: &AppState, user: &CurrentUser, p: &Probe) -> Response {
+    issue_with(st, user, p, false).await
+}
+
+/// A fresh enrollment token for `p` and the page with commands to start it. `reset`: also
+/// for an enrolled or revoked probe, whose current credential stops working.
+async fn issue_with(st: &AppState, user: &CurrentUser, p: &Probe, reset: bool) -> Response {
     let token = match yasp_crypto::token::random_token(yasp_proto::ENROLL_TOKEN_PREFIX) {
         Ok(t) => t,
         Err(e) => return internal_error(e),
     };
     let expires = yasp_db::now_ms() + 24 * 3_600_000;
-    if let Err(e) = probes::set_enrollment(
-        &st.db,
-        p.id,
-        &yasp_crypto::token::sha256_hex(token.as_bytes()),
-        expires,
-    )
-    .await
-    {
+    let hash = yasp_crypto::token::sha256_hex(token.as_bytes());
+    let stored = if reset {
+        probes::reset_credentials(&st.db, p.id, &hash, expires).await
+    } else {
+        probes::set_enrollment(&st.db, p.id, &hash, expires).await
+    };
+    if let Err(e) = stored {
         return match user_error(e) {
             Ok(msg) => done("/admin/probes", &msg),
             Err(r) => r,
@@ -243,7 +252,38 @@ async fn issue(st: &AppState, user: &CurrentUser, p: &Probe) -> Response {
         name: p.name.clone(),
         token: token.to_string(),
         center: st.probe_api.base_url.clone(),
+        reset,
     })
+}
+
+/// New credentials: the probe stops until it is started again with the new token.
+async fn reset(State(st): State<AppState>, user: CurrentUser, Path(id): Path<String>) -> Response {
+    if let Err(r) = user.require(Role::Admin) {
+        return r;
+    }
+    match find(&st, &id).await {
+        Ok(p) => issue_with(&st, &user, &p, true).await,
+        Err(r) => r,
+    }
+}
+
+/// Deletes a probe. Its monitors stay (they run on the probes left, or on none); its
+/// results stay in their history.
+async fn delete(State(st): State<AppState>, user: CurrentUser, Path(id): Path<String>) -> Response {
+    if let Err(r) = user.require(Role::Admin) {
+        return r;
+    }
+    let p = match find(&st, &id).await {
+        Ok(p) => p,
+        Err(r) => return r,
+    };
+    if p.is_local {
+        return done("/admin/probes", "The built-in probe can't be deleted");
+    }
+    match probes::delete(&st.db, p.id).await {
+        Ok(_) => done("/admin/probes", &format!("{} deleted", p.name)),
+        Err(e) => internal_error(e),
+    }
 }
 
 async fn create(State(st): State<AppState>, user: CurrentUser, form: FormData) -> Response {
