@@ -1,4 +1,4 @@
-module github.com/yasp-dev/terraform-provider-yasp
+module github.com/Akshit-WTF/yasp/integrations/terraform-provider-yasp
 
 go 1.25.0
 

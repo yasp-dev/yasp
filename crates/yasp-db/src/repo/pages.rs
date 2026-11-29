@@ -48,7 +48,22 @@ pub struct Page {
     pub custom_domain: Option<String>,
     /// Identity-provider groups that may see it when private (empty: anyone who can sign in).
     pub allowed_groups: Vec<String>,
+    /// Visual theme of the public page (`brutalist`, `minimal`, `glass`…).
+    pub theme: String,
 }
+
+/// The themes a page can use, by id. The first is the default.
+pub const THEMES: &[&str] = &[
+    "brutalist",
+    "minimal",
+    "constructivism",
+    "glass",
+    "neumorphism",
+    "clay",
+    "skeuomorphism",
+    "material",
+    "bento",
+];
 
 /// Accepts `#rgb`/`#rrggbb` only, so the value is safe to put in CSS.
 #[must_use]
@@ -88,6 +103,11 @@ fn decode(m: pages::Model) -> Page {
         description: m.description,
         timezone: m.timezone,
         language: m.language,
+        theme: if THEMES.contains(&m.theme.as_str()) {
+            m.theme.clone()
+        } else {
+            THEMES[0].to_owned()
+        },
         hold_seconds: u32::try_from(m.hold_seconds).unwrap_or(30),
     }
 }
@@ -123,7 +143,7 @@ pub async fn ensure_default<C: ConnectionTrait>(db: &C, now: UnixMs) -> Result<P
         allowed_groups: Set(serde_json::json!([])),
         language: Set("en".into()),
         timezone: Set("UTC".into()),
-        theme: Set("default".into()),
+        theme: Set("brutalist".into()),
         branding: Set(serde_json::json!({})),
         branding_draft: Set(None),
         robots: Set("index".into()),
@@ -312,6 +332,34 @@ pub async fn set_image<C: ConnectionTrait>(
 }
 
 /// Sets whether search engines may index the page and its title in results.
+/// Sets a page's visual theme.
+///
+/// # Errors
+/// [`Error::Invalid`] for an unknown theme, [`Error::NotFound`] or database errors.
+pub async fn set_theme<C: ConnectionTrait>(
+    db: &C,
+    id: PageId,
+    theme: &str,
+    now: UnixMs,
+) -> Result<()> {
+    if !THEMES.contains(&theme) {
+        return Err(Error::Invalid {
+            field: "theme",
+            reason: "pick one of the themes".into(),
+        });
+    }
+    let res = pages::Entity::update_many()
+        .col_expr(pages::Column::Theme, Expr::value(theme))
+        .col_expr(pages::Column::UpdatedAt, Expr::value(now))
+        .filter(pages::Column::Id.eq(id.uuid()))
+        .exec(db)
+        .await?;
+    if res.rows_affected == 0 {
+        return Err(Error::NotFound("page"));
+    }
+    Ok(())
+}
+
 ///
 /// # Errors
 /// [`Error::Invalid`] (title too long), [`Error::NotFound`] or database errors.
@@ -422,7 +470,7 @@ pub async fn create<C: ConnectionTrait>(
         allowed_groups: Set(serde_json::json!([])),
         language: Set(main.language),
         timezone: Set(main.timezone),
-        theme: Set("default".into()),
+        theme: Set(main.theme),
         branding: Set(serde_json::json!({})),
         branding_draft: Set(None),
         robots: Set("index".into()),

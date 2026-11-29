@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Status page themes: Neo-brutalist (the default), Minimalist, Constructivism, Glassmorphism, Neumorphism, Claymorphism, Skeuomorphism, Material and Bento grid, each in light and dark. Each page picks its theme in its settings, with a live preview; new pages start with the main page's theme, and config export/import includes it.
+- Release builds: every version tag publishes `ghcr.io/akshit-wtf/yasp`, `yasp-probe` and `yasp-saml` images for linux/amd64 and linux/arm64, and attaches static Linux binaries to the GitHub release. Both architectures build natively from the same Dockerfile.
 - Enterprise features:
   - Audit log of every dashboard, API, CLI and system change, searchable, with CSV export; a Users screen (roles, local grants, disable, sign out everywhere, self-lockout protection).
   - API tokens (hashed, role-scoped, expiring, revocable, rate-limited), REST API v1 with an OpenAPI 3.1 document, and a Statuspage-compatible public API v2 per page.

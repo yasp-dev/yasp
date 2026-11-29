@@ -249,6 +249,8 @@ td>.actions{margin:0;justify-content:flex-end;flex-wrap:nowrap}
 .tile:has(input:checked),.tile[aria-current]{background:var(--ink);color:var(--bg)}.tile:has(input:checked) span,.tile[aria-current] span{color:var(--bg);opacity:.75}
 .tile:has(input:focus-visible){outline:3px solid var(--brand);outline-offset:-3px}
 /* eight kinds: four across, or two, so rows are always full */
+.tiles.themes{grid-template-columns:repeat(3,1fr)}.tiles.themes .tile{grid-template-columns:1fr}@media(max-width:900px){.tiles.themes{grid-template-columns:repeat(2,1fr)}}
+.themeprev{position:relative;max-width:54rem;aspect-ratio:16/10;overflow:hidden;border:3px solid var(--rule);background:var(--field)}.themeprev iframe{position:absolute;inset:0;width:200%;height:200%;border:0;transform:scale(.5);transform-origin:0 0;pointer-events:none}
 .tiles.kinds{grid-template-columns:repeat(4,1fr)}@media(max-width:900px){.tiles.kinds{grid-template-columns:repeat(2,1fr)}}
 .smtp-custom{display:none}form:has(select[name=preset] option[value=custom]:checked) .smtp-custom{display:block}
 

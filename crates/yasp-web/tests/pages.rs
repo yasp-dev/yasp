@@ -531,13 +531,13 @@ async fn pages_speak_their_language() {
         en.text.contains("All systems operational"),
         "a fixed page language ignores the browser"
     );
-    assert!(en.text.contains("<html lang=\"en\">"));
+    assert!(en.text.contains("<html lang=\"en\" "));
 
     pages::set_language(&h.db, main.id, "de", now)
         .await
         .unwrap();
     let de = get_lang(&h, "/", None).await;
-    assert!(de.text.contains("<html lang=\"de\">"));
+    assert!(de.text.contains("<html lang=\"de\" "));
     assert!(de.text.contains("Alle Systeme betriebsbereit"));
     assert!(de.text.contains("1 Komponente"), "plural forms");
     assert!(de.text.contains("Betriebsbereit"));
@@ -557,7 +557,7 @@ async fn pages_speak_their_language() {
         .await
         .unwrap();
     let ja = get_lang(&h, "/", Some("ja,en;q=0.5")).await;
-    assert!(ja.text.contains("<html lang=\"ja\">"));
+    assert!(ja.text.contains("<html lang=\"ja\" "));
     assert!(ja.text.contains("すべてのシステムが正常に稼働中"));
     assert!(
         ja.headers[header::VARY]

@@ -98,6 +98,9 @@ pub struct PageConfig {
     /// Language of the public page (`auto`: each visitor's).
     #[serde(default = "en")]
     pub language: String,
+    /// The public page's theme (one of [`pages::THEMES`]).
+    #[serde(default = "brutalist")]
+    pub theme: String,
     /// Its own host name.
     #[serde(default)]
     pub custom_domain: Option<String>,
@@ -108,6 +111,10 @@ pub struct PageConfig {
 
 fn en() -> String {
     "en".into()
+}
+
+fn brutalist() -> String {
+    "brutalist".into()
 }
 
 fn page_config(page: &pages::Page) -> PageConfig {
@@ -122,6 +129,7 @@ fn page_config(page: &pages::Page) -> PageConfig {
         allow_subscribe: page.allow_subscribe,
         hold_seconds: page.hold_seconds,
         language: page.language.clone(),
+        theme: page.theme.clone(),
         custom_domain: page.custom_domain.clone(),
         allowed_groups: page.allowed_groups.clone(),
     }
@@ -159,6 +167,7 @@ async fn apply_page<C: Db>(
         )
         .await?;
         pages::set_language(db, page.id, &p.language, now).await?;
+        pages::set_theme(db, page.id, &p.theme, now).await?;
         pages::update_address(db, page.id, &page.slug, p.custom_domain.as_deref(), now).await?;
         pages::set_allowed_groups(db, page.id, &p.allowed_groups).await?;
     }

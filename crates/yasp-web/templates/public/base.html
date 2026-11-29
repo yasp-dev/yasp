@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ l.lang }}">
+<html lang="{{ l.lang }}" data-skin="{{ l.skin }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -21,6 +21,7 @@
 <link rel="preload" href="/static/plex-sans-400.woff2?v={{ l.v }}" as="font" type="font/woff2" crossorigin>
 <style>@font-face{font-family:"Chakra Petch";font-weight:600;font-display:swap;src:url(/static/chakra-petch-600.woff2?v={{ l.v }}) format("woff2")}@font-face{font-family:"Chakra Petch";font-weight:700;font-display:swap;src:url(/static/chakra-petch-700.woff2?v={{ l.v }}) format("woff2")}@font-face{font-family:"IBM Plex Sans";font-weight:400;font-display:swap;src:url(/static/plex-sans-400.woff2?v={{ l.v }}) format("woff2")}@font-face{font-family:"IBM Plex Sans";font-weight:600;font-display:swap;src:url(/static/plex-sans-600.woff2?v={{ l.v }}) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-weight:500;font-display:swap;src:url(/static/plex-mono-500.woff2?v={{ l.v }}) format("woff2")}@font-face{font-family:"IBM Plex Mono";font-weight:600;font-display:swap;src:url(/static/plex-mono-600.woff2?v={{ l.v }}) format("woff2")}</style>
 <style>{{ l.css|safe }}</style>
+{% if !l.skin_css.is_empty() %}<style>{{ l.skin_css|safe }}</style>{% endif %}
 {% if !l.brand_css.is_empty() %}<style>:root{ {{ l.brand_css|safe }} }</style>{% endif %}
 <script src="/static/public.js?v={{ l.v }}" defer></script>
 </head>

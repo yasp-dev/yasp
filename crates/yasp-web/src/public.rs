@@ -33,6 +33,21 @@ use crate::filters;
 use crate::i18n;
 
 const CSS: &str = include_str!("../templates/public/style.css");
+
+/// Each theme's stylesheet, layered over [`CSS`] (the brutalist default has none).
+pub(crate) fn theme_css(theme: &str) -> &'static str {
+    match theme {
+        "minimal" => include_str!("../templates/public/themes/minimal.css"),
+        "constructivism" => include_str!("../templates/public/themes/constructivism.css"),
+        "glass" => include_str!("../templates/public/themes/glass.css"),
+        "neumorphism" => include_str!("../templates/public/themes/neumorphism.css"),
+        "clay" => include_str!("../templates/public/themes/clay.css"),
+        "skeuomorphism" => include_str!("../templates/public/themes/skeuomorphism.css"),
+        "material" => include_str!("../templates/public/themes/material.css"),
+        "bento" => include_str!("../templates/public/themes/bento.css"),
+        _ => "",
+    }
+}
 const DAYS: i64 = 90;
 const DAY_MS: i64 = 86_400_000;
 
@@ -57,6 +72,9 @@ pub(crate) struct Layout {
     pub(crate) updated_iso: String,
     pub(crate) updated_text: String,
     pub(crate) css: &'static str,
+    /// The page's theme id, and its stylesheet (empty for the default).
+    pub(crate) skin: String,
+    pub(crate) skin_css: &'static str,
     /// `--brand:#rrggbb` (validated) or empty.
     pub(crate) brand_css: String,
     pub(crate) logo: Option<String>,
@@ -146,6 +164,8 @@ pub(crate) fn layout(page: &Page, now: UnixMs) -> Layout {
         updated_iso: iso(now),
         updated_text: text(now, &tz),
         css: CSS,
+        skin: page.theme.clone(),
+        skin_css: theme_css(&page.theme),
         brand_css: page
             .accent
             .as_deref()
@@ -1086,14 +1106,48 @@ fn per_viewer(mut res: Response, signed_in: bool, restricted: bool) -> Response 
     res
 }
 
-pub(crate) async fn index(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let page = match load_page(&state).await {
+#[derive(Deserialize)]
+pub(crate) struct IndexQuery {
+    /// Preview another theme (`?look=glass`), for the theme picker; never cached.
+    look: Option<String>,
+}
+
+pub(crate) async fn index(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(q): Query<IndexQuery>,
+) -> Response {
+    let mut page = match load_page(&state).await {
         Ok(p) => p,
         Err(r) => return r,
     };
+    let preview = q
+        .look
+        .filter(|l| yasp_db::repo::pages::THEMES.contains(&l.as_str()));
+    if let Some(l) = &preview {
+        page.theme.clone_from(l);
+    }
     let (viewer, restricted) = who(&state, &page, &headers).await;
     match build_index(&state, &page, viewer.as_ref(), restricted).await {
         Ok(t) => match render(&t) {
+            Ok(html) if preview.is_some() => {
+                let mut r = cached(&headers, html);
+                r.headers_mut().insert(
+                    header::CACHE_CONTROL,
+                    HeaderValue::from_static("private, no-store"),
+                );
+                r.headers_mut().remove(header::ETAG);
+                // the dashboard's theme picker shows previews in a frame on this server
+                r.headers_mut().insert(
+                    header::CONTENT_SECURITY_POLICY,
+                    HeaderValue::from_static(
+                        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; \
+                         img-src 'self' data:; connect-src 'self'; frame-ancestors 'self'; \
+                         base-uri 'none'; form-action 'self'",
+                    ),
+                );
+                r
+            }
             Ok(html) => per_viewer(cached(&headers, html), viewer.is_some(), restricted),
             Err(r) => r,
         },

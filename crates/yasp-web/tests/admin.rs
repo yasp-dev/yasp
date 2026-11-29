@@ -910,6 +910,57 @@ async fn admins_brand_the_status_page() {
     );
 }
 
+async fn anon_res(h: &H, uri: &str) -> Res {
+    send(h, Request::get(uri).body(Body::empty()).unwrap()).await
+}
+
+#[tokio::test]
+async fn admins_pick_a_theme_and_preview_others() {
+    let h = harness().await;
+    let a = session(&h, Role::Admin).await;
+    assert!(
+        anon_res(&h, "/")
+            .await
+            .body
+            .contains("data-skin=\"brutalist\"")
+    );
+    let form = get(&h, &a, "/admin/page").await.body;
+    assert!(form.contains("name=\"theme\" value=\"brutalist\" checked"));
+    assert!(form.contains("data-theme-preview=\"/?look=\""));
+    let r = post(
+        &h,
+        &a,
+        "/admin/page",
+        &[("name", "Status"), ("timezone", "UTC"), ("theme", "glass")],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let shown = anon_res(&h, "/").await.body;
+    assert!(shown.contains("data-skin=\"glass\""));
+    assert!(
+        shown.contains("backdrop-filter"),
+        "the theme's stylesheet is inlined"
+    );
+    // a preview shows another theme without saving it, and is never cached
+    let preview = anon_res(&h, "/?look=bento").await;
+    assert!(preview.body.contains("data-skin=\"bento\""));
+    assert_eq!(preview.cache.as_deref(), Some("private, no-store"));
+    assert!(
+        anon_res(&h, "/?look=nope")
+            .await
+            .body
+            .contains("data-skin=\"glass\"")
+    );
+    let bad = post(
+        &h,
+        &a,
+        "/admin/page",
+        &[("name", "Status"), ("timezone", "UTC"), ("theme", "nope")],
+    )
+    .await;
+    assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
+}
+
 #[tokio::test]
 async fn one_form_creates_a_monitor_and_its_component() {
     let h = harness().await;

@@ -4,15 +4,17 @@ yasp can sign people in to the dashboard with SAML 2.0, alongside or instead of 
 When both are configured, the sign-in page lets people choose.
 
 SAML support links the C libraries **libxmlsec1** and **OpenSSL** to verify signatures, so it is
-an opt-in build feature. The static release binaries and the default Docker images don't include
-it.
+an opt-in build feature. The static release binaries and the `yasp` image don't include it; the
+`yasp-saml` image does.
 
 ## Getting a SAML build
 
-- **Docker:** build the `yasp-saml` image:
+- **Docker:** use the `yasp-saml` image, published with every release for linux/amd64 and
+  linux/arm64. It takes the same settings and volume as the `yasp` image:
   ```sh
-  docker build -f deploy/docker/Dockerfile --target yasp-saml -t yasp:saml .
+  docker pull ghcr.io/akshit-wtf/yasp-saml:latest
   ```
+  Or build it yourself: `docker build -f deploy/docker/Dockerfile --target yasp-saml -t yasp:saml .`
 - **From source:** install the libraries, then build with the feature:
   ```sh
   sudo apt-get install -y libxmlsec1-dev libxml2-dev libclang-dev pkg-config   # Debian/Ubuntu

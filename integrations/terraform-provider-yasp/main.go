@@ -8,7 +8,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/providerserver"
 
-	"github.com/yasp-dev/terraform-provider-yasp/internal/provider"
+	"github.com/Akshit-WTF/yasp/integrations/terraform-provider-yasp/internal/provider"
 )
 
 var version = "dev"
@@ -18,7 +18,7 @@ func main() {
 	flag.BoolVar(&debug, "debug", false, "run with support for debuggers like delve")
 	flag.Parse()
 	err := providerserver.Serve(context.Background(), provider.New(version), providerserver.ServeOpts{
-		Address: "registry.terraform.io/yasp-dev/yasp",
+		Address: "registry.terraform.io/akshit-wtf/yasp",
 		Debug:   debug,
 	})
 	if err != nil {

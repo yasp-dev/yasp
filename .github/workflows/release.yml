@@ -1,9 +1,12 @@
-# Release on a version tag:
-# - static musl binaries for amd64/arm64 (cargo-zigbuild) and CycloneDX SBOMs;
-# - SHA256SUMS signed keylessly with cosign (Sigstore), and SLSA build provenance for every
-#   file (GitHub artifact attestations);
-# - multi-arch images on GHCR with SBOM and provenance attestations, signed with cosign.
-# How to verify: docs/verifying-releases.md.
+# Release on a version tag (v1.2.3, or v1.2.3-rc.1 for a pre-release):
+# - images on GHCR for linux/amd64 and linux/arm64: yasp, yasp-probe and yasp-saml, each
+#   with SBOM and provenance attestations, signed keylessly with cosign (Sigstore);
+# - static musl binaries of yasp and yasp-probe for both architectures, CycloneDX SBOMs,
+#   SHA256SUMS signed with cosign, and SLSA build provenance for every file, attached to a
+#   GitHub release.
+# Everything is built from deploy/docker/Dockerfile, each architecture on its own native
+# runner, so the binaries are the same ones inside the images. A pre-release doesn't move
+# the `latest` tags. How to verify: docs/verifying-releases.md.
 name: release
 on:
   push:
@@ -13,31 +16,147 @@ permissions:
   contents: read
 
 jobs:
-  binaries:
+  check:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        target: [x86_64-unknown-linux-musl, aarch64-unknown-linux-musl]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions-rust-lang/setup-rust-toolchain@v1
-        with:
-          target: ${{ matrix.target }}
-      - uses: mlugg/setup-zig@v2
-      - run: cargo install cargo-zigbuild --locked
-      - name: Build
+      - name: The tag matches the version in Cargo.toml (v1.2.3, or v1.2.3-rc.1)
         run: |
-          cargo zigbuild --locked --release --target ${{ matrix.target }} -p yasp
-          cargo zigbuild --locked --profile release-probe --target ${{ matrix.target }} -p yasp-probe
-          mkdir dist
-          cp target/${{ matrix.target }}/release/yasp dist/yasp-${{ matrix.target }}
-          cp target/${{ matrix.target }}/release-probe/yasp-probe dist/yasp-probe-${{ matrix.target }}
+          want="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          case "$GITHUB_REF_NAME" in "v$want" | "v$want"-*) ;; *)
+            echo "::error::tag $GITHUB_REF_NAME, but Cargo.toml says $want"; exit 1 ;;
+          esac
+
+  build:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, triple: x86_64-unknown-linux-musl, runner: ubuntu-24.04 }
+          - { arch: arm64, triple: aarch64-unknown-linux-musl, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image names are lowercase on GHCR
+        run: echo "REG=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Binaries
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          target: binaries
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=local,dest=out
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+      - id: yasp
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          target: yasp
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.REG }}/yasp,push-by-digest=true,name-canonical=true,push=true
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha,scope=${{ matrix.arch }}
+      - id: probe
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          target: yasp-probe
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.REG }}/yasp-probe,push-by-digest=true,name-canonical=true,push=true
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha,scope=${{ matrix.arch }}
+      - id: saml
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: deploy/docker/Dockerfile
+          target: yasp-saml
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.REG }}/yasp-saml,push-by-digest=true,name-canonical=true,push=true
+          sbom: true
+          provenance: mode=max
+          cache-from: type=gha,scope=saml-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=saml-${{ matrix.arch }}
+      - name: Collect binaries and digests
+        run: |
+          mkdir -p dist digests
+          cp out/yasp "dist/yasp-${{ matrix.triple }}"
+          cp out/yasp-probe "dist/yasp-probe-${{ matrix.triple }}"
+          chmod +x dist/*
+          echo "${{ steps.yasp.outputs.digest }}" > digests/yasp
+          echo "${{ steps.probe.outputs.digest }}" > digests/yasp-probe
+          echo "${{ steps.saml.outputs.digest }}" > digests/yasp-saml
       - uses: actions/upload-artifact@v4
         with:
-          name: bin-${{ matrix.target }}
+          name: bin-${{ matrix.arch }}
           path: dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.arch }}
+          path: digests/*
+
+  images:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+      id-token: write # keyless signing and attestations
+      attestations: write
+    strategy:
+      matrix:
+        image: [yasp, yasp-probe, yasp-saml]
+    steps:
+      - name: Image names are lowercase on GHCR
+        run: echo "REG=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: digests-*
+          path: digests
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: merge
+        name: One multi-arch image, tagged
+        run: |
+          img="$REG/${{ matrix.image }}"
+          tags=(-t "$img:$GITHUB_REF_NAME" -t "$img:${GITHUB_REF_NAME#v}")
+          case "$GITHUB_REF_NAME" in *-*) ;; *) tags+=(-t "$img:latest") ;; esac
+          srcs=()
+          for f in digests/*/${{ matrix.image }}; do srcs+=("$img@$(cat "$f")"); done
+          docker buildx imagetools create "${tags[@]}" "${srcs[@]}"
+          digest="$(docker buildx imagetools inspect "$img:$GITHUB_REF_NAME" --format '{{json .Manifest}}' | jq -r .digest)"
+          echo "name=$img" >> "$GITHUB_OUTPUT"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+      - uses: sigstore/cosign-installer@v3
+      - name: Sign the image
+        run: cosign sign --yes "${{ steps.merge.outputs.name }}@${{ steps.merge.outputs.digest }}"
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ steps.merge.outputs.name }}
+          subject-digest: ${{ steps.merge.outputs.digest }}
+          push-to-registry: true
 
   sbom:
+    needs: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +174,7 @@ jobs:
           path: dist/*
 
   publish:
-    needs: [binaries, sbom]
+    needs: [build, sbom, images]
     runs-on: ubuntu-latest
     permissions:
       contents: write # the GitHub release
@@ -64,8 +183,13 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
+          pattern: bin-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: sbom
+          path: dist
       - run: cd dist && sha256sum * > SHA256SUMS
       - uses: sigstore/cosign-installer@v3
       - name: Sign the checksums
@@ -74,53 +198,37 @@ jobs:
         uses: actions/attest-build-provenance@v2
         with:
           subject-path: dist/*
-      - name: SBOM attestations for the binaries
+      - name: SBOM attestation for yasp
         uses: actions/attest-sbom@v2
         with:
-          subject-path: dist/yasp-*-musl
+          subject-path: |
+            dist/yasp-x86_64-unknown-linux-musl
+            dist/yasp-aarch64-unknown-linux-musl
           sbom-path: dist/yasp.cdx.json
+      - name: Release notes
+        run: |
+          reg="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          cat > notes.md <<EOF
+          ## Install
+
+          **Docker** (linux/amd64 and linux/arm64):
+
+          \`\`\`sh
+          docker pull $reg/yasp:$GITHUB_REF_NAME          # also yasp-probe, and yasp-saml for SAML sign-in
+          \`\`\`
+
+          **Binary** (static, any Linux distribution):
+
+          \`\`\`sh
+          curl -fLo yasp https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/yasp-\$(uname -m)-unknown-linux-musl
+          chmod +x yasp && ./yasp --version
+          \`\`\`
+
+          Check the download against \`SHA256SUMS\`; to verify signatures and provenance, see [verifying a release](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/docs/verifying-releases.md).
+          EOF
       - uses: softprops/action-gh-release@v2
         with:
           files: dist/*
+          body_path: notes.md
           generate_release_notes: true
-
-  images:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-      id-token: write
-      attestations: write
-    strategy:
-      matrix:
-        target: [yasp, yasp-probe]
-    steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - id: build
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: deploy/docker/Dockerfile
-          target: ${{ matrix.target }}
-          platforms: linux/amd64,linux/arm64
-          push: true
-          sbom: true
-          provenance: mode=max
-          tags: |
-            ghcr.io/${{ github.repository_owner }}/${{ matrix.target }}:${{ github.ref_name }}
-            ghcr.io/${{ github.repository_owner }}/${{ matrix.target }}:latest
-      - uses: sigstore/cosign-installer@v3
-      - name: Sign the image
-        run: cosign sign --yes ghcr.io/${{ github.repository_owner }}/${{ matrix.target }}@${{ steps.build.outputs.digest }}
-      - uses: actions/attest-build-provenance@v2
-        with:
-          subject-name: ghcr.io/${{ github.repository_owner }}/${{ matrix.target }}
-          subject-digest: ${{ steps.build.outputs.digest }}
-          push-to-registry: true
+          prerelease: ${{ contains(github.ref_name, '-') }}

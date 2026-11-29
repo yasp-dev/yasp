@@ -3,11 +3,11 @@ resolver = "3"
 members = ["crates/*", "xtask"]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"
-repository = "https://github.com/yasp-dev/yasp" # placeholder until the org is chosen
+repository = "https://github.com/Akshit-WTF/yasp"
 publish = false
 
 [workspace.dependencies]

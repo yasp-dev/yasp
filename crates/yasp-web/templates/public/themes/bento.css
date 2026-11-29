@@ -1,0 +1,55 @@
+/* Bento grid: the page as a grid of rounded tiles of different sizes. The status is the big
+   tile with its facts beside it; components tile two, three and six columns wide, filling each row (narrow
+   tiles show 30 days); on phones everything stacks. */
+:root{--paper:#EFEFEB;--raised:#FFFFFF;--sunk:#F7F7F4;--ink:#141414;--mute:#5E5E58;--n:#DEDED8;--line:#E3E3DD;--bw:1px;--hard:none;--hard-sm:none;--hard-lg:none;--r:22px}
+:root[data-theme=dark]{--paper:#0E0E0F;--raised:#19191B;--sunk:#141416;--ink:#ECECE8;--mute:#9A9A93;--n:#2B2B2E;--line:#262628}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--paper:#0E0E0F;--raised:#19191B;--sunk:#141416;--ink:#ECECE8;--mute:#9A9A93;--n:#2B2B2E;--line:#262628}}
+.wrap{max-width:68rem}
+.top{background:transparent;border-bottom:0;border-top-color:var(--brand,transparent)}
+.brand{font:600 1.15rem var(--sans);text-transform:none}
+.top nav a:not(.getup){font:500 .875rem var(--sans);text-transform:none;letter-spacing:0;text-decoration:none}
+.btn,.getup{border:1px solid var(--ink);border-radius:999px;box-shadow:none;font:600 .875rem var(--sans);text-transform:none;letter-spacing:0;padding:.55rem 1.1rem}
+.btn:hover,.getup:hover,.tb:hover,.btn.alt:hover{transform:none;box-shadow:none;opacity:.85}.btn:active,.getup:active,.tb:active{transform:none}
+.tb{border:1px solid var(--line);border-radius:12px;box-shadow:none;background:var(--raised)}
+/* the status tile, with its facts as small tiles beside it */
+.banner,.banner[class]{background:transparent;border:0;color:var(--ink)}
+.banner.partial_outage::after{content:none}
+.banner .wrap{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:repeat(3,auto);gap:.75rem;padding-top:1rem;padding-bottom:0}
+.banner h1{grid-row:1/4;display:flex;align-items:flex-end;min-height:13rem;margin:0;padding:1.75rem;border-radius:var(--r);background:var(--o);color:var(--on);font:700 clamp(2rem,5vw,3.6rem)/1 var(--sans);text-transform:none;letter-spacing:-.035em}
+.banner.degraded h1{background:var(--d)}.banner.major_outage h1{background:var(--m)}.banner.maintenance h1{background:var(--w)}
+.banner.partial_outage h1{background:linear-gradient(var(--m),var(--m)) 0 0/100% calc(100% - .9rem) no-repeat,var(--pfill)}
+.banner .meta{display:contents}
+.banner .meta li{display:flex;align-items:center;flex-wrap:wrap;gap:.3em;padding:1rem 1.2rem;border:1px solid var(--line);border-radius:var(--r);background:var(--raised);font:600 .875rem/1.35 var(--sans)}
+.banner .meta>*+*::before{content:none}
+.hero .desc{margin:.75rem 0 0}
+h2{display:block;margin:0 0 .75rem;padding:0 .25rem;background:none;color:var(--mute);font:600 .8125rem/1 var(--sans);letter-spacing:.06em}
+main.wrap>section{margin-top:2.25rem}
+/* component tiles: wide, then pairs and thirds */
+.rows{display:grid;grid-template-columns:repeat(6,1fr);gap:.75rem}
+.row{grid-column:span 3;border:1px solid var(--line);border-radius:var(--r);background:var(--raised);box-shadow:none;padding:1.15rem 1.25rem 1.2rem}
+.rows .row:nth-child(6n+1),.rows .row:nth-child(6n+2):last-child,.rows .row:nth-child(6n+4):last-child{grid-column:span 6}
+.rows .row:nth-child(6n+4),.rows .row:nth-child(6n+5),.rows .row:nth-child(6n){grid-column:span 2}
+.rows .row:nth-child(6n+4):nth-last-child(2),.rows .row:nth-child(6n+5):last-child{grid-column:span 3}
+.rows .row:is(:nth-child(6n+4),:nth-child(6n+5),:nth-child(6n)):not(:nth-child(6n+4):last-child,:nth-child(6n+4):nth-last-child(2),:nth-child(6n+5):last-child) :is(.bars li:nth-child(-n+60),.axis .d90){display:none}
+.rows .row:is(:nth-child(6n+4),:nth-child(6n+5),:nth-child(6n)):not(:nth-child(6n+4):last-child,:nth-child(6n+4):nth-last-child(2),:nth-child(6n+5):last-child) .axis .d30{display:inline}
+.cname h3{font:600 1.05rem/1.3 var(--sans)}
+.st{border:0;border-radius:999px;box-shadow:none;padding:.25rem .65rem;font:600 .75rem var(--sans);text-transform:none;letter-spacing:0}.st::before{border-radius:50%}
+.bars{height:2.75rem}.bars a{border-radius:3px}
+.axis{color:var(--mute);font-family:var(--sans)}.axis .upv{padding:.05rem .5rem;border-radius:999px;background:var(--ink);color:var(--paper)}
+.tip{border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.12)}
+.grp{grid-column:1/-1;border:1px solid var(--line);border-radius:calc(var(--r) + 6px);background:var(--sunk);box-shadow:none}
+.grp summary{border-bottom:0;padding:1rem 1.25rem}.grp[open] summary{border-bottom:0}
+.grp summary h3{font:600 1.1rem var(--sans)}.grp summary small{font-family:var(--sans)}
+.grp .rows{padding:0 .75rem .75rem}.grp .row{box-shadow:none}
+.legend{border:1px solid var(--line);border-radius:var(--r);background:var(--raised);box-shadow:none;font:500 .75rem var(--sans);color:var(--mute)}.legend i{border:0;border-radius:3px}
+.log{grid-template-columns:repeat(auto-fit,minmax(22rem,1fr));gap:.75rem}
+.entry,.upds{border:1px solid var(--line);border-radius:var(--r);background:var(--raised);box-shadow:none;overflow:hidden}
+.entry>header{border-bottom:1px solid var(--line)}.entry h3{font:600 1.1rem/1.3 var(--sans)}.upd{border-top:1px solid var(--line)}
+.tag{border:0;border-radius:999px;box-shadow:none;font:600 .75rem var(--sans);text-transform:none;letter-spacing:0}.tag::before{border-radius:50%}
+.page-title{font:700 clamp(1.9rem,4.5vw,2.8rem)/1.1 var(--sans);letter-spacing:-.03em}
+footer{background:transparent;border-top:0;padding-inline:clamp(1rem,3vw,1.5rem)}footer .wrap{max-width:calc(68rem - 2 * clamp(1rem,3vw,1.5rem));margin-top:1rem;margin-bottom:1rem;padding:1rem 1.25rem;border:1px solid var(--line);border-radius:var(--r);background:var(--raised);font:500 .8125rem var(--sans);color:var(--mute)}
+.box{border:1px solid var(--line);border-radius:var(--r);box-shadow:none}.box h2{font:600 1.15rem var(--sans)}
+.in{border:1px solid var(--line);border-radius:12px}.in:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--ink) 14%,transparent)}
+.opts{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.msg{border:1px solid var(--line);border-radius:14px}
+@media(max-width:820px){.banner .wrap{grid-template-columns:1fr 1fr;gap:.5rem}.banner h1{grid-row:auto;grid-column:1/-1;min-height:8rem;padding:1.25rem}.banner .meta li{padding:.7rem .9rem;font-size:.8125rem}.banner .meta li:first-child{grid-column:1/-1}.rows .row,.rows .row:nth-child(n){grid-column:1/-1}.log{grid-template-columns:1fr}}

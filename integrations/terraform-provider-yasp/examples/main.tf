@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     yasp = {
-      source = "yasp-dev/yasp"
+      source = "akshit-wtf/yasp"
     }
   }
 }

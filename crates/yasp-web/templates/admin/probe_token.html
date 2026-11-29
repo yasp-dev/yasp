@@ -12,10 +12,10 @@
 <nav class="tab-list" aria-label="How to run it"><label for="how-docker">Docker</label><label for="how-compose">Compose</label><label for="how-bin">Binary</label><label for="how-systemd">systemd</label></nav>
 <div class="tab-panel"><pre data-copy>docker run -d --name yasp-probe --restart unless-stopped -v yasp-probe:/data \
   -e YASP_PROBE_CENTER={{ center }} -e YASP_PROBE_TOKEN={{ token }} \
-  -e YASP_PROBE_DATA_DIR=/data ghcr.io/yasp-dev/yasp-probe</pre></div>
+  -e YASP_PROBE_DATA_DIR=/data ghcr.io/akshit-wtf/yasp-probe</pre></div>
 <div class="tab-panel"><pre data-copy>services:
   yasp-probe:
-    image: ghcr.io/yasp-dev/yasp-probe
+    image: ghcr.io/akshit-wtf/yasp-probe
     restart: unless-stopped
     environment:
       YASP_PROBE_CENTER: {{ center }}

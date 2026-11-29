@@ -2,6 +2,8 @@
 :root[data-theme=dark]{color-scheme:dark;--paper:#22221F;--raised:#2E2E2A;--sunk:#383834;--sh:#000;--ink:#F6F5F0;--mute:#A6A69E;--n:#3A3A37;--sl:none;--sd:block}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#22221F;--raised:#2E2E2A;--sunk:#383834;--sh:#000;--ink:#F6F5F0;--mute:#A6A69E;--n:#3A3A37;--sl:none;--sd:block}}
 *{box-sizing:border-box}html{background:var(--paper)}body{margin:0;border-top:6px solid var(--brand,transparent);color:var(--ink);font:400 1rem/1.5 var(--sans)}
+/* the footer sits at the bottom of the window on short pages */
+body{box-sizing:border-box;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}body>main{flex:1 0 auto;width:100%;box-sizing:border-box}
 a{color:inherit;text-decoration-thickness:2px;text-underline-offset:3px}:focus-visible{outline:3px dashed var(--ink);outline-offset:3px}
 .wrap{max-width:55rem;margin:0 auto;padding:0 clamp(1rem,3vw,1.5rem)}
 .only-light{display:var(--sl)!important}.only-dark{display:var(--sd)!important}
@@ -87,6 +89,28 @@ footer{border-top:2px solid var(--ink)}footer .wrap{display:flex;flex-wrap:wrap;
 @media(prefers-reduced-motion:reduce){.tip.pop,.tip.pop.show,.btn,.getup{transition:none}}
 .regions{display:flex;flex-wrap:wrap;gap:.35rem 1.1rem;margin:.6rem 0 0;padding:0;list-style:none;font:500 .75rem var(--mono);color:var(--mute)}.regions li{display:flex;align-items:center;gap:.4rem}.regions i{width:.65rem;height:.65rem;border:1.5px solid var(--ink);background:var(--n)}.regions .o{background:var(--o)}.regions .d{background:var(--d)}.regions .m{background:var(--m)}.regions span{color:var(--ink);font-weight:600}
 
+/* subscription pages */
+.sub{max-width:44rem;padding-bottom:2rem}.sub .page-title{margin-bottom:.75rem}.lede{font-size:1.15rem;max-width:46ch;margin:0 0 2rem}
+.box{border:3px solid var(--rule);background:var(--cell);padding:1.5rem;margin:0 0 2rem;box-shadow:var(--hard)}.box h2{border:0;padding:0;margin:0 0 .75rem;background:none;color:var(--ink);font:700 1.25rem/1.2 var(--display);letter-spacing:.01em;text-transform:none;display:flex;align-items:center;gap:.6rem}.box h2 svg{width:1.3rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:square}
+.box>p{margin:.25rem 0 1rem;color:var(--mute)}
+.fl{display:block;font-weight:800;font-size:.9rem;margin:1rem 0 .35rem}
+.in{display:block;width:100%;font:inherit;padding:.65rem .8rem;border:2px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:0;min-height:2.9rem}
+.in{border-width:3px}.in:focus{outline:0;box-shadow:4px 4px 0 var(--sh)}
+.btn{display:inline-flex;align-items:center;gap:.5rem;font:600 .9rem var(--mono);text-transform:uppercase;letter-spacing:.04em;padding:.7rem 1.2rem;border:2px solid var(--rule);background:var(--ink);color:var(--bg);cursor:pointer;margin-top:1.25rem;text-decoration:none;transition:transform .08s,box-shadow .08s}
+.btn{border-width:3px;box-shadow:var(--hard-sm)}.btn:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 0 var(--sh)}.btn:active{transform:translate(3px,3px);box-shadow:none}.btn.alt{background:var(--raised);color:var(--ink)}.btn.bad{background:var(--m);color:var(--on,#161616)}
+.btn:focus-visible,.in:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.opts{display:grid;gap:0;border:2px solid var(--rule);background:var(--bg);margin-top:.35rem}
+.opt{display:flex;align-items:center;gap:.7rem;padding:.65rem .8rem;border-top:1px solid color-mix(in srgb,var(--ink) 25%,transparent);font-weight:600;cursor:pointer}.opt:first-child{border-top:0}
+.opt input{appearance:none;width:1.15rem;height:1.15rem;border:2px solid var(--rule);margin:0;flex:none;background:var(--bg)}.opt input[type=radio]{border-radius:50%}
+.opt input:checked{background:var(--ink);box-shadow:inset 0 0 0 3px var(--bg)}
+.comps{display:none;margin:.5rem 0 0 1.85rem}.box:has(input[value=components]:checked) .comps{display:block}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.small{font-size:.85rem;color:var(--mute);margin:.75rem 0 0}
+.msg{border:3px solid var(--rule);padding:.85rem 1rem;font-weight:700;margin:0 0 1.5rem}.msg.ok{background:var(--o);color:#000}.msg.err{background:var(--m);color:#000}
+#push{display:none}.js #push.ready{display:block}.pstate{font-weight:700;margin:.75rem 0 0}
+.feeds{display:flex;gap:1rem;flex-wrap:wrap;font-weight:700}
+.via{margin-bottom:.25rem}.box:has(input[name=via][value=email]:checked) .v-hook,.box:not(:has(input[name=via][value=email]:checked)) .v-email{display:none}
+.v-slack,.v-teams,.v-webhook{display:none}.box:has(input[name=via][value=slack]:checked) .v-slack,.box:has(input[name=via][value=teams]:checked) .v-teams,.box:has(input[name=via][value=webhook]:checked) .v-webhook{display:block}
 /* ---- neo-brutalist layer: chunky borders, flat fills, hard offset shadows on everything you
    can see as an object (banner, cards, buttons, badges); pressing pushes it into its shadow */
 .wrap{max-width:60rem}
@@ -139,3 +163,4 @@ footer{margin-top:1rem;border-top:var(--bw) solid var(--ink);background:var(--ra
 .pmbody{padding:1.1rem 1.25rem 1.25rem}.pmbody h2{display:block;margin:1.4rem 0 .4rem;padding:0;background:none;color:var(--ink);font:700 1.15rem/1.3 var(--display);letter-spacing:0;text-transform:none}.pmbody h2:first-child{margin-top:0}.pmbody ul,.pmbody ol{padding-left:1.25rem}
 .pmbody h3{margin:1.1rem 0 .3rem;font:700 1rem/1.3 var(--display)}.pmbody hr{border:0;border-top:2px solid var(--ink);margin:1.25rem 0}
 .signin-note{margin:-.4rem 0 1.1rem;font:500 .8125rem var(--mono)}.signin-note a{font-weight:600}
+@media(max-width:520px){.grp summary{flex-wrap:wrap;gap:.4rem .6rem}.grp summary h3{font-size:1.1rem}.grp summary small{display:none}}

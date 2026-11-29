@@ -101,11 +101,48 @@ struct PageTpl {
     snippets: Vec<(&'static str, &'static str, String)>,
     /// A component slug to show in the per-component badge examples.
     example_slug: String,
+    /// The page's theme, and every theme: (id, name, what it looks like).
+    theme: String,
+    themes: &'static [(&'static str, &'static str, &'static str)],
     /// The static copy's settings (default when never set up).
     stat: yasp_db::repo::static_copy::Target,
     /// How the last publish went, in words, and whether it failed.
     stat_last: Option<(String, bool)>,
 }
+
+/// The public page's themes, in the order the picker shows them. Ids match
+/// [`pages::THEMES`].
+const THEMES: &[(&str, &str, &str)] = &[
+    (
+        "brutalist",
+        "Neo-brutalist",
+        "Thick outlines, hard shadows, loud status band",
+    ),
+    (
+        "minimal",
+        "Minimalist",
+        "White space and hairlines, no boxes",
+    ),
+    (
+        "constructivism",
+        "Constructivism",
+        "Cream, black and crimson, diagonal wedges",
+    ),
+    ("glass", "Glassmorphism", "Frosted cards over soft colour"),
+    (
+        "neumorphism",
+        "Neumorphism",
+        "Soft surfaces pressed out of the page",
+    ),
+    ("clay", "Claymorphism", "Puffy, rounded, pastel"),
+    (
+        "skeuomorphism",
+        "Skeuomorphism",
+        "Metal, linen and a backlit display",
+    ),
+    ("material", "Material", "Tonal surfaces and elevation"),
+    ("bento", "Bento grid", "Rounded tiles of different sizes"),
+];
 
 /// Badge and embed snippets for a page at `address`.
 fn snippets(address: &str, name: &str) -> Vec<(&'static str, &'static str, String)> {
@@ -193,6 +230,8 @@ async fn tpl(
         ),
     });
     Ok(PageTpl {
+        theme: p.theme.clone(),
+        themes: THEMES,
         stat,
         stat_last,
         cert,
@@ -290,6 +329,9 @@ async fn save(
                 crate::i18n::supported(lang).unwrap_or("en")
             };
             pages::set_language(&st.db, p.id, lang, now).await?;
+        }
+        if let Some(theme) = form.get("theme") {
+            pages::set_theme(&st.db, p.id, theme, now).await?;
         }
         let accent = if form.checked("use_accent") {
             form.text("accent")

@@ -86,6 +86,13 @@
     if (named && (!named.value || named.value === named.dataset.filled)) { put(named, label); named.dataset.filled = label; }
   });
 
+  // the theme picker: show the picked theme in the preview frame
+  document.addEventListener("change", (e) => {
+    if (!e.target.matches || !e.target.matches("input[name=theme]")) return;
+    const f = e.target.form && e.target.form.querySelector("iframe[data-theme-preview]");
+    if (f) f.src = f.dataset.themePreview + encodeURIComponent(e.target.value);
+  });
+
   // links that open their page's form in a modal; inside a modal they load in place
   async function loadModal(href) {
     const r = await fetch(href, { credentials: "same-origin", headers: { "X-Yasp-Modal": "1" } });

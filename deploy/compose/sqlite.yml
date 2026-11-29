@@ -10,7 +10,7 @@
 # YASP_PROBE_TOKEN, then `docker compose -f deploy/compose/sqlite.yml --profile probe up -d`.
 services:
   yasp:
-    image: ${YASP_IMAGE:-ghcr.io/yasp-dev/yasp:latest}
+    image: ${YASP_IMAGE:-ghcr.io/akshit-wtf/yasp:latest}
     build: { context: ../.., dockerfile: deploy/docker/Dockerfile, target: yasp }
     restart: unless-stopped
     ports: ["8080:8080"]
@@ -20,7 +20,7 @@ services:
       YASP_LOG_FORMAT: pretty
 
   probe:
-    image: ${PROBE_IMAGE:-ghcr.io/yasp-dev/yasp-probe:latest}
+    image: ${PROBE_IMAGE:-ghcr.io/akshit-wtf/yasp-probe:latest}
     build: { context: ../.., dockerfile: deploy/docker/Dockerfile, target: yasp-probe }
     restart: unless-stopped
     profiles: ["probe"]

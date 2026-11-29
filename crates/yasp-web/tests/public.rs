@@ -196,7 +196,7 @@ async fn the_page_renders_status_bars_and_incidents() {
         "no internal data"
     );
     assert!(
-        html.contains("<html lang=\"en\">") && html.contains("aria-label=\"Daily status of API")
+        html.contains("<html lang=\"en\" ") && html.contains("aria-label=\"Daily status of API")
     );
     // the outage 10 days ago shows on that day's bar
     assert!(
