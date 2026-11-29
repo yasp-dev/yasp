@@ -48,9 +48,11 @@ multiple-versions = "warn"
 wildcards = "deny"
 # Internal path dependencies are fine: every crate is `publish = false`.
 allow-wildcard-paths = true
-# The probe must stay small and the tree must not pull OpenSSL.
+# The probe must stay small and the tree must not pull OpenSSL. The one exception is the
+# opt-in `saml` feature: samael verifies signatures with libxmlsec1 and OpenSSL.
 deny = [
-    { name = "openssl-sys" },
+    { name = "openssl-sys", wrappers = ["openssl", "samael"] },
+    { name = "openssl", wrappers = ["samael"] },
     { name = "native-tls" },
 ]
 

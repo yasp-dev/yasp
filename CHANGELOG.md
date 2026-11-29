@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-29
+
 ### Added
 - Status page themes: Neo-brutalist (the default), Minimalist, Constructivism, Glassmorphism, Neumorphism, Claymorphism, Skeuomorphism, Material and Bento grid, each in light and dark. Each page picks its theme in its settings, with a live preview; new pages start with the main page's theme, and config export/import includes it.
 - Release builds: every version tag publishes `ghcr.io/akshit-wtf/yasp`, `yasp-probe` and `yasp-saml` images for linux/amd64 and linux/arm64, and attaches static Linux binaries to the GitHub release. Both architectures build natively from the same Dockerfile.
@@ -128,3 +130,6 @@ All notable changes to this project are documented here. The format follows
 - The dashboard stylesheet and scripts are separate cached files instead of being inlined in every page.
 - The status page uses spacing instead of rules between components and groups, and the colour key moved below the list.
 - Bar and chart tooltips are one shared popover that stays put while the page scrolls and glides between bars.
+
+[Unreleased]: https://github.com/Akshit-WTF/yasp/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/Akshit-WTF/yasp/releases/tag/v0.1.0
