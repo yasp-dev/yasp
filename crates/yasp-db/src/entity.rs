@@ -96,6 +96,7 @@ entity!(components, "components", {
     pub created_at: i64,
     pub updated_at: i64,
     pub show_regions: bool,
+    pub audience: Option<Json>,
 });
 
 entity!(component_monitors, "component_monitors", {
@@ -335,6 +336,7 @@ entity!(subscribers, "subscribers", {
     pub push_endpoint: Option<String>,
     pub push_p256dh: Option<String>,
     pub push_auth: Option<String>,
+    pub hook_url: Option<String>,
     pub scope: String,
     pub language: String,
     pub failures: i32,
@@ -503,4 +505,56 @@ entity!(monitor_escalation, "monitor_escalation", {
     pub monitor_id: Uuid,
     pub after_s: i32,
     pub channels: Json,
+});
+
+entity!(incident_postmortems, "incident_postmortems", {
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub incident_id: Uuid,
+    pub body_md: String,
+    pub published_at: Option<i64>,
+    pub updated_by: Option<Uuid>,
+    pub updated_at: i64,
+});
+
+entity!(maintenance_schedules, "maintenance_schedules", {
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub id: Uuid,
+    pub title: String,
+    pub message: Option<String>,
+    pub timezone: String,
+    pub rule: Json,
+    pub components: Json,
+    pub lead_days: i32,
+    pub notify: bool,
+    pub enabled: bool,
+    pub created_at: i64,
+    pub updated_at: i64,
+});
+
+entity!(maintenance_occurrences, "maintenance_occurrences", {
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub schedule_id: Uuid,
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub starts_at: i64,
+    pub incident_id: Option<Uuid>,
+});
+
+entity!(oncall_rotations, "oncall_rotations", {
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub id: Uuid,
+    pub name: String,
+    pub timezone: String,
+    pub rule: Json,
+    pub members: Json,
+    pub created_at: i64,
+    pub updated_at: i64,
+});
+
+entity!(oncall_overrides, "oncall_overrides", {
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub id: Uuid,
+    pub rotation_id: Uuid,
+    pub user_id: Uuid,
+    pub starts_at: i64,
+    pub ends_at: i64,
 });

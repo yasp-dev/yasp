@@ -230,6 +230,42 @@ impl Worker {
                     _ => crate::chat::pagerduty(&self.http, &self.policy, &key, alert).await,
                 }
             }
+            ChannelConfig::Oncall { rotation } => {
+                let now = yasp_db::now_ms();
+                let Some(shift) = yasp_db::repo::oncall::current(&self.db, *rotation, now).await?
+                else {
+                    return Ok(Sent::Permanent {
+                        error: "nobody is on call in this rotation right now".into(),
+                        code: None,
+                    });
+                };
+                let to = yasp_db::repo::users::get(&self.db, shift.user)
+                    .await?
+                    .and_then(|u| u.email);
+                let Some(to) = to else {
+                    return Ok(Sent::Permanent {
+                        error: "the person on call has no email address".into(),
+                        code: None,
+                    });
+                };
+                let Some(smtp) =
+                    settings::get::<_, settings::Smtp>(&self.db, settings::SMTP).await?
+                else {
+                    return Ok(Sent::Transient {
+                        error: "SMTP is not configured (Settings → Email)".into(),
+                        code: None,
+                        retry_after_ms: None,
+                    });
+                };
+                let password = settings::secret(&self.db, &self.keyring, settings::SMTP).await?;
+                match email::transport(&smtp, password.as_deref()) {
+                    Ok(t) => email::send(&t, &smtp.from, &[to], alert).await,
+                    Err(e) => Sent::Permanent {
+                        error: e,
+                        code: None,
+                    },
+                }
+            }
             ChannelConfig::Email { to } => {
                 let Some(smtp) =
                     settings::get::<_, settings::Smtp>(&self.db, settings::SMTP).await?
@@ -282,7 +318,21 @@ impl Worker {
             accent: page.accent.clone(),
         };
         let kind = event.event.kind.as_str();
-        let payload = &event.event.payload;
+        // components limited to an audience are left out of anything subscribers see
+        let restricted: Vec<String> = yasp_db::repo::components::list(&self.db)
+            .await?
+            .into_iter()
+            .filter(|c| !c.def.audience.is_empty())
+            .map(|c| c.def.name)
+            .collect();
+        let mut public = event.event.payload.clone();
+        if let Some(names) = public.get_mut("components").and_then(|v| v.as_array_mut()) {
+            names.retain(|n| {
+                n.as_str()
+                    .is_none_or(|n| !restricted.iter().any(|r| r == n))
+            });
+        }
+        let payload = &public;
         match s.kind {
             Kind::Push => {
                 let (Some(keys), Some(msg)) = (&s.push, sub::event_push(kind, payload, &info))
@@ -299,6 +349,52 @@ impl Worker {
                     Urgency::High
                 };
                 Ok(push::send(&self.http, vapid, keys, &msg, urgency).await)
+            }
+            Kind::Slack | Kind::Teams | Kind::Webhook => {
+                let Some(url) = s.hook_url.as_deref() else {
+                    return Ok(Sent::Permanent {
+                        error: "no address".into(),
+                        code: None,
+                    });
+                };
+                let manage = format!(
+                    "{}/s/manage/{}",
+                    info.base_url,
+                    tokens::make(&self.keyring, Purpose::Manage, s.id, now)
+                );
+                let msg = match kind {
+                    "subscriber.confirm" => sub::confirm_hook(
+                        &info,
+                        &format!(
+                            "{}/s/confirm/{}",
+                            info.base_url,
+                            tokens::make(&self.keyring, Purpose::Confirm, s.id, now)
+                        ),
+                    ),
+                    "subscriber.already" => sub::already_hook(&info, &manage),
+                    _ => match sub::event_hook(kind, payload, &info, &manage) {
+                        Some(m) => m,
+                        None => {
+                            return Ok(Sent::Permanent {
+                                error: "not a subscriber event".into(),
+                                code: None,
+                            });
+                        }
+                    },
+                };
+                let body = match s.kind {
+                    Kind::Slack => sub::slack_body(&msg),
+                    Kind::Teams => sub::teams_body(&msg),
+                    _ => sub::webhook_body(&msg),
+                };
+                // IP-literal addresses skip DNS, so the policy is checked on the URL too
+                if let Err(e) = yasp_checks::check_url(&self.policy, url) {
+                    return Ok(Sent::Permanent {
+                        error: e,
+                        code: None,
+                    });
+                }
+                Ok(crate::chat::post(&self.http, &self.policy, url, &body, &[]).await)
             }
             Kind::Email => {
                 let Some(to) = s.email.as_deref() else {

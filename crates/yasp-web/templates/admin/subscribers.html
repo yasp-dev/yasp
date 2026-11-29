@@ -1,14 +1,16 @@
 {% extends "admin/base.html" %}
 {% block title %}Subscribers{% endblock %}
 {% block main %}
-<div class="pagehead"><h1>Subscribers</h1><div class="actions"><a class="btn" href="/subscribe">{{ "external"|icon }}Sign-up page</a>{% if is_admin %}<a class="btn" href="/admin/subscribers.csv">{{ "download"|icon }}Export CSV</a>{% endif %}</div></div>
+<div class="pagehead"><h1>Subscribers</h1><div class="actions"><a class="btn" href="{{ signup }}">{{ "external"|icon }}Sign-up page</a>{% if is_admin %}<a class="btn" href="/admin/subscribers.csv{{ page_q }}">{{ "download"|icon }}Export CSV</a>{% endif %}</div></div>
+{% if pages.len() > 1 %}<form method="get" action="/admin/subscribers" class="pagepick"><label for="pagepick">{{ "layers"|icon }}Status page</label><select id="pagepick" name="page" data-autosubmit>{% for (pid, pname, on) in pages %}<option value="{{ pid }}"{% if *on %} selected{% endif %}>{{ pname }}</option>{% endfor %}</select><button class="sm no-js">Show</button></form>
+<p class="lead">Each status page has its own subscribers. They hear about incidents that affect that page's components; the main page's subscribers hear about everything.</p>{% endif %}
 <div class="kpis">
 <div><b>{{ counts.email }}</b><span>email subscribers</span></div>
 <div><b>{{ counts.push }}</b><span>browser subscribers</span></div>
 <div><b>{{ counts.pending }}</b><span>waiting to confirm</span></div>
 <div{% if counts.suppressed > 0 %} class="warn"{% endif %}><b>{{ counts.suppressed }}</b><span>suppressed after failures</span></div>
 </div>
-{% if is_admin %}<form method="post" action="/admin/subscribers/settings" class="fset"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+{% if is_admin %}<form method="post" action="/admin/subscribers/settings" class="fset"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><input type="hidden" name="page" value="{{ page_id }}">
 <header><h3>{{ "sliders"|icon }}Settings</h3><p>Published incidents and maintenance go to subscribers unless you turn off "Notify subscribers" when posting.</p></header><div>
 <label class="check" style="margin-top:0"><input type="checkbox" role="switch" name="allow"{% if allow %} checked{% endif %}><span>Visitors can subscribe<small>Shows "Get updates" on the status page. Existing subscribers keep getting updates either way.</small></span></label>
 <label for="hold">Wait before sending</label><div class="affix" style="max-width:14rem"><input id="hold" name="hold" value="{{ hold }}" inputmode="numeric"><span>seconds</span></div>
@@ -16,11 +18,11 @@
 <div class="actions"><button class="primary">{{ "check"|icon }}Save settings</button></div>
 </div></form>{% endif %}
 <h2>{{ "users"|icon }}People <span class="count">{{ counts.email + counts.push + counts.pending }}</span></h2>
-<form class="toolbar" method="get" action="/admin/subscribers"><label class="filter">{{ "search"|icon }}<input type="search" name="q" value="{{ q }}" placeholder="Search by address" aria-label="Search subscribers"></label>{% if !q.is_empty() %}<a class="btn ghost sm" href="/admin/subscribers">Clear</a>{% endif %}</form>
+<form class="toolbar" method="get" action="/admin/subscribers">{% if !page_q.is_empty() %}<input type="hidden" name="page" value="{{ page_id }}">{% endif %}<label class="filter">{{ "search"|icon }}<input type="search" name="q" value="{{ q }}" placeholder="Search by address" aria-label="Search subscribers"></label>{% if !q.is_empty() %}<a class="btn ghost sm" href="/admin/subscribers{{ page_q }}">Clear</a>{% endif %}</form>
 {% if lines.is_empty() %}<div class="empty">{{ "users"|icon }}{% if q.is_empty() %}<strong>No subscribers yet</strong><p>Visitors sign up with "Get updates" on the status page, by email or browser notifications.</p>{% else %}<p>Nobody matches “{{ q }}”.</p>{% endif %}</div>{% else %}
 <table class="hover"><thead><tr><th>Subscriber</th><th>Status</th><th>Follows</th><th>Joined</th><th>Last delivered</th><th></th></tr></thead><tbody>
 {% for s in lines %}<tr><td>{% if s.push %}{{ "bell"|icon }}{% else %}{{ "mail"|icon }}{% endif %} <strong>{{ s.who }}</strong></td><td><span class="s {{ s.state }}">{{ s.state|human }}</span></td><td>{{ s.follows }}</td><td class="mono">{{ s.since }}</td><td class="mono">{{ s.last }}</td>
 <td class="end">{% if is_admin %}<div class="actions">{% if s.state == "suppressed" %}<form method="post" action="/admin/subscribers/{{ s.id }}/unsuppress" class="inline"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="sm">{{ "refresh"|icon }}Resume</button></form>{% endif %}<form method="post" action="/admin/subscribers/{{ s.id }}/delete" class="inline" data-confirm="Remove {{ s.who }}?" data-confirm-detail="They stop getting updates and their data is deleted. They can subscribe again." data-confirm-label="Remove"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="danger sm icon-only" aria-label="Remove {{ s.who }}">{{ "trash"|icon }}</button></form></div>{% endif %}</td></tr>{% endfor %}
 </tbody></table>
-{% if more %}<p class="hint">Showing the newest 100. <a href="/admin/subscribers?all=1{% if !q.is_empty() %}&amp;q={{ q }}{% endif %}">Show all</a>.</p>{% endif %}{% endif %}
+{% if more %}<p class="hint">Showing the newest 100. <a href="/admin/subscribers?all=1{% if !q.is_empty() %}&amp;q={{ q }}{% endif %}{% if !page_q.is_empty() %}&amp;page={{ page_id }}{% endif %}">Show all</a>.</p>{% endif %}{% endif %}
 {% endblock %}

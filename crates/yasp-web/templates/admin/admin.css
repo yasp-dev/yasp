@@ -248,7 +248,8 @@ td>.actions{margin:0;justify-content:flex-end;flex-wrap:nowrap}
 .tile:hover{background:var(--hover)}
 .tile:has(input:checked),.tile[aria-current]{background:var(--ink);color:var(--bg)}.tile:has(input:checked) span,.tile[aria-current] span{color:var(--bg);opacity:.75}
 .tile:has(input:focus-visible){outline:3px solid var(--brand);outline-offset:-3px}
-.tiles.kinds{grid-template-columns:repeat(4,1fr)}@media(max-width:1100px){.tiles.kinds{grid-template-columns:repeat(3,1fr)}}@media(max-width:760px){.tiles.kinds{grid-template-columns:repeat(2,1fr)}}
+/* eight kinds: four across, or two, so rows are always full */
+.tiles.kinds{grid-template-columns:repeat(4,1fr)}@media(max-width:900px){.tiles.kinds{grid-template-columns:repeat(2,1fr)}}
 .smtp-custom{display:none}form:has(select[name=preset] option[value=custom]:checked) .smtp-custom{display:block}
 
 /* ----------------------------------------------------------- disclosure --- */
@@ -344,7 +345,7 @@ body{grid-template-columns:1fr}
 .filter input{border:0;background:transparent;padding:0;min-height:2.4rem}.filter input:focus,.filter input:hover{box-shadow:none}
 .filter:focus-within{box-shadow:4px 4px 0 var(--brand)}
 .s-kind{display:inline-flex;align-items:center;gap:.45rem;font-size:.88rem}.s-kind .i{color:var(--mute)}
-.picks .check{gap:1rem;padding:.45rem .5rem .45rem .85rem}.picks .check>span{flex:1;font-weight:700}.picks select{width:auto;min-width:15rem;min-height:2.2rem;font-size:.85rem}
+.picks .check{gap:1rem;padding:.45rem .5rem .45rem .85rem}.picks .check>span{flex:1 1 8rem;min-width:0;font-weight:700;overflow-wrap:anywhere}.picks select{flex:0 1 15rem;width:15rem;min-width:9rem;max-width:60%;min-height:2.2rem;font-size:.85rem}
 button.icon-only{padding:0;width:2.1rem}
 .affix>button{border-left:0}
 .lead{color:var(--mute);margin:-.75rem 0 1.5rem;max-width:68ch}
@@ -362,6 +363,8 @@ dialog.modal{text-align:left;font-weight:400}
 .timeline .t-head .t-edit{width:1.9rem;height:1.9rem;margin-left:auto;opacity:.6}.timeline li:hover .t-edit,.t-edit:focus-visible{opacity:1}
 /* drag-and-drop layout */
 .layout .lt{border-top:3px solid var(--rule)}.layout .gsec .lt{border-top:0}
+/* every list on the page shares column widths, so statuses line up across groups */
+.layout .lt{table-layout:fixed;width:100%}.layout .lt td:nth-last-child(2){width:38%}.layout .lt td:last-child{width:3.5rem}
 .handle-cell{width:2.5rem;padding-right:0!important}
 .handle{display:inline-grid;place-items:center;width:1.9rem;height:1.9rem;min-height:0;padding:0;border:0;background:transparent;color:var(--mute);cursor:grab;touch-action:none}
 .handle:hover{transform:none;box-shadow:none;color:var(--ink);background:var(--hover)}.handle:focus-visible{color:var(--ink)}
@@ -372,6 +375,8 @@ tr.dragging td{background:color-mix(in srgb,var(--brand) 12%,transparent)}
 .drop-hint{display:none}.drop-hint td{padding:1rem .6rem;color:var(--mute);font-size:.85rem;text-align:center;border:2px dashed color-mix(in srgb,var(--ink) 35%,transparent)}
 tbody:not(:has(tr[data-comp])) .drop-hint{display:table-row}
 .layout>.lt tbody:not(:has(tr[data-comp])) .drop-hint{display:none}.layout.is-dragging>.lt tbody .drop-hint{display:table-row}
+.layout>.loose:not(:has(tr[data-comp])){display:none}.layout.is-dragging>.loose{display:table}.layout.is-dragging>.loose:not(:has(tr[data-comp])){border-top:0}
+.layout>.loose+.gsec,.layout>.gsec+.loose:has(tr[data-comp]){margin-top:1.5rem}
 .layout.is-dragging tbody .drop-hint td{border-color:var(--brand)}
 .moved{animation:moved .6s ease-out}@keyframes moved{from{background:color-mix(in srgb,var(--brand) 25%,transparent)}}
 @media(prefers-reduced-motion:reduce){.moved{animation:none}}
@@ -395,6 +400,7 @@ tr.muted td{opacity:.55}
 .chantiles{grid-template-columns:repeat(3,1fr)}@media(max-width:700px){.chantiles{grid-template-columns:repeat(2,1fr)}}
 .chantiles .logo{grid-row:span 2;display:grid;place-items:center;width:1.6rem;height:1.6rem;border:2px solid currentColor;font:800 .85rem var(--sans)}
 .chanform .ck{display:none}
+.chanform:has(input[name=kind][value=oncall]:checked) .ck-oncall{display:block}
 .chanform:has(input[name=kind][value=email]:checked) .ck-email{display:block}
 .chanform:has(input[name=kind][value=slack]:checked) .ck-url,.chanform:has(input[name=kind][value=slack]:checked) .ck-slack{display:block}
 .chanform:has(input[name=kind][value=teams]:checked) .ck-url,.chanform:has(input[name=kind][value=teams]:checked) .ck-teams{display:block}
@@ -452,7 +458,6 @@ dialog.modal{background:var(--bg);border:3px solid var(--rule);box-shadow:var(--
 .tiles .tile:has(input:focus-visible){outline:3px dashed var(--ink);outline-offset:-7px;z-index:1}
 .tiles .tile:has(input:checked:focus-visible),.tiles .tile[aria-current]:has(input:focus-visible){outline-color:var(--bg)}
 /* monitor types: the most common one spans two columns, which fills the grid at 4, 3 and 2 columns */
-.tiles.kinds>.tile:first-child{grid-column:span 2}
 
 /* regions: probes as places */
 .range.regions{border-bottom:3px solid var(--rule);width:max-content;max-width:100%;flex-wrap:wrap;margin:1.5rem 0 -.5rem}
@@ -463,3 +468,21 @@ dialog.modal{background:var(--bg);border:3px solid var(--rule);box-shadow:var(--
 .regions-grid{margin-top:2.5rem}.scrollx{overflow-x:auto}
 .rgrid{min-width:max-content}.rgrid th:not(:first-child),.rgrid td:not(:first-child){text-align:right;white-space:nowrap}
 .rgrid .rc{display:inline-flex;align-items:center;gap:.45rem;font:600 .8rem var(--mono);font-variant-numeric:tabular-nums}
+
+/* badges and embeds */
+.embed-preview{display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-start;margin-bottom:.5rem}.embed-preview img{display:block;height:20px}.embed-preview iframe{border:0;width:100%;max-width:24rem;height:6.5rem}
+pre.snippet{white-space:pre-wrap;word-break:break-all}
+.pm-state{margin:0;color:var(--mute);display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+/* recurring maintenance: show only the fields the repeat uses */
+.rec:has(#repeat option[value=day]:checked) :is(.weekly,.monthly),.rec:has(#repeat option[value=week]:checked) .monthly,.rec:has(#repeat option[value=month]:checked) .weekly{display:none}
+.seg.days{flex-wrap:wrap}
+.rec-preview{display:flex;flex-wrap:wrap;gap:.35rem 1rem;align-items:baseline;margin-top:1rem;padding:.7rem .9rem;border:2px dashed var(--rule);font:500 .8rem var(--mono)}.rec-preview b{font-family:inherit;font-weight:700}
+form:has(#who option[value=everyone]:checked) .aud{display:none}
+/* on-call */
+.card.oncall{margin-bottom:1.5rem}.oc-head{display:flex;justify-content:space-between;gap:1rem;align-items:flex-start}.oc-head h2{margin:0}.oc-head .hint{margin:.25rem 0 0}
+.oc-now{display:flex;flex-wrap:wrap;align-items:baseline;gap:.4rem .8rem;margin:1rem 0;padding:.9rem 1rem;border:2px solid var(--rule);background:var(--field)}.oc-now strong{font-size:1.15rem}.oc-label{font:600 .72rem var(--mono);text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+table.oc-next{margin-bottom:.5rem}.oc-ovr{list-style:none;margin:.5rem 0;padding:0}.oc-ovr li{display:flex;align-items:center;gap:1rem;padding:.4rem 0;border-bottom:1px solid var(--line, color-mix(in srgb,var(--ink) 20%,transparent))}
+.oc-people .pos{width:3.2rem;min-height:2rem;padding:.25rem .4rem;text-align:center}
+.oc-head h2{border:0;padding:0;font-size:1.35rem}
+.okline{display:flex;gap:.5rem;align-items:center;margin:0 0 1rem;font-weight:600}
+#static:not(:has(input[name=enabled]:checked)) .statf{display:none}

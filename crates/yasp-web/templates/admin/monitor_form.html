@@ -12,6 +12,7 @@
 <a class="tile" data-modal href="/admin/monitors/new?kind=dns"{% if f.kind == "dns" %} aria-current="true"{% endif %}>{{ "dns"|icon }}<b>DNS record</b><span>Resolves and compares answers</span></a>
 <a class="tile" data-modal href="/admin/monitors/new?kind=icmp"{% if f.kind == "icmp" %} aria-current="true"{% endif %}>{{ "zap"|icon }}<b>Ping</b><span>Hosts and network gear</span></a>
 <a class="tile" data-modal href="/admin/monitors/new?kind=statuspage"{% if f.kind == "statuspage" %} aria-current="true"{% endif %}>{{ "layers"|icon }}<b>Third-party service</b><span>Another company's status page</span></a>
+<a class="tile" data-modal href="/admin/monitors/new?kind=domain"{% if f.kind == "domain" %} aria-current="true"{% endif %}>{{ "calendar"|icon }}<b>Domain expiry</b><span>Warns before the registration lapses</span></a>
 <a class="tile" data-modal href="/admin/monitors/new?kind=heartbeat"{% if f.kind == "heartbeat" %} aria-current="true"{% endif %}>{{ "refresh"|icon }}<b>Scheduled job</b><span>Your cron job pings yasp</span></a>
 </div>{% endif %}
 {% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}

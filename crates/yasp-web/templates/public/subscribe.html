@@ -3,13 +3,13 @@
 {% block main %}
 <style>
 .sub{max-width:44rem;padding-bottom:2rem}.sub .page-title{margin-bottom:.75rem}.lede{font-size:1.15rem;max-width:46ch;margin:0 0 2rem}
-.box{border:3px solid var(--rule);background:var(--cell);padding:1.5rem;margin:0 0 1.5rem}.box h2{border:0;padding:0;margin:0 0 .35rem;display:flex;align-items:center;gap:.6rem}.box h2 svg{width:1.3rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:square}
+.box{border:3px solid var(--rule);background:var(--cell);padding:1.5rem;margin:0 0 2rem;box-shadow:var(--hard)}.box h2{border:0;padding:0;margin:0 0 .75rem;background:none;color:var(--ink);font:700 1.25rem/1.2 var(--display);letter-spacing:.01em;text-transform:none;display:flex;align-items:center;gap:.6rem}.box h2 svg{width:1.3rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:square}
 .box>p{margin:.25rem 0 1rem;color:var(--mute)}
 .fl{display:block;font-weight:800;font-size:.9rem;margin:1rem 0 .35rem}
 .in{display:block;width:100%;font:inherit;padding:.65rem .8rem;border:2px solid var(--rule);background:var(--bg);color:var(--ink);border-radius:0;min-height:2.9rem}
-.in:focus{outline:0;box-shadow:4px 4px 0 var(--ink)}
+.in{border-width:3px}.in:focus{outline:0;box-shadow:4px 4px 0 var(--sh)}
 .btn{display:inline-flex;align-items:center;gap:.5rem;font:600 .9rem var(--mono);text-transform:uppercase;letter-spacing:.04em;padding:.7rem 1.2rem;border:2px solid var(--rule);background:var(--ink);color:var(--bg);cursor:pointer;margin-top:1.25rem;text-decoration:none;transition:transform .08s,box-shadow .08s}
-.btn:hover{transform:translate(-2px,-2px);box-shadow:3px 3px 0 0 var(--bg),3px 3px 0 2px var(--ink)}.btn.alt{background:transparent;color:var(--ink)}.btn.alt:hover{box-shadow:3px 3px 0 0 var(--ink)}.btn.bad{background:var(--m);color:var(--on,#161616)}
+.btn{border-width:3px;box-shadow:var(--hard-sm)}.btn:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 0 var(--sh)}.btn:active{transform:translate(3px,3px);box-shadow:none}.btn.alt{background:var(--raised);color:var(--ink)}.btn.bad{background:var(--m);color:var(--on,#161616)}
 .btn:focus-visible,.in:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .opts{display:grid;gap:0;border:2px solid var(--rule);background:var(--bg);margin-top:.35rem}
 .opt{display:flex;align-items:center;gap:.7rem;padding:.65rem .8rem;border-top:1px solid color-mix(in srgb,var(--ink) 25%,transparent);font-weight:600;cursor:pointer}.opt:first-child{border-top:0}
@@ -21,6 +21,8 @@
 .msg{border:3px solid var(--rule);padding:.85rem 1rem;font-weight:700;margin:0 0 1.5rem}.msg.ok{background:var(--o);color:#000}.msg.err{background:var(--m);color:#000}
 #push{display:none}.js #push.ready{display:block}.pstate{font-weight:700;margin:.75rem 0 0}
 .feeds{display:flex;gap:1rem;flex-wrap:wrap;font-weight:700}
+.via{margin-bottom:.25rem}.box:has(input[name=via][value=email]:checked) .v-hook,.box:not(:has(input[name=via][value=email]:checked)) .v-email{display:none}
+.v-slack,.v-teams,.v-webhook{display:none}.box:has(input[name=via][value=slack]:checked) .v-slack,.box:has(input[name=via][value=teams]:checked) .v-teams,.box:has(input[name=via][value=webhook]:checked) .v-webhook{display:block}
 </style>
 <div class="sub">
 {% if view == "form" %}
@@ -28,9 +30,15 @@
 <p class="lede">{{ "Hear about incidents, maintenance and recoveries as soon as they're posted."|t }}</p>
 {% if let Some(e) = error %}<p class="msg err" role="alert">{{ e }}</p>{% endif %}
 <form class="box" method="post" action="{{ l.root }}/subscribe">
-<h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM2 6l10 7 10-7"/></svg>{{ "Email"|t }}</h2>
-<p>{{ "We send a confirmation link first. Every email has a one-click unsubscribe."|t }}</p>
-<label class="fl" for="email">{{ "Email address"|t }}</label><input class="in" id="email" name="email" type="email" required autocomplete="email" value="{{ email }}" placeholder="you@example.com">
+<h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM2 6l10 7 10-7"/></svg>{{ "Where to send updates"|t }}</h2>
+<div class="opts via" role="radiogroup" aria-label="{{ "Where to send updates"|t }}">{% for (v, label) in vias %}<label class="opt"><input type="radio" name="via" value="{{ v }}"{% if via == *v %} checked{% endif %}>{{ label }}</label>{% endfor %}</div>
+<div class="v-email"><p class="small">{{ "We send a confirmation link first. Every email has a one-click unsubscribe."|t }}</p>
+<label class="fl" for="email">{{ "Email address"|t }}</label><input class="in" id="email" name="email" type="email" autocomplete="email" value="{{ email }}" placeholder="you@example.com"></div>
+<div class="v-hook"><label class="fl" for="hook_url">{{ "Webhook address"|t }}</label><input class="in" id="hook_url" name="hook_url" type="url" inputmode="url" autocomplete="off" spellcheck="false" value="{{ hook_url }}" placeholder="https://">
+<p class="small v-slack">{{ "In Slack, add the Incoming Webhooks app to a channel and paste its address."|t }}</p>
+<p class="small v-teams">{{ "In Teams, set up the Workflows template that posts to a channel when a webhook request is received, and paste its address."|t }}</p>
+<p class="small v-webhook">{{ "Any HTTPS address. Updates arrive as JSON POST requests."|t }}</p>
+<p class="small">{{ "We post a confirmation link there first. Nothing else is sent until someone opens it."|t }}</p></div>
 <label class="hp" aria-hidden="true">{{ "Leave this empty"|t }} <input name="website" tabindex="-1" autocomplete="off"></label>
 {% if comps.len() > 1 %}<span class="fl">{{ "What to follow"|t }}</span>
 <div class="opts"><label class="opt"><input type="radio" name="scope" value="page"{% if whole_page %} checked{% endif %}>{{ "Everything on this page"|t }}</label><label class="opt"><input type="radio" name="scope" value="components"{% if !whole_page %} checked{% endif %}>{{ "Only some components"|t }}</label></div>
@@ -44,6 +52,10 @@
 <p class="pstate" role="status" aria-live="polite"></p>
 </section>{% endif %}
 <section class="box"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9M4 19h1"/></svg>{{ "Feeds"|t }}</h2><p>{{ "For feed readers and chat integrations."|t }}</p><div class="feeds"><a href="{{ l.root }}/feed.atom">{{ "Atom feed"|t }}</a><a href="{{ l.root }}/feed.rss">{{ "RSS feed"|t }}</a></div></section>
+{% else if view == "posted" %}
+<h1 class="page-title">{{ "Confirm in your channel"|t }}</h1>
+<p class="lede">{{ "We posted a message with a confirmation link there. Nothing else is sent until someone opens it. The link works for 48 hours."|t }}</p>
+<a class="btn alt" href="{{ l.root }}/">{{ "Back to the status page"|t }}</a>
 {% else if view == "sent" %}
 <h1 class="page-title">{{ "Check your inbox"|t }}</h1>
 <p class="lede">{{ "If the address can receive updates, a confirmation link is on its way. It works for 48 hours."|t }}</p>

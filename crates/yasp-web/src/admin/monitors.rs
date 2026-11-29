@@ -65,6 +65,12 @@ pub(crate) struct Fields {
     ping_count: String,
     /// Third-party status page: the component to watch (empty: the whole service).
     sp_component: String,
+    /// Third-party status page: region or location (AWS, Google Cloud, Azure).
+    sp_region: String,
+    /// Third-party status page format: empty to detect from the address.
+    sp_provider: String,
+    /// Domain expiry: the domain.
+    domain: String,
 }
 
 impl Fields {
@@ -81,6 +87,10 @@ impl Fields {
         f.url = "https://".into();
         if kind == MonitorKind::Statuspage {
             f.interval_s = "300".into();
+        }
+        if kind == MonitorKind::Domain {
+            f.interval_s = "21600".into();
+            f.warn_days = "30".into();
         }
         if kind == MonitorKind::Tls {
             f.port = "443".into();
@@ -158,6 +168,16 @@ impl Fields {
             Some(CheckSpec::Statuspage(c)) => {
                 f.url.clone_from(&c.url);
                 f.sp_component = c.component.clone().unwrap_or_default();
+                f.sp_region = c.region.clone().unwrap_or_default();
+                // a format the address implies stays implicit, so changing the address
+                // re-detects it
+                if yasp_model::StatusProvider::for_url(&c.url).unwrap_or_default() != c.provider {
+                    f.sp_provider = c.provider.to_string();
+                }
+            }
+            Some(CheckSpec::Domain(c)) => {
+                f.domain.clone_from(&c.domain);
+                f.warn_days = c.warn_days.to_string();
             }
             _ => {}
         }
@@ -180,6 +200,9 @@ impl Fields {
             host: g("host"),
             port: g("port"),
             sp_component: g("sp_component"),
+            sp_region: g("sp_region"),
+            sp_provider: g("sp_provider"),
+            domain: g("domain"),
             interval_s: g("interval_s"),
             timeout_ms: g("timeout_ms"),
             retries: g("retries"),
@@ -256,14 +279,50 @@ fn def_from(form: &FormData) -> Result<MonitorDef, String> {
             }
             MonitorDef::new(&f.slug, &f.name, CheckSpec::Http(h))
         }
-        MonitorKind::Statuspage => MonitorDef::new(
-            &f.slug,
-            &f.name,
-            CheckSpec::Statuspage(yasp_model::StatuspageCheck {
-                url: f.url.trim_end_matches('/').to_owned(),
-                component: Some(f.sp_component.clone()).filter(|c| !c.is_empty()),
-            }),
-        ),
+        MonitorKind::Statuspage => {
+            let url = f.url.trim_end_matches('/').to_owned();
+            let provider = if f.sp_provider.is_empty() {
+                yasp_model::StatusProvider::for_url(&url).unwrap_or_default()
+            } else {
+                f.sp_provider
+                    .parse()
+                    .map_err(|_| "pick a page format".to_owned())?
+            };
+            MonitorDef::new(
+                &f.slug,
+                &f.name,
+                CheckSpec::Statuspage(yasp_model::StatuspageCheck {
+                    url,
+                    component: Some(f.sp_component.clone()).filter(|c| !c.is_empty()),
+                    region: Some(f.sp_region.clone())
+                        .filter(|c| !c.is_empty() && provider.has_regions()),
+                    provider,
+                }),
+            )
+        }
+        MonitorKind::Domain => {
+            let domain = f
+                .domain
+                .trim()
+                .trim_start_matches("https://")
+                .trim_start_matches("http://")
+                .split(['/', '?', '#'])
+                .next()
+                .unwrap_or_default()
+                .to_lowercase();
+            MonitorDef::new(
+                &f.slug,
+                &f.name,
+                CheckSpec::Domain(yasp_model::DomainCheck {
+                    domain,
+                    warn_days: if f.warn_days.is_empty() {
+                        30
+                    } else {
+                        num(&f.warn_days, "warning")?
+                    },
+                }),
+            )
+        }
         MonitorKind::Tls => MonitorDef::new(
             &f.slug,
             &f.name,
@@ -379,6 +438,13 @@ const INTERVALS: &[(u32, &str)] = &[
     (1800, "30 minutes"),
     (3600, "1 hour"),
 ];
+/// Domain registrations change slowly; registries rate-limit lookups.
+const DOMAIN_INTERVALS: &[(u32, &str)] = &[
+    (3600, "1 hour"),
+    (21600, "6 hours"),
+    (43200, "12 hours"),
+    (86400, "1 day"),
+];
 const PERIODS: &[(u32, &str)] = &[
     (60, "1 minute"),
     (300, "5 minutes"),
@@ -417,7 +483,14 @@ async fn form_tpl(st: &AppState, user: &CurrentUser, f: Fields, error: Option<St
         nav: Nav::new(user, "monitors", None),
         title: "Add monitor".into(),
         action: "/admin/monitors".into(),
-        intervals: options(INTERVALS, &f.interval_s),
+        intervals: options(
+            if f.kind == "domain" {
+                DOMAIN_INTERVALS
+            } else {
+                INTERVALS
+            },
+            &f.interval_s,
+        ),
         heartbeat_periods: options(PERIODS, &f.interval_s),
         components: component_choices(st).await,
         show_advanced: false,
@@ -574,10 +647,18 @@ fn target_of(spec: Option<&yasp_model::CheckSpec>) -> String {
         Some(C::Http(h)) => format!("{} {}", h.method, h.url),
         Some(C::Tcp(t)) => format!("{}:{}", t.host, t.port),
         Some(C::Tls(t)) => format!("{}:{}", t.host, t.port),
-        Some(C::Statuspage(c)) => match &c.component {
-            Some(n) => format!("{} ({n})", c.url),
-            None => c.url.clone(),
-        },
+        Some(C::Statuspage(c)) => {
+            let only: Vec<&str> = [c.component.as_deref(), c.region.as_deref()]
+                .into_iter()
+                .flatten()
+                .collect();
+            if only.is_empty() {
+                c.url.clone()
+            } else {
+                format!("{} ({})", c.url, only.join(", "))
+            }
+        }
+        Some(C::Domain(d)) => d.domain.clone(),
         Some(C::Dns(d)) => format!("{} {}", d.name, d.record_type),
         Some(C::Icmp(i)) => i.host.clone(),
         None => String::new(),
@@ -649,6 +730,7 @@ async fn metrics(
     range: Option<&str>,
     probe: Option<ProbeId>,
     names: &std::collections::HashMap<ProbeId, String>,
+    kind: MonitorKind,
     now: i64,
 ) -> yasp_db::Result<Metrics> {
     use crate::stats::{self, ms, percent};
@@ -672,16 +754,21 @@ async fn metrics(
         .find_map(|r| r.result.cert_expires_at)
         .map(|exp| {
             let days = (exp - now).div_euclid(86_400_000);
+            let (what, soon) = if kind == MonitorKind::Domain {
+                ("Domain registration", 30)
+            } else {
+                ("Certificate", 14)
+            };
             let class = match days {
                 ..0 => "bad",
-                0..14 => "warn",
+                d if d < soon => "warn",
                 _ => "",
             };
             let headline = match days {
-                ..0 => "Certificate expired".to_owned(),
-                0 => "Certificate expires today".to_owned(),
-                1 => "Certificate expires tomorrow".to_owned(),
-                d => format!("Certificate valid for {d} more days"),
+                ..0 => format!("{what} expired"),
+                0 => format!("{what} expires today"),
+                1 => format!("{what} expires tomorrow"),
+                d => format!("{what} valid for {d} more days"),
             };
             let date = jiff::Timestamp::from_millisecond(exp)
                 .map(|t| t.strftime("expires %Y-%m-%d %H:%M UTC").to_string())
@@ -851,10 +938,12 @@ async fn load_detail(
         range,
         probe.and_then(|p| p.parse().ok()),
         &names,
+        m.def.kind,
         now,
     )
     .await?;
-    let no_capable_probe = yasp_proto::Capability::for_kind(m.def.kind).is_some_and(|cap| {
+    let needs = m.def.spec.as_ref().map(yasp_proto::Capability::for_spec);
+    let no_capable_probe = needs.is_some_and(|cap| {
         let assigned: Vec<_> = all_probes
             .iter()
             .filter(|p| assigned.contains(&p.id))
@@ -891,8 +980,7 @@ async fn load_detail(
             .filter(|p| p.status != yasp_model::ProbeStatus::Revoked)
             .map(|p| ProbeChoice {
                 checked: assigned.contains(&p.id),
-                unable: yasp_proto::Capability::for_kind(m.def.kind)
-                    .is_some_and(|c| !p.capabilities.contains(&c)),
+                unable: needs.is_some_and(|c| !p.capabilities.contains(&c)),
                 id: p.id.to_string(),
                 name: p.name,
             })

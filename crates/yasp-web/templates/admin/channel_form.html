@@ -14,6 +14,7 @@
 <label class="tile"><input type="radio" name="kind" value="ntfy">{{ "bell"|icon }}<b>ntfy</b><span>Push to phones</span></label>
 <label class="tile"><input type="radio" name="kind" value="pagerduty">{{ "zap"|icon }}<b>PagerDuty</b><span>Pages on-call, resolves itself</span></label>
 <label class="tile"><input type="radio" name="kind" value="opsgenie">{{ "alert"|icon }}<b>Opsgenie</b><span>Pages on-call, closes itself</span></label>
+<label class="tile"><input type="radio" name="kind" value="oncall">{{ "users"|icon }}<b>On-call rotation</b><span>Emails whoever is on call</span></label>
 <label class="tile"><input type="radio" name="kind" value="webhook">{{ "plug"|icon }}<b>Webhook</b><span>Signed JSON to your endpoint</span></label>
 </div>
 <label for="ch-name">Name</label><input id="ch-name" name="name" required placeholder="On-call team">
@@ -24,6 +25,7 @@
 <p class="field-note ck ck-discord">In Discord: channel settings → Integrations → Webhooks → New webhook → Copy URL.</p>
 <p class="field-note ck ck-ntfy">The topic URL, like https://ntfy.sh/acme-alerts. Pick a hard-to-guess topic name on public servers.</p>
 <p class="field-note ck ck-webhook">Each request carries <code>Yasp-Signature: t=&lt;unix time&gt;,v1=&lt;hex&gt;</code>, an HMAC-SHA256 of <code>t.body</code> with the channel's secret (shown after saving).</p></div>
+<div class="ck ck-oncall"><label for="ch-rot">Rotation</label>{% if rotations.is_empty() %}<p class="hint">No rotations yet. <a href="/admin/oncall/new">Add one on the On-call page</a> first.</p>{% else %}<select id="ch-rot" name="rotation">{% for (rid, rname) in rotations %}<option value="{{ rid }}">{{ rname }}</option>{% endfor %}</select>{% endif %}<p class="field-note">Each alert goes to the person on call at that moment, at their sign-in email. Uses the email settings on the Notifications page.</p></div>
 <div class="ck ck-telegram"><label for="ch-chat">Chat id</label><input id="ch-chat" name="chat_id" placeholder="-1001234567890"><p class="field-note">Add your bot to the group or channel, then use its id (send a message and open api.telegram.org/bot&lt;token&gt;/getUpdates), or @channelname.</p></div>
 <div class="ck ck-opsgenie"><label>Region</label><div class="seg" role="radiogroup" aria-label="Region" style="max-width:20rem"><label><input type="radio" name="region" value="us" checked><span>US</span></label><label><input type="radio" name="region" value="eu"><span>EU</span></label></div></div>
 <div class="ck ck-secret"><label for="ch-secret"><span class="ck ck-telegram">Bot token</span><span class="ck ck-pagerduty">Integration routing key</span><span class="ck ck-opsgenie">API key</span><span class="ck ck-ntfy">Access token <span class="opt">optional</span></span></label><input id="ch-secret" name="secret" type="password" autocomplete="off"><p class="field-note">{{ "lock"|icon }} Stored encrypted and never shown again.<span class="ck ck-pagerduty"> In PagerDuty: Service → Integrations → Events API v2.</span><span class="ck ck-opsgenie"> In Opsgenie: Settings → Integrations → API, with create and close alert rights.</span><span class="ck ck-telegram"> From @BotFather.</span></p></div>

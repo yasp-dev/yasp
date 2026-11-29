@@ -1,0 +1,22 @@
+{% extends "admin/base.html" %}
+{% block title %}On-call{% endblock %}
+{% block main %}
+<div class="pagehead"><h1>On-call</h1>{% if can_edit %}<div class="actions"><a class="btn primary" href="/admin/oncall/new" data-modal data-wide>{{ "plus"|icon }}Add rotation</a></div>{% endif %}</div>
+<p class="lead">Who answers alerts, taking turns. To page whoever is on call, add an "On-call rotation" channel under Notifications and use it in a monitor's alerts or escalation; it emails the person on call at that moment.</p>
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+{% if rotations.is_empty() %}<div class="empty">{{ "users"|icon }}<strong>No rotations yet</strong><p>Add the people who take turns answering alerts, and when they hand over.</p>{% if can_edit %}<div class="actions"><a class="btn primary" href="/admin/oncall/new" data-modal data-wide>{{ "plus"|icon }}Add rotation</a></div>{% endif %}</div>{% endif %}
+{% for r in rotations %}<section class="card oncall">
+<div class="oc-head"><div><h2>{{ r.name }}</h2><p class="hint">{{ r.rule }} ({{ r.timezone }}) · {{ r.members.len() }} people</p></div>{% if can_edit %}<div class="actions"><a class="btn sm" href="/admin/oncall/{{ r.id }}" data-modal data-wide>{{ "pencil"|icon }}Edit</a><form method="post" action="/admin/oncall/{{ r.id }}/delete" class="inline" data-confirm="Delete {{ r.name }}?" data-confirm-detail="Channels that page this rotation stop working until they point at another one." data-confirm-label="Delete rotation"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="icon-btn" aria-label="Delete {{ r.name }}" title="Delete">{{ "trash"|icon }}</button></form></div>{% endif %}</div>
+<div class="oc-now">{% if let Some(s) = r.now %}<span class="oc-label">On call now</span><strong>{{ s.who }}</strong>{% if s.overridden %} <span class="tag">Override</span>{% endif %}<span class="hint">until {{ s.until }}</span>{% else %}<span class="oc-label">On call now</span><strong>Nobody yet</strong><span class="hint">the first shift hasn't started</span>{% endif %}</div>
+{% if !r.next.is_empty() %}<table class="oc-next"><thead><tr><th>Next</th><th>From</th><th>Until</th></tr></thead><tbody>{% for s in r.next %}<tr><td>{{ s.who }}{% if s.overridden %} <span class="tag">Override</span>{% endif %}</td><td class="mono">{{ s.from }}</td><td class="mono">{{ s.until }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+<details class="adv"><summary>Overrides <small>someone covers for a while</small></summary>
+{% if !r.overrides.is_empty() %}<ul class="oc-ovr">{% for o in r.overrides %}<li><strong>{{ o.who }}</strong><span class="mono">{{ o.from }} → {{ o.until }}</span>{% if can_edit %}<form method="post" action="/admin/oncall/{{ r.id }}/overrides/{{ o.id }}/delete" class="inline"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="icon-btn" aria-label="Remove override" title="Remove">{{ "x"|icon }}</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
+{% if can_edit %}<form method="post" action="/admin/oncall/{{ r.id }}/overrides" class="oc-add"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<div class="row"><div><label for="ou-{{ r.id }}">Who covers</label><select id="ou-{{ r.id }}" name="user">{% for (mid, mname) in r.members %}<option value="{{ mid }}">{{ mname }}</option>{% endfor %}</select></div>
+<div><label for="of-{{ r.id }}">From</label><input id="of-{{ r.id }}" name="from" type="datetime-local" required></div>
+<div><label for="ot-{{ r.id }}">Until</label><input id="ot-{{ r.id }}" name="until" type="datetime-local" required></div></div>
+<p class="field-note">Times are in {{ r.timezone }}.</p>
+<div class="actions"><button>{{ "plus"|icon }}Add override</button></div></form>{% endif %}
+</details>
+</section>{% endfor %}
+{% endblock %}

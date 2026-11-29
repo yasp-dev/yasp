@@ -13,6 +13,7 @@ serde_json.workspace = true
 hickory-resolver.workspace = true
 ipnet.workspace = true
 reqwest.workspace = true
+rss.workspace = true
 rustls.workspace = true
 rustls-platform-verifier.workspace = true
 surge-ping.workspace = true

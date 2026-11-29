@@ -135,11 +135,12 @@ fn decode(m: probes::Model) -> Result<Probe> {
 pub async fn create<C: ConnectionTrait>(db: &C, new: NewProbe, now: UnixMs) -> Result<Probe> {
     validate_slug(&new.slug)?;
     validate_name(&new.name)?;
+    let location = clean_location(new.location.as_deref())?;
     let model = probes::Model {
         id: ProbeId::new().uuid(),
         slug: new.slug.clone(),
-        name: new.name,
-        location: new.location,
+        name: new.name.trim().to_owned(),
+        location,
         status: if new.is_local {
             ProbeStatus::Active
         } else {
@@ -428,19 +429,42 @@ pub async fn get_by_slug<C: ConnectionTrait>(db: &C, slug: &str) -> Result<Optio
         .transpose()
 }
 
+/// Longest location a probe may have; it labels the region in charts and on status pages.
+pub const MAX_LOCATION: usize = 80;
+
+/// Trims a location, treating blank as none, and checks its length.
+fn clean_location(location: Option<&str>) -> Result<Option<String>> {
+    let location = location.map(str::trim).filter(|l| !l.is_empty());
+    if location.is_some_and(|l| l.chars().count() > MAX_LOCATION) {
+        return Err(Error::Invalid {
+            field: "location",
+            reason: format!("at most {MAX_LOCATION} characters"),
+        });
+    }
+    Ok(location.map(str::to_owned))
+}
+
 /// Renames a probe and sets where it runs (`None` clears the location).
 ///
 /// # Errors
 /// [`Error::Invalid`], [`Error::NotFound`] or database errors.
-pub async fn update_details<C: ConnectionTrait>(db: &C, id: ProbeId, name: &str, location: Option<&str>) -> Result<()> {
+pub async fn update_details<C: ConnectionTrait>(
+    db: &C,
+    id: ProbeId,
+    name: &str,
+    location: Option<&str>,
+) -> Result<()> {
     validate_name(name)?;
-    let location = location.map(str::trim).filter(|l| !l.is_empty());
-    if location.is_some_and(|l| l.chars().count() > 80) {
-        return Err(Error::Invalid { field: "location", reason: "at most 80 characters".into() });
-    }
+    let location = clean_location(location)?;
     let res = probes::Entity::update_many()
-        .col_expr(probes::Column::Name, sea_orm::sea_query::Expr::value(name.trim().to_owned()))
-        .col_expr(probes::Column::Location, sea_orm::sea_query::Expr::value(location.map(str::to_owned)))
+        .col_expr(
+            probes::Column::Name,
+            sea_orm::sea_query::Expr::value(name.trim().to_owned()),
+        )
+        .col_expr(
+            probes::Column::Location,
+            sea_orm::sea_query::Expr::value(location),
+        )
         .filter(probes::Column::Id.eq(id.uuid()))
         .exec(db)
         .await?;

@@ -163,9 +163,12 @@ async fn harness(with_auth: bool) -> Harness {
     let auth = with_auth.then(|| {
         Auth::new(AuthSettings {
             base_url: "http://status.test".into(),
-            issuer,
-            client_id: CLIENT_ID.into(),
-            client_secret: "shh".to_owned().into(),
+            oidc: Some(yasp_web::auth::OidcLogin {
+                issuer,
+                client_id: CLIENT_ID.into(),
+                client_secret: "shh".to_owned().into(),
+            }),
+            saml: None,
             roles: RoleMapping {
                 claim: "groups".into(),
                 map: BTreeMap::from([

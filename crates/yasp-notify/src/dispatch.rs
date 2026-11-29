@@ -79,11 +79,15 @@ pub async fn fan_out(db: &DatabaseConnection, now: UnixMs) -> Result<usize> {
                 .and_then(|v| v.parse::<uuid::Uuid>().ok())
                 && matches!(sub, "confirm" | "already")
             {
+                // by email, or posted to the Slack, Teams or webhook address being confirmed
+                let transport = subscribers::get(db, id)
+                    .await?
+                    .map_or("email", |s| s.kind.as_str());
                 items.push(NewDelivery {
                     event_id: e.id,
                     target_kind: "subscriber",
                     target_id: id,
-                    transport: "email".into(),
+                    transport: transport.into(),
                     run_at: now,
                 });
             }
@@ -95,9 +99,26 @@ pub async fn fan_out(db: &DatabaseConnection, now: UnixMs) -> Result<usize> {
                 .and_then(|v| v.as_array())
                 .map(|a| a.iter().filter_map(|c| c.as_str()?.parse().ok()).collect())
                 .unwrap_or_default();
+            // components limited to some audience never reach subscribers; an incident that
+            // only touches those isn't sent at all
+            let restricted: Vec<ComponentId> = yasp_db::repo::components::list(db)
+                .await?
+                .into_iter()
+                .filter(|c| !c.def.audience.is_empty())
+                .map(|c| c.id)
+                .collect();
+            let all_restricted = !comps.is_empty() && comps.iter().all(|c| restricted.contains(c));
+            let comps: Vec<ComponentId> = comps
+                .into_iter()
+                .filter(|c| !restricted.contains(c))
+                .collect();
             // every page the incident appears on: the main page always, others when it
             // affects one of their components
-            for page in pages::list(db).await? {
+            for page in pages::list(db)
+                .await?
+                .into_iter()
+                .filter(|_| !all_restricted)
+            {
                 let shown_here = page.is_default || {
                     let mine = pages::component_ids(db, &page).await?;
                     comps.iter().any(|c| mine.contains(c))

@@ -539,3 +539,67 @@ async fn auto_drafts_that_recover_unseen_are_dropped() {
     e.step(&h.db, T0 + 200_000).await.unwrap();
     assert!(incidents::drafts(&h.db).await.unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn recurring_maintenance_is_announced_once_ahead_of_time() {
+    use yasp_db::repo::incidents;
+    use yasp_db::repo::schedules::{self, Repeat, Rule, ScheduleDef};
+    let h = setup().await;
+    let s = schedules::create(
+        &h.db,
+        ScheduleDef {
+            title: "Nightly backup window".into(),
+            message: Some("Brief pauses while backups run.".into()),
+            timezone: "UTC".into(),
+            rule: Rule {
+                repeat: Repeat::Day,
+                start_minute: 3 * 60,
+                duration_min: 30,
+            },
+            components: vec![h.component],
+            lead_days: 2,
+            notify: false,
+            enabled: true,
+        },
+        T0,
+    )
+    .await
+    .unwrap();
+    let now_opts = || EngineOptions {
+        reload_every: Duration::ZERO,
+        ..opts(60_000)
+    };
+    let mut e = Engine::load(&h.db, now_opts(), T0).await.unwrap();
+    e.step(&h.db, T0 + 1).await.unwrap();
+    let announced = |db: DatabaseConnection| async move {
+        incidents::between(&db, T0, T0 + 4 * 86_400_000)
+            .await
+            .unwrap()
+            .into_iter()
+            .filter(|i| i.title == "Nightly backup window")
+            .collect::<Vec<_>>()
+    };
+    let first = announced(h.db.clone()).await;
+    assert_eq!(first.len(), 2, "two days ahead: two nightly windows");
+    assert!(
+        first
+            .iter()
+            .all(|i| i.auto_start && i.auto_complete && i.published_at.is_some())
+    );
+    assert_eq!(first[0].components.len(), 1);
+
+    // a fresh engine (another leader) after a restart creates nothing twice
+    let mut again = Engine::load(&h.db, now_opts(), T0 + 60_000).await.unwrap();
+    again.step(&h.db, T0 + 60_001).await.unwrap();
+    assert_eq!(announced(h.db.clone()).await.len(), 2);
+
+    // pausing stops new windows; the announced ones stay
+    let mut def = schedules::get(&h.db, s.id).await.unwrap().unwrap().def;
+    def.enabled = false;
+    schedules::update(&h.db, s.id, def, T0).await.unwrap();
+    let mut later = Engine::load(&h.db, now_opts(), T0 + 3 * 86_400_000)
+        .await
+        .unwrap();
+    later.step(&h.db, T0 + 3 * 86_400_000 + 1).await.unwrap();
+    assert_eq!(announced(h.db.clone()).await.len(), 2);
+}

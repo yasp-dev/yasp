@@ -17,10 +17,19 @@
 <form method="post" action="/admin/incidents/{{ id }}/updates" class="card wide-fields"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
 <label style="margin-top:0">New status</label>
 <div class="seg" role="radiogroup" aria-label="New status">{% for (s, cur) in statuses %}<label><input type="radio" name="status" value="{{ s }}" required{% if *cur %} checked{% endif %}><span>{{ s|human }}</span></label>{% endfor %}</div>
+{% if kind == "incident" %}<label>Severity</label>
+<div class="seg" role="radiogroup" aria-label="Severity">{% for (s, c) in [("none","operational"),("minor","degraded"),("major","partial_outage"),("critical","major_outage")] %}<label><input type="radio" name="impact" value="{{ s }}"{% if impact == *s %} checked{% endif %}><span><i class="sq {{ c }}"></i>{{ s|human }}</span></label>{% endfor %}</div>{% endif %}
 <label for="body">Message</label><textarea id="body" name="body" required placeholder="What changed, and when the next update will come."></textarea>
 {% if kind == "incident" %}<details class="adv"><summary>Component status</summary>{% include "admin/comp_picks.html" %}</details>{% endif %}
 <label class="check"><input type="checkbox" role="switch" name="notify" checked><span>Notify subscribers</span></label>
 <div class="actions"><button class="primary">{{ "send"|icon }}Post update</button></div></form>
+</section>{% endif %}
+{% if pm_open && can_edit %}<section class="sticky">
+<h2>{{ "file"|icon }}Postmortem</h2>
+<form method="post" action="/admin/incidents/{{ id }}/postmortem" class="card wide-fields"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<p class="pm-state">{% if let Some(at) = pm_published %}<span class="tag dark">Published</span> on the status page since {{ at }}{% else if pm_draft %}<span class="tag draft">Draft</span> only you and other editors can see it{% else %}What happened, why, and what changes. Visitors see it on this incident's page once published.{% endif %}</p>
+<label for="pm-body" style="margin-top:.75rem">Write-up <span class="opt">Markdown</span></label><textarea id="pm-body" name="body" rows="16" required>{{ pm_body }}</textarea>
+<div class="actions">{% if pm_published.is_some() %}<button class="primary" name="action" value="save">{{ "check"|icon }}Save changes</button><button name="action" value="unpublish">{{ "eye"|icon }}Unpublish</button>{% else %}<button class="primary" name="action" value="publish">{{ "megaphone"|icon }}Publish</button><button name="action" value="save">{{ "check"|icon }}Save draft</button>{% endif %}</div></form>
 </section>{% endif %}
 </div>
 {% endblock %}

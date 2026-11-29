@@ -1,4 +1,6 @@
-//! Subscribers (plan §4.4–4.6): email addresses with double opt-in, and Web Push endpoints.
+//! Subscribers (plan §4.4–4.6): email addresses with double opt-in, Web Push endpoints, and
+//! Slack, Microsoft Teams or webhook addresses (confirmed by a link posted to them first, so
+//! the form can't be used to spam a channel someone doesn't control).
 //!
 //! A subscriber follows the whole page, or only some components. Email subscribers start
 //! pending and become confirmed through the emailed link; push subscribers are confirmed by
@@ -30,13 +32,19 @@ pub const PENDING_TTL_MS: i64 = 48 * 3_600_000;
 /// Permanent failures in a row that suppress a subscriber.
 pub const SUPPRESS_AFTER: u32 = 3;
 
-/// Email or Web Push.
+/// How a subscriber gets updates.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     /// An email address.
     Email,
     /// A browser push subscription.
     Push,
+    /// A Slack incoming webhook.
+    Slack,
+    /// A Microsoft Teams (Workflows) webhook.
+    Teams,
+    /// Any HTTPS endpoint, sent JSON.
+    Webhook,
 }
 
 impl Kind {
@@ -46,6 +54,9 @@ impl Kind {
         match self {
             Self::Email => "email",
             Self::Push => "push",
+            Self::Slack => "slack",
+            Self::Teams => "teams",
+            Self::Webhook => "webhook",
         }
     }
 }
@@ -74,6 +85,8 @@ pub struct Subscriber {
     pub email: Option<String>,
     /// Push subscription, for push subscribers.
     pub push: Option<PushKeys>,
+    /// Where Slack, Teams and webhook subscribers are posted.
+    pub hook_url: Option<String>,
     /// When the address was confirmed (push: when subscribed).
     pub confirmed_at: Option<UnixMs>,
     /// Followed components; empty means the whole page.
@@ -92,6 +105,9 @@ fn decode(m: s::Model, components: Vec<ComponentId>) -> Result<Subscriber> {
     let kind = match m.kind.as_str() {
         "email" => Kind::Email,
         "push" => Kind::Push,
+        "slack" => Kind::Slack,
+        "teams" => Kind::Teams,
+        "webhook" => Kind::Webhook,
         other => {
             return Err(Error::Corrupt {
                 table: T,
@@ -114,6 +130,7 @@ fn decode(m: s::Model, components: Vec<ComponentId>) -> Result<Subscriber> {
         kind,
         email: m.email,
         push,
+        hook_url: m.hook_url,
         confirmed_at: m.confirmed_at,
         components,
         failures: widen(T, "failures", m.failures)?,
@@ -221,6 +238,131 @@ pub enum Subscribed {
     Capped,
 }
 
+impl Kind {
+    /// The kinds that post to an address.
+    #[must_use]
+    pub const fn is_hook(self) -> bool {
+        matches!(self, Self::Slack | Self::Teams | Self::Webhook)
+    }
+}
+
+/// Checks a Slack, Teams or webhook address: HTTPS, and for Slack and Teams their own webhook
+/// hosts. (Where it resolves is checked when posting, under the network policy.)
+///
+/// # Errors
+/// [`Error::Invalid`] with a reason a visitor can act on.
+pub fn validate_hook_url(kind: Kind, raw: &str) -> Result<String> {
+    let bad = |reason: &str| Error::Invalid {
+        field: "hook_url",
+        reason: reason.into(),
+    };
+    let url = url::Url::parse(raw.trim())
+        .map_err(|_| bad("enter the full address, starting with https://"))?;
+    if url.scheme() != "https" || url.host_str().is_none() || raw.len() > 2048 {
+        return Err(bad("enter the full address, starting with https://"));
+    }
+    if !url.username().is_empty() || url.password().is_some() {
+        return Err(bad("the address can't contain a user name or password"));
+    }
+    let host = url.host_str().unwrap_or_default().to_ascii_lowercase();
+    match kind {
+        Kind::Slack if host != "hooks.slack.com" => Err(bad(
+            "a Slack incoming webhook address starts with https://hooks.slack.com/",
+        )),
+        Kind::Teams
+            if !(host.ends_with(".webhook.office.com")
+                || host.ends_with(".logic.azure.com")
+                || host.ends_with(".powerplatform.com")
+                || host.ends_with(".powerautomate.com")) =>
+        {
+            Err(bad(
+                "use the address of a Teams Workflows webhook (Workflows, then \"Post to a channel when a webhook request is received\")",
+            ))
+        }
+        Kind::Email | Kind::Push => Err(bad("not an address kind")),
+        _ => Ok(url.to_string()),
+    }
+}
+
+/// Starts a Slack, Teams or webhook subscription, or re-sends the confirmation for an existing
+/// one (capped like email confirmations).
+///
+/// # Errors
+/// [`Error::Invalid`] for a bad address or kind, or database errors.
+pub async fn subscribe_hook<C: Db>(
+    db: &C,
+    page: PageId,
+    kind: Kind,
+    raw_url: &str,
+    components: &[ComponentId],
+    language: &str,
+    now: UnixMs,
+) -> Result<Subscribed> {
+    let url = validate_hook_url(kind, raw_url)?;
+    let txn = db.begin().await?;
+    let existing = s::Entity::find()
+        .filter(s::Column::PageId.eq(page.uuid()))
+        .filter(s::Column::HookUrl.eq(url.clone()))
+        .one(&txn)
+        .await?;
+    let out = match existing {
+        None => {
+            let id = Uuid::now_v7();
+            s::ActiveModel {
+                id: Set(id),
+                page_id: Set(page.uuid()),
+                kind: Set(kind.as_str().into()),
+                email: Set(None),
+                confirmed_at: Set(None),
+                confirm_sends: Set(1),
+                last_confirm_sent_at: Set(Some(now)),
+                push_endpoint: Set(None),
+                push_p256dh: Set(None),
+                push_auth: Set(None),
+                hook_url: Set(Some(url)),
+                scope: Set("page".into()),
+                language: Set(language.to_owned()),
+                failures: Set(0),
+                suppressed_at: Set(None),
+                last_success_at: Set(None),
+                created_at: Set(now),
+            }
+            .insert(&txn)
+            .await?;
+            set_components_on(&txn, id, components).await?;
+            Subscribed::Confirm(get(&txn, id).await?.ok_or(Error::NotFound("subscriber"))?)
+        }
+        Some(m) => {
+            let in_window = m
+                .last_confirm_sent_at
+                .is_some_and(|t| now - t < CONFIRM_WINDOW_MS);
+            let sends: u32 = widen(T, "confirm_sends", m.confirm_sends)?;
+            if in_window && sends >= CONFIRM_CAP {
+                Subscribed::Capped
+            } else {
+                let confirmed = m.confirmed_at.is_some();
+                let id = m.id;
+                let mut am: s::ActiveModel = m.into();
+                am.confirm_sends =
+                    Set(i32::try_from(if in_window { sends + 1 } else { 1 }).unwrap_or(i32::MAX));
+                am.last_confirm_sent_at = Set(Some(now));
+                am.update(&txn).await?;
+                if !confirmed {
+                    set_components_on(&txn, id, components).await?;
+                }
+                let sub = get(&txn, id).await?.ok_or(Error::NotFound("subscriber"))?;
+                if confirmed {
+                    Subscribed::Already(sub)
+                } else {
+                    Subscribed::Confirm(sub)
+                }
+            }
+        }
+    };
+    txn.commit().await?;
+    Ok(out)
+}
+
 /// Starts an email subscription (or re-sends the confirmation), counting toward the cap.
 ///
 /// # Errors
@@ -259,6 +401,7 @@ pub async fn subscribe_email<C: Db>(
                 push_endpoint: Set(None),
                 push_p256dh: Set(None),
                 push_auth: Set(None),
+                hook_url: Set(None),
                 scope: Set("page".into()),
                 language: Set(language.to_owned()),
                 failures: Set(0),
@@ -373,6 +516,7 @@ pub async fn upsert_push<C: Db>(
                 push_endpoint: Set(Some(keys.endpoint.clone())),
                 push_p256dh: Set(Some(keys.p256dh.clone())),
                 push_auth: Set(Some(keys.auth.clone())),
+                hook_url: Set(None),
                 scope: Set("page".into()),
                 language: Set(language.to_owned()),
                 failures: Set(0),

@@ -353,6 +353,18 @@ async fn create_channel(State(st): State<AppState>, user: CurrentUser, form: For
             chat_id: form.text("chat_id").unwrap_or_default(),
         },
         Some("pagerduty") => ChannelConfig::PagerDuty {},
+        Some("oncall") => match form.get("rotation").and_then(|r| r.parse().ok()) {
+            Some(rotation) => ChannelConfig::Oncall { rotation },
+            None => {
+                return show(
+                    &st,
+                    &user,
+                    None,
+                    Some("Pick an on-call rotation, or add one on the On-call page first.".into()),
+                )
+                .await;
+            }
+        },
         Some("opsgenie") => ChannelConfig::Opsgenie {
             eu: form.get("region") == Some("eu"),
         },
@@ -498,6 +510,8 @@ struct SmtpTpl {
 #[template(path = "admin/channel_form.html")]
 struct ChannelTpl {
     nav: Nav,
+    /// On-call rotations: (id, name).
+    rotations: Vec<(String, String)>,
 }
 
 async fn smtp_form(State(st): State<AppState>, user: CurrentUser) -> Response {
@@ -516,11 +530,19 @@ async fn smtp_form(State(st): State<AppState>, user: CurrentUser) -> Response {
     }
 }
 
-async fn channel_form(user: CurrentUser) -> Response {
+async fn channel_form(State(st): State<AppState>, user: CurrentUser) -> Response {
     if let Err(r) = user.require(Role::Admin) {
         return r;
     }
+    let rotations = match yasp_db::repo::oncall::list(&st.db).await {
+        Ok(r) => r
+            .into_iter()
+            .map(|r| (r.id.to_string(), r.def.name))
+            .collect(),
+        Err(e) => return internal_error(e),
+    };
     render(&ChannelTpl {
         nav: Nav::new(&user, "notifications", None),
+        rotations,
     })
 }

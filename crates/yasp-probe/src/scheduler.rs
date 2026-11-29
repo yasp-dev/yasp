@@ -1,7 +1,8 @@
 //! Runs each assigned monitor on its own schedule (plan §7.1).
 //!
-//! - The first run waits a stable per-monitor jitter (`hash(monitor_id) mod interval`), so
-//!   a probe with many checks, or many probes restarting together, don't all fire at once.
+//! - The first run waits a stable per-monitor jitter (`hash(monitor_id) mod interval`, at
+//!   most a minute), so a probe with many checks, or many probes restarting together, don't
+//!   all fire at once, while a new monitor still reports within a minute.
 //! - Runs are scheduled from the previous run's start, so timing doesn't drift.
 //! - After a `down` result the next run comes after `min(interval, 20 s)` (expedited recheck),
 //!   which cuts time-to-detect without making healthy checks noisier.
@@ -53,10 +54,14 @@ pub struct Finished {
     pub output: RunOutput,
 }
 
-/// Stable jitter in `[0, interval)`, derived from the monitor id (FNV-1a: stable across
-/// builds and platforms, unlike std's hasher).
+/// The longest a monitor waits for its first run.
+pub const MAX_JITTER: Duration = Duration::from_secs(60);
+
+/// Stable jitter in `[0, min(interval, MAX_JITTER))`, derived from the monitor id (FNV-1a:
+/// stable across builds and platforms, unlike std's hasher).
 #[must_use]
 pub fn jitter(monitor: MonitorId, interval: Duration) -> Duration {
+    let interval = interval.min(MAX_JITTER);
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in monitor.uuid().as_bytes() {
         h ^= u64::from(*b);

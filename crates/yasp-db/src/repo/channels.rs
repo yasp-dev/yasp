@@ -65,6 +65,11 @@ pub enum ChannelConfig {
         #[serde(default)]
         eu: bool,
     },
+    /// Whoever is on call in a rotation when the alert goes out, by email.
+    Oncall {
+        /// The rotation.
+        rotation: uuid::Uuid,
+    },
 }
 
 impl ChannelConfig {
@@ -81,6 +86,7 @@ impl ChannelConfig {
             Self::Ntfy { .. } => "ntfy",
             Self::PagerDuty {} => "pagerduty",
             Self::Opsgenie { .. } => "opsgenie",
+            Self::Oncall { .. } => "oncall",
         }
     }
 
@@ -117,6 +123,7 @@ impl ChannelConfig {
                     "Opsgenie".into()
                 }
             }
+            Self::Oncall { .. } => "whoever is on call, by email".into(),
         }
     }
 
@@ -158,7 +165,7 @@ impl ChannelConfig {
                     ));
                 }
             }
-            Self::PagerDuty {} | Self::Opsgenie { .. } => {}
+            Self::PagerDuty {} | Self::Opsgenie { .. } | Self::Oncall { .. } => {}
         }
         Ok(())
     }

@@ -10,6 +10,7 @@ mod api;
 mod assets;
 pub mod auth;
 mod client;
+mod embed;
 mod feeds;
 pub(crate) mod filters;
 mod health;
@@ -121,7 +122,8 @@ fn page_routes(state: &AppState) -> Router<AppState> {
         public::router()
             .merge(feeds::router())
             .merge(subscribe::router())
-            .merge(api::page_router()),
+            .merge(api::page_router())
+            .merge(embed::router()),
     )
 }
 
@@ -153,6 +155,7 @@ pub fn router(state: AppState) -> Router {
         .nest("/hb", heartbeat::router())
         .merge(api::router())
         .nest("/scim/v2", scim::router())
+        .merge(auth::saml_routes())
         .merge(assets::router())
         .merge(page_routes(&state))
         .nest("/p/{slug}", page_routes(&state))

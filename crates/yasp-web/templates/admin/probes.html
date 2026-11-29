@@ -9,7 +9,7 @@
 <td class="end">{% if is_admin %}<button type="button" class="sm" commandfor="probe-{{ p.id }}" command="show-modal">{{ "sliders"|icon }}Manage</button>
 <dialog class="modal" id="probe-{{ p.id }}" aria-labelledby="probe-{{ p.id }}-h"><div class="m-in"><header class="m-head"><h2 id="probe-{{ p.id }}-h">{{ p.name }}</h2><button type="button" class="icon-btn" commandfor="probe-{{ p.id }}" command="close" aria-label="Close">{{ "x"|icon }}</button></header><div class="m-body" style="text-align:left">
 <form method="post" action="/admin/probes/{{ p.id }}/details"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
-<div class="row"><div><label for="name-{{ p.id }}" style="margin-top:0">Name</label><input id="name-{{ p.id }}" name="name" value="{{ p.name }}" required maxlength="120"></div>
+<div class="row"><div><label for="name-{{ p.id }}" style="margin-top:0">Name</label><input id="name-{{ p.id }}" name="name" value="{{ p.name }}" required maxlength="200"></div>
 <div><label for="loc-{{ p.id }}" style="margin-top:0">Location <span class="opt">optional</span></label><input id="loc-{{ p.id }}" name="location" value="{{ p.location }}" maxlength="80" placeholder="Frankfurt"></div></div>
 <p class="field-note">The location names this probe's region in alerts, charts and, where a component shows regions, on the status page.</p>
 <div class="actions"><button class="primary">{{ "check"|icon }}Save</button></div></form>
@@ -32,13 +32,13 @@
 <dialog class="modal" id="add" aria-labelledby="add-h"><div class="m-in"><header class="m-head"><h2 id="add-h">Add a probe</h2><button type="button" class="icon-btn" commandfor="add" command="close" aria-label="Close">{{ "x"|icon }}</button></header><div class="m-body">
 <form method="post" action="/admin/probes"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
 <p>You get a one-time token and copy-paste commands to start it.</p>
-<div class="row"><div><label for="d-name">Name</label><input id="d-name" name="name" required placeholder="Frankfurt 1" autofocus></div><div><label for="d-location">Where it runs <span class="opt">optional</span></label><input id="d-location" name="location" placeholder="Frankfurt, Hetzner"></div></div>
+<div class="row"><div><label for="d-name">Name</label><input id="d-name" name="name" required placeholder="Frankfurt 1" autofocus></div><div><label for="d-location">Where it runs <span class="opt">optional</span></label><input id="d-location" name="location" maxlength="80" placeholder="Frankfurt, Hetzner"></div></div>
 <details class="adv"><summary>Advanced options</summary><label for="d-slug">ID</label><input id="d-slug" name="slug" pattern="[a-z0-9\-]*" placeholder="made from the name"></details>
 <div class="actions"><button class="primary">{{ "key"|icon }}Create and get a token</button></div></form>
 </div></div></dialog>
 <section class="no-js" id="add-form"><h2>{{ "plus"|icon }}Add a probe</h2>
 <form method="post" action="/admin/probes" class="card"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
-<div class="row"><div><label for="name">Name</label><input id="name" name="name" required placeholder="Frankfurt 1"></div><div><label for="location">Where it runs</label><input id="location" name="location" placeholder="Frankfurt, Hetzner"></div></div>
+<div class="row"><div><label for="name">Name</label><input id="name" name="name" required placeholder="Frankfurt 1"></div><div><label for="location">Where it runs</label><input id="location" name="location" maxlength="80" placeholder="Frankfurt, Hetzner"></div></div>
 <details class="adv"><summary>Advanced options</summary><label for="slug">ID</label><input id="slug" name="slug" pattern="[a-z0-9\-]*" placeholder="made from the name"></details>
 <div class="actions"><button class="primary">{{ "key"|icon }}Create and get a token</button></div></form></section>{% endif %}
 {% endblock %}

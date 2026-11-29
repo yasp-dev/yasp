@@ -167,7 +167,7 @@ fn status_view(s: ComponentStatus) -> (&'static str, &'static str) {
     }
 }
 
-fn banner_text(b: Banner) -> &'static str {
+pub(crate) fn banner_text(b: Banner) -> &'static str {
     match b {
         Banner::Operational => i18n::t("All systems operational"),
         Banner::Maintenance => i18n::t("Under maintenance"),
@@ -202,27 +202,57 @@ fn status_word(status: &str) -> String {
 /// Markdown to sanitised HTML (plan §5: a small allowlist, links get `rel=noopener nofollow`).
 #[must_use]
 pub fn markdown(md: &str) -> String {
-    let parser = pulldown_cmark::Parser::new_ext(md, pulldown_cmark::Options::ENABLE_STRIKETHROUGH);
+    render_markdown(md, &[])
+}
+
+/// [`markdown`] for documents (postmortems): also section headings and rules. A top-level
+/// `#` heading becomes a section heading too, since the page has its own title.
+pub fn markdown_doc(md: &str) -> String {
+    render_markdown(md, &["h2", "h3", "h4", "hr"])
+}
+
+fn render_markdown(md: &str, extra: &[&'static str]) -> String {
+    let parser = pulldown_cmark::Parser::new_ext(md, pulldown_cmark::Options::ENABLE_STRIKETHROUGH)
+        .map(|ev| match ev {
+            // `#` is the page title's level; demote to a section heading
+            pulldown_cmark::Event::Start(pulldown_cmark::Tag::Heading {
+                level: pulldown_cmark::HeadingLevel::H1,
+                id,
+                classes,
+                attrs,
+            }) => pulldown_cmark::Event::Start(pulldown_cmark::Tag::Heading {
+                level: pulldown_cmark::HeadingLevel::H2,
+                id,
+                classes,
+                attrs,
+            }),
+            pulldown_cmark::Event::End(pulldown_cmark::TagEnd::Heading(
+                pulldown_cmark::HeadingLevel::H1,
+            )) => pulldown_cmark::Event::End(pulldown_cmark::TagEnd::Heading(
+                pulldown_cmark::HeadingLevel::H2,
+            )),
+            other => other,
+        });
     let mut raw = String::new();
     pulldown_cmark::html::push_html(&mut raw, parser);
+    let mut tags: std::collections::HashSet<&str> = [
+        "p",
+        "a",
+        "strong",
+        "em",
+        "code",
+        "pre",
+        "ul",
+        "ol",
+        "li",
+        "blockquote",
+        "br",
+        "del",
+    ]
+    .into();
+    tags.extend(extra);
     ammonia::Builder::default()
-        .tags(
-            [
-                "p",
-                "a",
-                "strong",
-                "em",
-                "code",
-                "pre",
-                "ul",
-                "ol",
-                "li",
-                "blockquote",
-                "br",
-                "del",
-            ]
-            .into(),
-        )
+        .tags(tags)
         .link_rel(Some("noopener nofollow"))
         .url_schemes(["http", "https", "mailto"].into())
         .clean(&raw)
@@ -375,7 +405,7 @@ async fn resolve(st: &AppState, host: Option<&str>, path: &str) -> Result<PageCt
 }
 
 /// The absolute address of a page: its custom domain, or the base URL plus `/p/{slug}`.
-pub(crate) fn page_base(page: &Page) -> String {
+pub fn page_base(page: &Page) -> String {
     let base = public_base();
     match (&page.custom_domain, page.is_default) {
         (Some(d), _) => {
@@ -391,29 +421,110 @@ pub(crate) fn page_base(page: &Page) -> String {
     }
 }
 
-/// The components a page shows (`None`: all of them, on the main page).
-pub(crate) async fn members(
-    st: &AppState,
-    page: &Page,
-) -> yasp_db::Result<Option<std::collections::HashSet<yasp_model::ComponentId>>> {
-    if page.is_default {
-        return Ok(None);
-    }
-    Ok(Some(
-        pages::component_ids(&st.db, page)
-            .await?
-            .into_iter()
-            .collect(),
-    ))
+/// What a page shows to one viewer: its components, minus those limited to groups the viewer
+/// isn't in. `None` from [`members`] means everything (the main page, nothing restricted).
+#[derive(Clone, Debug)]
+pub(crate) struct Visible {
+    ids: std::collections::HashSet<yasp_model::ComponentId>,
+    /// Incidents that name no component show here (the main page).
+    general: bool,
 }
 
-/// Whether an incident appears on a page: everything on the main page; elsewhere, those
-/// that affect one of its components.
-pub(crate) fn shows(
-    members: Option<&std::collections::HashSet<yasp_model::ComponentId>>,
-    i: &Incident,
-) -> bool {
-    members.is_none_or(|m| i.components.iter().any(|(c, _)| m.contains(c)))
+impl Visible {
+    pub(crate) fn contains(&self, id: &yasp_model::ComponentId) -> bool {
+        self.ids.contains(id)
+    }
+}
+
+/// A signed-in visitor, for audience-specific components.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Viewer {
+    admin: bool,
+    groups: Vec<String>,
+}
+
+impl Viewer {
+    /// Whether this viewer may see a component limited to `audience` (empty: everyone).
+    pub(crate) fn sees(&self, audience: &[String]) -> bool {
+        audience.is_empty() || self.admin || audience.iter().any(|g| self.groups.contains(g))
+    }
+}
+
+/// The signed-in visitor, if any (dashboard sign-in; groups from the identity provider).
+pub(crate) async fn viewer(st: &AppState, headers: &HeaderMap) -> Option<Viewer> {
+    let auth = st.auth.as_ref()?;
+    let user = crate::auth::session::current_user(st, auth, headers)
+        .await
+        .ok()??;
+    let groups = yasp_db::repo::users::groups(&st.db, user.user_id)
+        .await
+        .unwrap_or_default();
+    Some(Viewer {
+        admin: user.role == yasp_model::Role::Admin,
+        groups,
+    })
+}
+
+/// The components a page shows to anonymous visitors (feeds, APIs, badges, subscribers).
+pub(crate) async fn members(st: &AppState, page: &Page) -> yasp_db::Result<Option<Visible>> {
+    members_for(st, page, None).await
+}
+
+/// The components a page shows to `viewer` (`None`: anonymous).
+pub(crate) async fn members_for(
+    st: &AppState,
+    page: &Page,
+    viewer: Option<&Viewer>,
+) -> yasp_db::Result<Option<Visible>> {
+    let all = components::list(&st.db).await?;
+    let hidden: std::collections::HashSet<_> = all
+        .iter()
+        .filter(|c| !viewer.cloned().unwrap_or_default().sees(&c.def.audience))
+        .map(|c| c.id)
+        .collect();
+    if page.is_default {
+        if hidden.is_empty() {
+            return Ok(None);
+        }
+        return Ok(Some(Visible {
+            ids: all
+                .iter()
+                .map(|c| c.id)
+                .filter(|c| !hidden.contains(c))
+                .collect(),
+            general: true,
+        }));
+    }
+    Ok(Some(Visible {
+        ids: pages::component_ids(&st.db, page)
+            .await?
+            .into_iter()
+            .filter(|c| !hidden.contains(c))
+            .collect(),
+        general: false,
+    }))
+}
+
+/// Whether a page has components some visitors can't see (its responses then depend on who
+/// is looking, so they mustn't be shared by caches).
+pub(crate) async fn has_restricted(st: &AppState, page: &Page) -> yasp_db::Result<bool> {
+    let mine = if page.is_default {
+        None
+    } else {
+        Some(pages::component_ids(&st.db, page).await?)
+    };
+    Ok(components::list(&st.db)
+        .await?
+        .iter()
+        .any(|c| !c.def.audience.is_empty() && mine.as_ref().is_none_or(|m| m.contains(&c.id))))
+}
+
+/// Whether an incident appears on a page: on the main page, those that name no component or
+/// a visible one; elsewhere, those that affect one of its (visible) components.
+pub(crate) fn shows(members: Option<&Visible>, i: &Incident) -> bool {
+    members.is_none_or(|m| {
+        (m.general && i.components.is_empty()) || i.components.iter().any(|(c, _)| m.contains(c))
+    })
 }
 
 pub(crate) async fn load_page(state: &AppState) -> Result<Page, Response> {
@@ -437,6 +548,84 @@ struct DayCell {
     uptime: String,
     parts: Vec<Part>,
     incidents: Vec<String>,
+    /// Inline `background` splitting the bar by time in each status; empty when the day was
+    /// one status throughout (the class paints it).
+    fill: String,
+}
+
+/// The least share of a bar a status gets when it happened at all, so short problems show.
+const MIN_SHARE: f64 = 0.12;
+
+/// A day's bar split by time in each status, best at the bottom and worst on top: `background`
+/// layers sized to each share. Empty when one status filled the day. Time without data is left
+/// out (today's bar covers only the elapsed part of the day).
+fn bar_fill(b: &Breakdown) -> String {
+    let segs = [
+        ("var(--o)", b.operational),
+        ("var(--d)", b.degraded),
+        ("var(--w)", b.maintenance),
+        ("var(--pfill)", b.partial),
+        ("var(--m)", b.major),
+    ];
+    let total: i64 = segs.iter().map(|(_, ms)| *ms).sum();
+    if total <= 0 || segs.iter().filter(|(_, ms)| *ms > 0).count() < 2 {
+        return String::new();
+    }
+    #[allow(clippy::cast_precision_loss)] // shares of a day; precision far beyond a pixel
+    let raw = |ms: i64| ms as f64 / total as f64;
+    // problems get at least MIN_SHARE each; operational takes what's left
+    let mut shares: Vec<f64> = segs
+        .iter()
+        .enumerate()
+        .map(|(i, (_, ms))| match (i, *ms) {
+            (_, 0) => 0.0,
+            (0, ms) => raw(ms),
+            (_, ms) => raw(ms).max(MIN_SHARE),
+        })
+        .collect();
+    let problems: f64 = shares[1..].iter().sum();
+    if problems >= 1.0 {
+        shares[0] = 0.0;
+        for s in &mut shares[1..] {
+            *s /= problems;
+        }
+    } else {
+        shares[0] = if b.operational > 0 {
+            1.0 - problems
+        } else {
+            0.0
+        };
+        let sum: f64 = shares.iter().sum();
+        for s in &mut shares {
+            *s /= sum;
+        }
+    }
+    let mut bottom = 0.0;
+    let mut layers = Vec::new();
+    for ((paint, _), share) in segs.iter().zip(shares) {
+        if share <= 0.0 {
+            continue;
+        }
+        // background-position y% aligns that point of the layer with the same point of the
+        // bar, so a layer `share` tall whose top sits at 1 - bottom - share needs this:
+        let y = if share >= 1.0 {
+            0.0
+        } else {
+            ((1.0 - bottom - share) / (1.0 - share) * 100.0).clamp(0.0, 100.0)
+        };
+        let y = if y < 0.005 { 0.0 } else { y }; // no "-0.00%"
+        let image = if paint.starts_with("var(--pfill") {
+            (*paint).to_owned()
+        } else {
+            format!("linear-gradient({paint},{paint})")
+        };
+        layers.push(format!(
+            "{image} 0 {y:.2}%/100% {:.2}% no-repeat",
+            share * 100.0
+        ));
+        bottom += share;
+    }
+    format!("background:{}", layers.join(","))
 }
 
 /// Time a component spent in one non-operational state on a day.
@@ -685,6 +874,8 @@ pub(crate) struct IncidentCard {
 #[derive(Template)]
 #[template(path = "public/index.html")]
 struct IndexTpl {
+    /// Where to sign in to see restricted components (anonymous visitors only).
+    sign_in: Option<String>,
     l: Layout,
     banner_class: &'static str,
     banner_text: &'static str,
@@ -796,6 +987,7 @@ async fn component_row(
                 uptime: up.map(|u| u.to_string()).unwrap_or_default(),
                 parts,
                 incidents,
+                fill: if hidden { String::new() } else { bar_fill(&b) },
             }
         })
         .collect();
@@ -867,26 +1059,69 @@ pub(crate) async fn card(
     })
 }
 
+/// The viewer, when the page has components only some visitors can see (otherwise who is
+/// looking doesn't matter, and nothing is looked up), and whether that's the case.
+async fn who(state: &AppState, page: &Page, headers: &HeaderMap) -> (Option<Viewer>, bool) {
+    if !has_restricted(state, page).await.unwrap_or(false) {
+        return (None, false);
+    }
+    (viewer(state, headers).await, true)
+}
+
+/// Marks a response that depends on who's looking: a signed-in viewer's page is never stored
+/// by shared caches, and anonymous copies vary by cookie.
+fn per_viewer(mut res: Response, signed_in: bool, restricted: bool) -> Response {
+    if !restricted {
+        return res;
+    }
+    let h = res.headers_mut();
+    h.insert(header::VARY, HeaderValue::from_static("Cookie"));
+    if signed_in {
+        h.insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("private, no-store"),
+        );
+        h.remove(header::ETAG);
+    }
+    res
+}
+
 pub(crate) async fn index(State(state): State<AppState>, headers: HeaderMap) -> Response {
     let page = match load_page(&state).await {
         Ok(p) => p,
         Err(r) => return r,
     };
-    match build_index(&state, &page).await {
+    let (viewer, restricted) = who(&state, &page, &headers).await;
+    match build_index(&state, &page, viewer.as_ref(), restricted).await {
         Ok(t) => match render(&t) {
-            Ok(html) => cached(&headers, html),
+            Ok(html) => per_viewer(cached(&headers, html), viewer.is_some(), restricted),
             Err(r) => r,
         },
         Err(e) => crate::auth::internal_error(e),
     }
 }
 
-async fn build_index(state: &AppState, page: &Page) -> yasp_db::Result<IndexTpl> {
+async fn build_index(
+    state: &AppState,
+    page: &Page,
+    viewer: Option<&Viewer>,
+    restricted: bool,
+) -> yasp_db::Result<IndexTpl> {
+    // anonymous visitors to a page with restricted components are told they can sign in
+    let sign_in = (restricted && viewer.is_none() && state.auth.is_some()).then(|| {
+        let back = format!("{}/", current().map(|c| c.root).unwrap_or_default());
+        format!(
+            "/admin/login?{}",
+            url::form_urlencoded::Serializer::new(String::new())
+                .append_pair("return_to", &back)
+                .finish()
+        )
+    });
     let now = yasp_db::now_ms();
     let tz = tz_of(page);
     let windows = day_windows(now, &tz, DAYS);
     let mut all = components::list(&state.db).await?;
-    let mem = members(state, page).await?;
+    let mem = members_for(state, page, viewer).await?;
     if let Some(m) = &mem {
         all.retain(|c| m.contains(&c.id));
     }
@@ -894,7 +1129,6 @@ async fn build_index(state: &AppState, page: &Page) -> yasp_db::Result<IndexTpl>
     yasp_db::repo::groups::sort_by_layout(&mut all, |c| c.id, |c| c.def.name.clone(), &lay);
     let mut rows = Vec::with_capacity(all.len());
     let mut statuses = Vec::with_capacity(all.len());
-    let placed = yasp_db::repo::groups::placements(&state.db, page.id).await?;
     let lat_from = now - LAT_BUCKETS * LAT_STEP;
     let mut roll: std::collections::HashMap<
         yasp_model::MonitorId,
@@ -953,50 +1187,62 @@ async fn build_index(state: &AppState, page: &Page) -> yasp_db::Result<IndexTpl>
         rows.push((c.id, st, row));
     }
     let component_count = rows.len();
-    let mut sections = vec![Section {
-        group: None,
-        rows: Vec::new(),
-    }];
-    let mut grouped: Vec<(GroupHead, Vec<ComponentRow>, u8)> = groups
-        .iter()
-        .map(|g| {
-            (
-                GroupHead {
+    // sections follow the page's one order: runs of ungrouped components and groups,
+    // interleaved; groups without visible members are left out
+    let ids: Vec<_> = all.iter().map(|c| c.id).collect();
+    let mut by_id: std::collections::HashMap<_, _> = rows
+        .into_iter()
+        .map(|(id, st, row)| (id, (st, row)))
+        .collect();
+    let mut sections: Vec<Section> = Vec::new();
+    for item in yasp_db::repo::groups::arrange(&groups, &ids, &lay) {
+        match item {
+            yasp_db::repo::groups::Placed::Component(id) => {
+                let Some((_, row)) = by_id.remove(&id) else {
+                    continue;
+                };
+                match sections.last_mut() {
+                    Some(Section { group: None, rows }) => rows.push(row),
+                    _ => sections.push(Section {
+                        group: None,
+                        rows: vec![row],
+                    }),
+                }
+            }
+            yasp_db::repo::groups::Placed::Group(gid, members) => {
+                let Some(g) = groups.iter().find(|g| g.id == gid) else {
+                    continue;
+                };
+                let mut head = GroupHead {
                     name: g.name.clone(),
                     class: "o",
                     status_text: i18n::t("Operational"),
                     open: !g.collapsed,
-                },
-                Vec::new(),
-                0,
-            )
-        })
-        .collect();
-    for (id, st, row) in rows {
-        match placed
-            .get(&id)
-            .and_then(|gid| groups.iter().position(|g| g.id == *gid))
-        {
-            Some(i) => {
-                let (head, members, worst) = &mut grouped[i];
-                if severity(st) >= *worst {
-                    *worst = severity(st);
-                    (head.class, head.status_text) = status_view(st);
+                };
+                let mut worst = 0;
+                let mut rows = Vec::new();
+                for id in members {
+                    let Some((st, row)) = by_id.remove(&id) else {
+                        continue;
+                    };
+                    if severity(st) >= worst {
+                        worst = severity(st);
+                        (head.class, head.status_text) = status_view(st);
+                    }
+                    if st != ComponentStatus::Operational {
+                        head.open = true;
+                    }
+                    rows.push(row);
                 }
-                if st != ComponentStatus::Operational {
-                    head.open = true;
+                if !rows.is_empty() {
+                    sections.push(Section {
+                        group: Some(head),
+                        rows,
+                    });
                 }
-                members.push(row);
             }
-            None => sections[0].rows.push(row),
         }
     }
-    sections.extend(grouped.into_iter().filter(|(_, m, _)| !m.is_empty()).map(
-        |(head, rows, _)| Section {
-            group: Some(head),
-            rows,
-        },
-    ));
     let mut open = incidents::open(&state.db).await?;
     open.retain(|i| shows(mem.as_ref(), i));
     let in_progress = open.iter().any(|i| {
@@ -1044,6 +1290,7 @@ async fn build_index(state: &AppState, page: &Page) -> yasp_db::Result<IndexTpl>
         l.favicon = format!("/static/favicon-{square}.svg?v={}", *crate::assets::VERSION);
     }
     Ok(IndexTpl {
+        sign_in,
         l,
         banner_class: banner.as_str(),
         banner_text: banner_text(banner),
@@ -1080,6 +1327,8 @@ struct IncidentTpl {
     components: String,
     schedule: Option<String>,
     updates: Vec<UpdateView>,
+    /// A published postmortem: (HTML, published, ISO time).
+    postmortem: Option<(String, String, String)>,
 }
 
 async fn incident_page(
@@ -1094,8 +1343,9 @@ async fn incident_page(
         Ok(p) => p,
         Err(r) => return r,
     };
+    let (viewer, restricted) = who(&state, &page, &headers).await;
     let result: yasp_db::Result<Option<IncidentTpl>> = async {
-        let mem = members(&state, &page).await?;
+        let mem = members_for(&state, &page, viewer.as_ref()).await?;
         let Some(i) = incidents::get(&state.db, id)
             .await?
             .filter(|i| i.published_at.is_some() && shows(mem.as_ref(), i))
@@ -1104,6 +1354,11 @@ async fn incident_page(
         };
         let tz = tz_of(&page);
         let all = components::list(&state.db).await?;
+        // only components this viewer may see are named
+        let all: Vec<_> = all
+            .into_iter()
+            .filter(|c| mem.as_ref().is_none_or(|m| m.contains(&c.id)))
+            .collect();
         let c = card(&state, &i, &tz, &all).await?;
         let mut updates: Vec<UpdateView> = incidents::updates(&state.db, i.id)
             .await?
@@ -1121,7 +1376,17 @@ async fn incident_page(
             (Some(s), Some(e)) => Some(format!("{} – {}", text(s, &tz), text(e, &tz))),
             _ => None,
         };
+        let postmortem = yasp_db::repo::postmortems::get(&state.db, i.id)
+            .await?
+            .and_then(|p| {
+                Some((
+                    markdown_doc(&p.body_md),
+                    text(p.published_at?, &tz),
+                    iso(p.published_at?),
+                ))
+            });
         Ok(Some(IncidentTpl {
+            postmortem,
             l: layout(&page, yasp_db::now_ms()),
             title: i.title.clone(),
             class: c.class,
@@ -1140,7 +1405,7 @@ async fn incident_page(
     .await;
     match result {
         Ok(Some(t)) => match render(&t) {
-            Ok(html) => cached(&headers, html),
+            Ok(html) => per_viewer(cached(&headers, html), viewer.is_some(), restricted),
             Err(r) => r,
         },
         Ok(None) => not_found(),
@@ -1174,6 +1439,7 @@ async fn history(
         Ok(p) => p,
         Err(r) => return r,
     };
+    let (viewer, restricted) = who(&state, &page, &headers).await;
     let tz = tz_of(&page);
     let now = yasp_db::now_ms();
     let this_month = zoned(now, &tz).date().first_of_month();
@@ -1197,7 +1463,12 @@ async fn history(
             .map(|z| z.timestamp().as_millisecond())
             .unwrap_or(now);
         let all = components::list(&state.db).await?;
-        let mem = members(&state, &page).await?;
+        let mem = members_for(&state, &page, viewer.as_ref()).await?;
+        // only components this viewer may see are named
+        let all: Vec<_> = all
+            .into_iter()
+            .filter(|c| mem.as_ref().is_none_or(|m| m.contains(&c.id)))
+            .collect();
         let mut cards = Vec::new();
         for i in incidents::between(&state.db, start, end)
             .await?
@@ -1220,7 +1491,7 @@ async fn history(
     .await;
     match result {
         Ok(t) => match render(&t) {
-            Ok(html) => cached(&headers, html),
+            Ok(html) => per_viewer(cached(&headers, html), viewer.is_some(), restricted),
             Err(r) => r,
         },
         Err(e) => crate::auth::internal_error(e),
@@ -1259,11 +1530,12 @@ async fn day(
         Ok(p) => p,
         Err(r) => return r,
     };
+    let (viewer, restricted) = who(&state, &page, &headers).await;
     let tz = tz_of(&page);
     let now = yasp_db::now_ms();
     let result: yasp_db::Result<Option<DayTpl>> = async {
         let all = components::list(&state.db).await?;
-        let mem = members(&state, &page).await?;
+        let mem = members_for(&state, &page, viewer.as_ref()).await?;
         let Some(c) = all
             .iter()
             .find(|c| c.def.slug == slug && mem.as_ref().is_none_or(|m| m.contains(&c.id)))
@@ -1321,7 +1593,7 @@ async fn day(
     .await;
     match result {
         Ok(Some(t)) => match render(&t) {
-            Ok(html) => cached(&headers, html),
+            Ok(html) => per_viewer(cached(&headers, html), viewer.is_some(), restricted),
             Err(r) => r,
         },
         Ok(None) => not_found(),
@@ -1421,4 +1693,46 @@ async fn sitemap(State(state): State<AppState>) -> Response {
         xml,
     )
         .into_response()
+}
+
+#[cfg(test)]
+mod bar_tests {
+    use super::*;
+
+    const H: i64 = 3_600_000;
+
+    #[test]
+    fn bars_split_by_time_with_problems_on_top() {
+        let one = Breakdown {
+            operational: 24 * H,
+            ..Breakdown::default()
+        };
+        assert_eq!(bar_fill(&one), "", "one status: the class paints it");
+        let day = Breakdown {
+            operational: 19 * H,
+            degraded: 5 * H,
+            ..Breakdown::default()
+        };
+        // 5 of 24 hours slow: green 79.17% at the bottom, yellow 20.83% on top
+        assert_eq!(
+            bar_fill(&day),
+            "background:linear-gradient(var(--o),var(--o)) 0 100.00%/100% 79.17% no-repeat,linear-gradient(var(--d),var(--d)) 0 0.00%/100% 20.83% no-repeat"
+        );
+        let blip = Breakdown {
+            operational: 24 * H - 300_000,
+            major: 300_000,
+            ..Breakdown::default()
+        };
+        assert!(
+            bar_fill(&blip).contains("var(--m)) 0 0.00%/100% 12.00%"),
+            "a five-minute outage still shows: {}",
+            bar_fill(&blip)
+        );
+        let partial = Breakdown {
+            operational: 12 * H,
+            partial: 12 * H,
+            ..Breakdown::default()
+        };
+        assert!(bar_fill(&partial).contains("var(--pfill) 0 0.00%/100% 50.00%"));
+    }
 }

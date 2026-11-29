@@ -5,6 +5,8 @@
 <h1 class="page-title">{{ title }}</h1>
 {% if !tag_text.is_empty() %}<p><span class="tag {{ class }}">{{ tag_text }}</span></p>{% endif %}
 <ul class="meta"><li>{{ kind_text }}</li><li>{{ status_text }}</li>{% if !components.is_empty() %}<li>{{ "Affects {0}"|tf(components) }}</li>{% endif %}{% if let Some(s) = schedule %}<li>{{ "Scheduled {0}"|tf(s) }}</li>{% endif %}</ul>
+{% if let Some((html, when_text, when_iso)) = postmortem %}<section class="pm" aria-labelledby="h-pm"><h2 id="h-pm">{{ "Postmortem"|t }}</h2>
+<article class="entry"><header><time datetime="{{ when_iso }}">{{ "Published {0}"|tf(when_text) }}</time></header><div class="pmbody body">{{ html|safe }}</div></article></section>{% endif %}
 <section><h2>{{ "Updates"|t }}</h2>
 <div class="upds">{% for u in updates %}<div class="upd"><div class="when"><strong>{{ u.status_text }}</strong><time datetime="{{ u.when_iso }}">{{ u.when_text }}</time>{% if u.edited %}<br>{{ "edited"|t }}{% endif %}</div><div class="body">{{ u.html|safe }}</div></div>{% endfor %}</div>
 </section>

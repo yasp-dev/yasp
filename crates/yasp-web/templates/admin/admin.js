@@ -73,12 +73,17 @@
     document.querySelectorAll("button.busy").forEach((b) => { b.classList.remove("busy"); b.disabled = false; });
   });
 
-  // a select that fills another field (e.g. a known status page's address)
+  // a select that fills another field (e.g. a known status page's address); data-fill-label
+  // also puts the option's label in a field, unless someone typed their own there
   document.addEventListener("change", (e) => {
     const sel = e.target.closest && e.target.closest("select[data-fill]");
     if (!sel || !sel.value) return;
+    const put = (el, v) => { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); };
     const target = document.getElementById(sel.dataset.fill);
-    if (target) { target.value = sel.value; target.dispatchEvent(new Event("input", { bubbles: true })); }
+    if (target) put(target, sel.value);
+    const named = sel.dataset.fillLabel && document.getElementById(sel.dataset.fillLabel);
+    const label = sel.selectedOptions[0].textContent.trim();
+    if (named && (!named.value || named.value === named.dataset.filled)) { put(named, label); named.dataset.filled = label; }
   });
 
   // links that open their page's form in a modal; inside a modal they load in place
@@ -345,30 +350,54 @@
   }
 
   // ---------------------------------------------------------- drag-and-drop layout ---
-  // Components page: drag rows (within or between groups) and group headings; the arrow
-  // keys on a row's handle move it too. Every change saves at once.
+  // Components page: ungrouped components and groups share one order. Drag rows (within a
+  // group, between groups, or out to above, between or below them) and group headings; the
+  // arrow keys on a handle move it too. Every change saves at once. Between every two groups,
+  // and above and below them, there is a slot for ungrouped components; empty slots show
+  // only while dragging.
   function layout() {
     const root = $("[data-layout]");
     if (!root) return;
     const csrf = ($('meta[name="csrf"]') || {}).content || "";
     let row = null, sec = null, before = "";
-    const snapshot = () => JSON.stringify([$$(".gsec", root).map((s) => s.dataset.gid), $$("tr[data-comp]", root).map((r) => r.dataset.comp + ":" + r.closest("tbody").dataset.group)]);
+    const isLoose = (el) => el && el.matches && el.matches("table.loose");
+    const slot = () => {
+      const t = document.createElement("table");
+      t.className = "hover lt loose";
+      t.innerHTML = '<tbody data-group=""><tr class="drop-hint"><td colspan="4">Drop here to place it outside any group</td></tr></tbody>';
+      return t;
+    };
+    // merge neighbouring runs of ungrouped components; keep one slot around every group
+    const normalize = () => {
+      let prev = null;
+      for (const k of [...root.children]) {
+        if (!isLoose(k)) { prev = null; continue; }
+        if (!prev) { prev = k; continue; }
+        const tb = $("tbody", prev);
+        for (const r of $$("tr[data-comp]", k)) tb.insertBefore(r, $(".drop-hint", tb));
+        k.remove();
+      }
+      for (const s of $$(":scope > .gsec", root)) if (!isLoose(s.previousElementSibling)) root.insertBefore(slot(), s);
+      if (!isLoose(root.lastElementChild)) root.append(slot());
+    };
+    const items = () => [...root.children].flatMap((k) => isLoose(k)
+      ? $$("tr[data-comp]", k).map((r) => ({ component: r.dataset.comp }))
+      : k.matches(".gsec") ? [{ group: k.dataset.gid, components: $$("tr[data-comp]", k).map((r) => r.dataset.comp) }] : []);
+    const snapshot = () => JSON.stringify(items());
     const save = async (moved) => {
+      normalize();
       if (snapshot() === before) return;
-      const body = {
-        groups: $$(".gsec", root).map((s) => s.dataset.gid),
-        components: $$("tr[data-comp]", root).map((r) => ({ id: r.dataset.comp, group: r.closest("tbody").dataset.group || null })),
-      };
       for (const s of $$(".gsec", root)) { const c = $(".count", s); if (c) c.textContent = $$("tr[data-comp]", s).length; }
       if (moved) { moved.classList.remove("moved"); void moved.offsetWidth; moved.classList.add("moved"); }
       try {
-        const r = await fetch("/admin/layout" + location.search, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": csrf }, body: JSON.stringify(body) });
+        const r = await fetch("/admin/layout" + location.search, { method: "POST", credentials: "same-origin", headers: { "content-type": "application/json", "x-csrf-token": csrf }, body: JSON.stringify({ items: items() }) });
         if (!r.ok) throw new Error(r.status);
         window.yaspToast("Order saved; the status page shows it now");
       } catch (_) {
         window.yaspToast("Couldn't save the new order; reload and try again", "error");
       }
     };
+    normalize();
     root.addEventListener("dragstart", (e) => {
       before = snapshot();
       if (e.target.matches("tr[data-comp]")) { row = e.target; }
@@ -392,9 +421,10 @@
           tb.insertBefore(row, $(".drop-hint", tb));
         }
       } else if (sec) {
-        const over = e.target.closest(".gsec");
+        // a group goes before or after another group, or a run of ungrouped components
+        const over = e.target.closest(".gsec, table.loose");
         e.preventDefault();
-        if (over && over !== sec) {
+        if (over && over !== sec && over.parentNode === root && !(isLoose(over) && !$("tr[data-comp]", over))) {
           const r = over.getBoundingClientRect();
           root.insertBefore(sec, e.clientY > r.top + r.height / 2 ? over.nextSibling : over);
         }
@@ -420,7 +450,7 @@
         const sib = up ? tr.previousElementSibling : tr.nextElementSibling;
         if (sib && sib.matches("tr[data-comp]")) tr.parentNode.insertBefore(tr, up ? sib : sib.nextSibling);
         else {
-          // cross into the neighbouring list
+          // cross into the neighbouring list: a group, or the slot next to it
           const lists = $$("tbody[data-group]", root);
           const i = lists.indexOf(tr.parentNode) + (up ? -1 : 1);
           if (i < 0 || i >= lists.length) return;
@@ -428,9 +458,11 @@
           if (up) target.insertBefore(tr, $(".drop-hint", target)); else target.insertBefore(tr, target.firstElementChild);
         }
       } else {
+        // a group swaps places with the neighbouring group or run of ungrouped components
         const s = h.closest(".gsec");
-        const sib = up ? s.previousElementSibling : s.nextElementSibling;
-        if (!sib || !sib.matches(".gsec")) return;
+        let sib = up ? s.previousElementSibling : s.nextElementSibling;
+        while (sib && isLoose(sib) && !$("tr[data-comp]", sib)) sib = up ? sib.previousElementSibling : sib.nextElementSibling;
+        if (!sib) return;
         root.insertBefore(s, up ? sib : sib.nextSibling);
       }
       h.focus();

@@ -273,3 +273,42 @@ async fn groups_collect_components_and_open_on_trouble() {
     assert!(body.contains("<details class=\"grp\" open><summary><h3>Europe</h3><span class=\"st m\">Major outage</span>"));
     let _ = api;
 }
+
+#[tokio::test]
+async fn slack_teams_and_webhooks_subscribe_from_the_same_form() {
+    let h = harness().await;
+    let (_, page, _) = send(&h, get("/subscribe")).await;
+    assert!(page.contains(r#"value="slack""#) && page.contains("Microsoft Teams"));
+    let (s, body, _) = send(
+        &h,
+        form(
+            "/subscribe",
+            "via=slack&hook_url=https%3A%2F%2Fexample.com%2Fx&scope=page",
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(
+        body.contains("hooks.slack.com"),
+        "says what a Slack address looks like"
+    );
+    let (s, body, _) = send(
+        &h,
+        form(
+            "/subscribe",
+            "via=slack&hook_url=https%3A%2F%2Fhooks.slack.com%2Fservices%2FT0%2FB0%2Fabc&scope=page",
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(body.contains("Confirm in your channel"));
+    let (s, _, _) = send(
+        &h,
+        form(
+            "/subscribe",
+            "via=webhook&hook_url=https%3A%2F%2Fops.example.com%2Fyasp&scope=page",
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+}

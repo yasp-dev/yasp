@@ -136,6 +136,77 @@ async fn probes_round_trip_and_contact() {
 }
 
 #[tokio::test]
+async fn probe_details_are_trimmed_validated_and_editable() {
+    let t = db().await;
+    let p = probes::create(
+        &t.db,
+        NewProbe {
+            name: "  Frankfurt 1 ".into(),
+            location: Some("   ".into()),
+            ..new_probe("fra-1")
+        },
+        0,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        (p.name.as_str(), p.location.as_deref()),
+        ("Frankfurt 1", None)
+    );
+    assert!(matches!(
+        probes::create(
+            &t.db,
+            NewProbe {
+                location: Some("x".repeat(81)),
+                ..new_probe("long")
+            },
+            0
+        )
+        .await,
+        Err(Error::Invalid {
+            field: "location",
+            ..
+        })
+    ));
+
+    probes::update_details(&t.db, p.id, " Frankfurt A ", Some(" eu-central "))
+        .await
+        .unwrap();
+    let got = probes::get(&t.db, p.id).await.unwrap().unwrap();
+    assert_eq!(
+        (got.name.as_str(), got.location.as_deref()),
+        ("Frankfurt A", Some("eu-central"))
+    );
+    probes::update_details(&t.db, p.id, "Frankfurt A", Some(""))
+        .await
+        .unwrap();
+    assert_eq!(
+        probes::get(&t.db, p.id).await.unwrap().unwrap().location,
+        None
+    );
+
+    assert!(matches!(
+        probes::update_details(&t.db, p.id, "  ", None).await,
+        Err(Error::Invalid { field: "name", .. })
+    ));
+    assert!(matches!(
+        probes::update_details(&t.db, p.id, "ok", Some(&"é".repeat(81))).await,
+        Err(Error::Invalid {
+            field: "location",
+            ..
+        })
+    ));
+    probes::update_details(&t.db, p.id, "ok", Some(&"é".repeat(80)))
+        .await
+        .expect("80 characters, not bytes");
+    assert!(matches!(
+        probes::update_details(&t.db, yasp_model::ProbeId::new(), "ok", None).await,
+        Err(Error::NotFound(_))
+    ));
+    t.cleanup().await;
+}
+
+#[tokio::test]
 async fn monitors_round_trip_validate_and_conflict() {
     let t = db().await;
     let m = monitors::create(&t.db, &KR, http_monitor("api"), 1_000)
@@ -1642,5 +1713,158 @@ async fn channels_settings_and_delivery_queue() {
         "only failed/dead rows"
     );
     assert_eq!(deliveries::recent(&t.db, 10).await.unwrap().len(), 2);
+    t.cleanup().await;
+}
+
+#[tokio::test]
+async fn groups_and_components_interleave_in_one_order() {
+    use yasp_db::repo::groups::{self, Placed};
+    use yasp_db::repo::pages;
+    let t = db().await;
+    let page = pages::ensure_default(&t.db, 0).await.unwrap();
+    let mut ids = Vec::new();
+    for slug in ["a", "b", "c", "d"] {
+        ids.push(
+            components::create(&t.db, ComponentDef::new(slug, slug.to_uppercase()), 0)
+                .await
+                .unwrap()
+                .id,
+        );
+    }
+    let (a, b, c, d) = (ids[0], ids[1], ids[2], ids[3]);
+    let g1 = groups::create(&t.db, page.id, "One").await.unwrap();
+    let g2 = groups::create(&t.db, page.id, "Two").await.unwrap();
+    let read = || async {
+        let gs = groups::list(&t.db, page.id).await.unwrap();
+        let lay = groups::layout(&t.db, page.id).await.unwrap();
+        let mut all = components::list(&t.db).await.unwrap();
+        groups::sort_by_layout(&mut all, |c| c.id, |c| c.def.name.clone(), &lay);
+        let ids: Vec<_> = all.iter().map(|c| c.id).collect();
+        groups::arrange(&gs, &ids, &lay)
+    };
+    let want = vec![
+        Placed::Component(a),
+        Placed::Group(g1.id, vec![b]),
+        Placed::Component(c),
+        Placed::Group(g2.id, vec![]),
+        Placed::Component(d),
+    ];
+    groups::save_arrangement(&t.db, page.id, &want)
+        .await
+        .unwrap();
+    assert_eq!(
+        read().await,
+        want,
+        "a component between groups and one below them"
+    );
+
+    groups::shift(&t.db, page.id, g1.id, 1).await.unwrap();
+    assert_eq!(
+        read().await,
+        [
+            Placed::Component(a),
+            Placed::Component(c),
+            Placed::Group(g1.id, vec![b]),
+            Placed::Group(g2.id, vec![]),
+            Placed::Component(d),
+        ],
+        "a group moves past an ungrouped component"
+    );
+
+    let g3 = groups::create(&t.db, page.id, "Three").await.unwrap();
+    assert_eq!(
+        read().await.last(),
+        Some(&Placed::Group(g3.id, vec![])),
+        "new groups go last"
+    );
+
+    // config import's form: each group lands where its first member is
+    groups::save_layout(
+        &t.db,
+        page.id,
+        &[g2.id, g1.id],
+        &[(b, Some(g1.id)), (a, None), (c, Some(g2.id))],
+    )
+    .await
+    .unwrap();
+    let got = read().await;
+    assert_eq!(
+        &got[..3],
+        &[
+            Placed::Group(g1.id, vec![b]),
+            Placed::Component(a),
+            Placed::Group(g2.id, vec![c]),
+        ]
+    );
+    t.cleanup().await;
+}
+
+#[tokio::test]
+async fn chat_and_webhook_subscribers_validate_and_dedupe() {
+    use yasp_db::repo::pages;
+    use yasp_db::repo::subscribers::{self, Kind, Subscribed};
+    let t = db().await;
+    let page = pages::ensure_default(&t.db, 0).await.unwrap();
+    for (kind, url) in [
+        (Kind::Slack, "https://example.com/hook"),
+        (Kind::Slack, "http://hooks.slack.com/services/T/B/x"),
+        (Kind::Teams, "https://hooks.slack.com/services/T/B/x"),
+        (Kind::Webhook, "ftp://example.com/"),
+        (Kind::Webhook, "https://user:pw@example.com/"),
+        (Kind::Email, "https://example.com/"),
+    ] {
+        assert!(
+            subscribers::validate_hook_url(kind, url).is_err(),
+            "{kind:?} {url}"
+        );
+    }
+    assert!(
+        subscribers::validate_hook_url(
+            Kind::Teams,
+            "https://prod-12.westeurope.logic.azure.com/workflows/x"
+        )
+        .is_ok()
+    );
+    let slack = "https://hooks.slack.com/services/T0/B0/abc";
+    let first = subscribers::subscribe_hook(&t.db, page.id, Kind::Slack, slack, &[], "en", 0)
+        .await
+        .unwrap();
+    let Subscribed::Confirm(s) = first else {
+        panic!("pending first")
+    };
+    assert_eq!(
+        (s.kind, s.hook_url.as_deref(), s.confirmed_at),
+        (Kind::Slack, Some(slack), None)
+    );
+    // the same channel again re-sends the confirmation, capped like email
+    for _ in 0..2 {
+        assert!(matches!(
+            subscribers::subscribe_hook(&t.db, page.id, Kind::Slack, slack, &[], "en", 1)
+                .await
+                .unwrap(),
+            Subscribed::Confirm(_)
+        ));
+    }
+    assert!(matches!(
+        subscribers::subscribe_hook(&t.db, page.id, Kind::Slack, slack, &[], "en", 2)
+            .await
+            .unwrap(),
+        Subscribed::Capped
+    ));
+    subscribers::confirm(&t.db, s.id, 3).await.unwrap();
+    assert!(matches!(
+        subscribers::subscribe_hook(
+            &t.db,
+            page.id,
+            Kind::Slack,
+            slack,
+            &[],
+            "en",
+            30 * 3_600_000
+        )
+        .await
+        .unwrap(),
+        Subscribed::Already(_)
+    ));
     t.cleanup().await;
 }

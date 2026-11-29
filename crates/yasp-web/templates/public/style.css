@@ -1,6 +1,6 @@
-:root{color-scheme:light;--sl:block;--sd:none;--paper:#F6F5F0;--raised:#FFFFFF;--sunk:#ECEBE4;--ink:#161616;--mute:#55554F;--n:#C9C8C0;--o:#18C964;--d:#FFC400;--m:#FF3B1F;--p:#FF3B1F;--w:#2F6BFF;--on:#161616;--pfill:repeating-linear-gradient(-45deg,#FF3B1F 0 5px,#161616 5px 7px);--bg:var(--paper);--rule:var(--ink);--cell:var(--raised);--hard:4px 4px 0 0 var(--ink);--hard-lg:8px 8px 0 0 var(--ink);--display:"Chakra Petch","Arial Narrow",sans-serif;--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
-:root[data-theme=dark]{color-scheme:dark;--paper:#121212;--raised:#1D1D1B;--sunk:#262624;--ink:#F6F5F0;--mute:#A6A69E;--n:#3A3A37;--sl:none;--sd:block}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#121212;--raised:#1D1D1B;--sunk:#262624;--ink:#F6F5F0;--mute:#A6A69E;--n:#3A3A37;--sl:none;--sd:block}}
+:root{color-scheme:light;--sl:block;--sd:none;--paper:#F6F5F0;--raised:#FFFFFF;--sunk:#ECEBE4;--ink:#161616;--mute:#55554F;--n:#C9C8C0;--o:#18C964;--d:#FFC400;--m:#FF3B1F;--p:#FF3B1F;--w:#2F6BFF;--on:#161616;--pfill:repeating-linear-gradient(-45deg,#FF3B1F 0 5px,#161616 5px 7px);--bg:var(--paper);--rule:var(--ink);--cell:var(--raised);--sh:#161616;--hard:5px 5px 0 0 var(--sh);--hard-sm:3px 3px 0 0 var(--sh);--hard-lg:9px 9px 0 0 var(--sh);--bw:3px;--display:"Chakra Petch","Arial Narrow",sans-serif;--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+:root[data-theme=dark]{color-scheme:dark;--paper:#22221F;--raised:#2E2E2A;--sunk:#383834;--sh:#000;--ink:#F6F5F0;--mute:#A6A69E;--n:#3A3A37;--sl:none;--sd:block}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--paper:#22221F;--raised:#2E2E2A;--sunk:#383834;--sh:#000;--ink:#F6F5F0;--mute:#A6A69E;--n:#3A3A37;--sl:none;--sd:block}}
 *{box-sizing:border-box}html{background:var(--paper)}body{margin:0;border-top:6px solid var(--brand,transparent);color:var(--ink);font:400 1rem/1.5 var(--sans)}
 a{color:inherit;text-decoration-thickness:2px;text-underline-offset:3px}:focus-visible{outline:3px dashed var(--ink);outline-offset:3px}
 .wrap{max-width:55rem;margin:0 auto;padding:0 clamp(1rem,3vw,1.5rem)}
@@ -86,3 +86,56 @@ footer{border-top:2px solid var(--ink)}footer .wrap{display:flex;flex-wrap:wrap;
 @media(max-width:720px){.bars li:nth-child(-n+60){display:none}.axis .d90{display:none}.axis .d30{display:inline}.eb,.upd{grid-template-columns:1fr;gap:.25rem}.banner{padding:1.1rem}.banner::before{width:1.4rem;height:1.4rem}}
 @media(prefers-reduced-motion:reduce){.tip.pop,.tip.pop.show,.btn,.getup{transition:none}}
 .regions{display:flex;flex-wrap:wrap;gap:.35rem 1.1rem;margin:.6rem 0 0;padding:0;list-style:none;font:500 .75rem var(--mono);color:var(--mute)}.regions li{display:flex;align-items:center;gap:.4rem}.regions i{width:.65rem;height:.65rem;border:1.5px solid var(--ink);background:var(--n)}.regions .o{background:var(--o)}.regions .d{background:var(--d)}.regions .m{background:var(--m)}.regions span{color:var(--ink);font-weight:600}
+
+/* ---- neo-brutalist layer: chunky borders, flat fills, hard offset shadows on everything you
+   can see as an object (banner, cards, buttons, badges); pressing pushes it into its shadow */
+.wrap{max-width:60rem}
+.top{border-bottom:var(--bw) solid var(--ink);background:var(--raised)}
+.brand{font-size:1.45rem;text-transform:uppercase}
+.top nav a:not(.getup){font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.btn,.getup,.tb{border:var(--bw) solid var(--ink);box-shadow:var(--hard-sm);transition:transform .08s,box-shadow .08s}
+.btn:hover,.getup:hover,.tb:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 0 var(--sh)}
+.btn:active,.getup:active,.tb:active{transform:translate(3px,3px);box-shadow:none}
+.btn.alt:hover{box-shadow:5px 5px 0 0 var(--sh)}
+/* the current status: a full-width band, edge to edge, no glyph */
+.banner{display:block;padding:0;border:0;border-bottom:var(--bw) solid var(--ink);box-shadow:none}
+.banner::before{content:none}
+.banner .wrap{padding-top:clamp(2rem,6vw,3.75rem);padding-bottom:clamp(1.75rem,5vw,3rem)}
+.banner h1{font-size:clamp(2.6rem,9vw,5.5rem);line-height:.95;letter-spacing:-.02em}
+.banner .meta{margin-top:1rem;font-size:.9375rem}
+/* partial outage keeps its hatching: a hatched strip along the band's bottom edge */
+.banner.partial_outage{border-bottom:0}.banner.partial_outage::after{content:"";display:block;height:1.1rem;background:var(--pfill);border-top:var(--bw) solid var(--ink);border-bottom:var(--bw) solid var(--ink)}
+.hero .desc{margin-top:1.5rem}
+.meta{font-weight:600}
+main.wrap>section{margin-top:3.25rem}
+h2{display:inline-block;margin:0 0 1.1rem;padding:.4rem .7rem;font:600 .875rem/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;background:var(--ink);color:var(--paper)}
+.st{border-width:var(--thin,2px);box-shadow:2px 2px 0 0 var(--sh)}
+/* components: every one its own card */
+.rows{display:grid;gap:1.25rem}
+.row{padding:1.1rem 1.25rem 1.2rem;border:var(--bw) solid var(--ink);background:var(--raised);box-shadow:var(--hard)}
+.cname h3{font:700 1.25rem/1.25 var(--display)}
+.axis{color:var(--ink)}.axis .upv{padding:0 .35rem;background:var(--ink);color:var(--paper)}
+.tip{border-width:var(--bw);box-shadow:var(--hard)}
+/* groups: a card of cards */
+.grp{border:var(--bw) solid var(--ink);background:var(--sunk);box-shadow:var(--hard)}
+.grp+.rows,.rows+.grp,.grp+.grp{margin-top:1.25rem}
+.grp summary{padding:.9rem 1.1rem;border-bottom:0}.grp[open] summary{border-bottom:var(--bw) solid var(--ink)}
+.grp summary h3{font-size:1.35rem}
+.grp summary small{color:var(--ink);font-weight:600}
+.grp .rows{padding:1.25rem 1.25rem 1.4rem}
+.grp .row{box-shadow:var(--hard-sm)}
+.legend{margin-top:1.75rem;padding:.7rem 1rem;border:var(--bw) solid var(--ink);background:var(--raised);box-shadow:var(--hard-sm);color:var(--ink);font-weight:600}
+.legend i{border-width:2px}
+/* incidents */
+.log{gap:1.5rem}
+.entry,.upds{border-width:var(--bw);box-shadow:var(--hard)}
+.entry>header{border-bottom-width:var(--bw)}
+.tag{box-shadow:2px 2px 0 0 var(--sh)}
+footer{margin-top:1rem;border-top:var(--bw) solid var(--ink);background:var(--raised)}footer .wrap{padding-bottom:1.25rem;color:var(--ink);font-weight:600}
+@media(max-width:720px){.meta{display:block}.meta>*{display:block}.meta>*+*::before{content:none}.row{padding:.9rem 1rem 1rem}.grp .rows{padding:1rem .9rem 1.1rem}}
+@media(prefers-reduced-motion:reduce){.btn:active,.getup:active,.tb:active{transform:none}}
+.top{margin-top:-6px;border-top:6px solid var(--brand,var(--raised))}
+.pm .entry>header{padding:.7rem 1.25rem}.pm .entry>header time{font:600 .8125rem var(--mono)}.tag.pm{background:var(--ink);color:var(--paper)}.tag.pm::before{background:var(--paper)}
+.pmbody{padding:1.1rem 1.25rem 1.25rem}.pmbody h2{display:block;margin:1.4rem 0 .4rem;padding:0;background:none;color:var(--ink);font:700 1.15rem/1.3 var(--display);letter-spacing:0;text-transform:none}.pmbody h2:first-child{margin-top:0}.pmbody ul,.pmbody ol{padding-left:1.25rem}
+.pmbody h3{margin:1.1rem 0 .3rem;font:700 1rem/1.3 var(--display)}.pmbody hr{border:0;border-top:2px solid var(--ink);margin:1.25rem 0}
+.signin-note{margin:-.4rem 0 1.1rem;font:500 .8125rem var(--mono)}.signin-note a{font-weight:600}

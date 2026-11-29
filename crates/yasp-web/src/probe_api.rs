@@ -315,7 +315,10 @@ pub async fn build_assignments(
         let runnable = m.def.enabled
             && m.def.paused_until.is_none_or(|p| p <= now)
             && m.def.kind != MonitorKind::Heartbeat
-            && Capability::for_kind(m.def.kind).is_some_and(|c| probe.capabilities.contains(&c));
+            && m.def
+                .spec
+                .as_ref()
+                .is_some_and(|s| probe.capabilities.contains(&Capability::for_spec(s)));
         if !runnable {
             continue;
         }

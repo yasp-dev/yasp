@@ -566,3 +566,44 @@ async fn unacknowledged_alerts_escalate_once() {
         0
     );
 }
+
+#[tokio::test]
+async fn chat_subscription_confirmations_go_to_the_channel() {
+    use yasp_db::repo::subscribers::{self, Kind, Subscribed};
+    use yasp_db::repo::{deliveries, pages};
+    let h = setup().await;
+    let page = pages::ensure_default(&h.db, 0).await.unwrap();
+    let Subscribed::Confirm(s) = subscribers::subscribe_hook(
+        &h.db,
+        page.id,
+        Kind::Teams,
+        "https://prod-1.westeurope.logic.azure.com/workflows/abc",
+        &[],
+        "en",
+        0,
+    )
+    .await
+    .unwrap() else {
+        panic!("pending")
+    };
+    let ev = yasp_db::repo::events::append(
+        &h.db,
+        yasp_db::repo::events::NewEvent {
+            kind: "subscriber.confirm".into(),
+            payload: serde_json::json!({ "subscriber_id": s.id }),
+            incident_id: None,
+            monitor_id: None,
+            notify_subscribers: false,
+        },
+        1,
+    )
+    .await
+    .unwrap();
+    fan_out(&h.db, 2).await.unwrap();
+    let ds = deliveries::of_event(&h.db, ev).await.unwrap();
+    assert_eq!(ds.len(), 1);
+    assert_eq!(
+        ds[0].transport, "teams",
+        "posted to the channel, not emailed"
+    );
+}

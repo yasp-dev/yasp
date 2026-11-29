@@ -49,11 +49,28 @@ struct ListTpl {
     hold: u32,
     is_admin: bool,
     more: bool,
+    /// Every status page: (id, name, the one shown).
+    pages: Vec<(String, String, bool)>,
+    page_id: String,
+    /// `?page=…` for links that stay on this page (empty on the main page).
+    page_q: String,
+    /// The page's sign-up form.
+    signup: String,
+}
+
+/// `?page=` for a non-main page, so links and redirects stay on it.
+fn page_query(page: &pages::Page) -> String {
+    if page.is_default {
+        String::new()
+    } else {
+        format!("?page={}", page.id)
+    }
 }
 
 #[derive(Deserialize, Default)]
 struct ListQuery {
     ok: Option<String>,
+    page: Option<String>,
     q: Option<String>,
     all: Option<String>,
 }
@@ -68,7 +85,7 @@ async fn list(
     }
     let built: yasp_db::Result<ListTpl> = async {
         let now = yasp_db::now_ms();
-        let page = pages::ensure_default(&st.db, now).await?;
+        let page = super::components::chosen_page(&st, q.page.as_deref()).await?;
         let names: std::collections::HashMap<_, _> = components::list(&st.db)
             .await?
             .into_iter()
@@ -86,13 +103,21 @@ async fn list(
                 id: s.id.to_string(),
                 push: s.kind == Kind::Push,
                 who: match s.kind {
-                    Kind::Email => s.email.unwrap_or_default(),
                     Kind::Push => s
                         .push
                         .as_ref()
                         .and_then(|p| url::Url::parse(&p.endpoint).ok())
                         .and_then(|u| u.host_str().map(|h| format!("Browser via {h}")))
                         .unwrap_or_else(|| "Browser".into()),
+                    Kind::Slack => "Slack channel".into(),
+                    Kind::Teams => "Microsoft Teams channel".into(),
+                    Kind::Webhook => s
+                        .hook_url
+                        .as_deref()
+                        .and_then(|u| url::Url::parse(u).ok())
+                        .and_then(|u| u.host_str().map(|h| format!("Webhook to {h}")))
+                        .unwrap_or_else(|| "Webhook".into()),
+                    Kind::Email => s.email.clone().unwrap_or_default(),
                 },
                 state: if s.suppressed_at.is_some() {
                     "suppressed"
@@ -126,6 +151,18 @@ async fn list(
             hold: page.hold_seconds,
             is_admin: user.role >= Role::Admin,
             more,
+            pages: pages::list(&st.db)
+                .await?
+                .into_iter()
+                .map(|p| (p.id.to_string(), p.name, p.id == page.id))
+                .collect(),
+            page_id: page.id.to_string(),
+            page_q: page_query(&page),
+            signup: if page.is_default {
+                "/subscribe".into()
+            } else {
+                format!("/p/{}/subscribe", page.slug)
+            },
         })
     }
     .await;
@@ -145,12 +182,16 @@ fn csv_field(s: &str) -> String {
     format!("\"{}\"", s.replace('"', "\"\""))
 }
 
-async fn export(State(st): State<AppState>, user: CurrentUser) -> Response {
+async fn export(
+    State(st): State<AppState>,
+    user: CurrentUser,
+    Query(q): Query<ListQuery>,
+) -> Response {
     if let Err(r) = user.require(Role::Admin) {
         return r;
     }
     let built: yasp_db::Result<String> = async {
-        let page = pages::ensure_default(&st.db, yasp_db::now_ms()).await?;
+        let page = super::components::chosen_page(&st, q.page.as_deref()).await?;
         let names: std::collections::HashMap<_, _> = components::list(&st.db)
             .await?
             .into_iter()
@@ -204,10 +245,11 @@ async fn settings(State(st): State<AppState>, user: CurrentUser, form: FormData)
         return r;
     }
     let now = yasp_db::now_ms();
-    let page = match pages::ensure_default(&st.db, now).await {
+    let page = match super::components::chosen_page(&st, form.get("page")).await {
         Ok(p) => p,
         Err(e) => return internal_error(e),
     };
+    let back = format!("/admin/subscribers{}", page_query(&page));
     let hold = form
         .get("hold")
         .and_then(|v| v.trim().parse().ok())
@@ -222,9 +264,9 @@ async fn settings(State(st): State<AppState>, user: CurrentUser, form: FormData)
     )
     .await
     {
-        Ok(()) => done("/admin/subscribers", "Subscription settings saved"),
+        Ok(()) => done(&back, "Subscription settings saved"),
         Err(e) => match user_error(e) {
-            Ok(msg) => done("/admin/subscribers", &msg),
+            Ok(msg) => done(&back, &msg),
             Err(r) => r,
         },
     }
@@ -234,8 +276,9 @@ async fn delete(State(st): State<AppState>, user: CurrentUser, Path(id): Path<Uu
     if let Err(r) = user.require(Role::Admin) {
         return r;
     }
+    let back = back_for(&st, id).await;
     match subscribers::delete(&st.db, id).await {
-        Ok(_) => done("/admin/subscribers", "Subscriber removed"),
+        Ok(_) => done(&back, "Subscriber removed"),
         Err(e) => internal_error(e),
     }
 }
@@ -248,8 +291,21 @@ async fn unsuppress(
     if let Err(r) = user.require(Role::Admin) {
         return r;
     }
+    let back = back_for(&st, id).await;
     match subscribers::unsuppress(&st.db, id).await {
-        Ok(()) => done("/admin/subscribers", "Sending to this subscriber again"),
+        Ok(()) => done(&back, "Sending to this subscriber again"),
         Err(e) => internal_error(e),
     }
+}
+
+/// The subscribers list of the page `subscriber` belongs to.
+async fn back_for(st: &AppState, subscriber: Uuid) -> String {
+    let page = match subscribers::get(&st.db, subscriber).await {
+        Ok(Some(s)) => pages::get(&st.db, s.page_id).await.ok().flatten(),
+        _ => None,
+    };
+    format!(
+        "/admin/subscribers{}",
+        page.as_ref().map(page_query).unwrap_or_default()
+    )
 }

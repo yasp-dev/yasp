@@ -112,7 +112,8 @@ async fn component(
     .await
     .unwrap();
     if let Some(d) = outage_days_ago {
-        let at = now - d * DAY;
+        // midday, so the hour never straddles midnight whatever time the test runs
+        let at = (now - d * DAY).div_euclid(DAY) * DAY + DAY / 2;
         state::record_component_status(&h.db, c.id, &eval(ComponentStatus::MajorOutage), at)
             .await
             .unwrap();

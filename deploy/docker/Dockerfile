@@ -2,6 +2,9 @@
 # Builds static (musl) yasp and yasp-probe binaries and ships each in a distroless image.
 #   docker build -f deploy/docker/Dockerfile --target yasp       -t yasp .
 #   docker build -f deploy/docker/Dockerfile --target yasp-probe -t yasp-probe .
+#   docker build -f deploy/docker/Dockerfile --target yasp-saml  -t yasp:saml .
+# The yasp-saml image adds SAML sign-in, which links libxmlsec1 and OpenSSL, so it is a
+# dynamically linked binary on a slim Debian base instead of a static one on distroless.
 FROM rust:1.98-bookworm AS build
 RUN apt-get update && apt-get install -y --no-install-recommends musl-tools && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
@@ -32,3 +35,24 @@ ENV YASP_PROBE_DATA_DIR=/data
 VOLUME /data
 USER nonroot
 ENTRYPOINT ["/usr/local/bin/yasp-probe"]
+
+FROM rust:1.98-bookworm AS build-saml
+RUN apt-get update && apt-get install -y --no-install-recommends libxmlsec1-dev libxml2-dev libclang-dev pkg-config && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY . .
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target-saml \
+    cargo build --locked --release -p yasp --features saml --target-dir /src/target-saml && \
+    mkdir -p /out/data && cp /src/target-saml/release/yasp /out/
+
+FROM debian:bookworm-slim AS yasp-saml
+RUN apt-get update && apt-get install -y --no-install-recommends libxmlsec1 libxmlsec1-openssl libxml2 ca-certificates && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 65532 --home /data nonroot
+COPY --from=build-saml /out/yasp /usr/local/bin/yasp
+COPY --from=build-saml --chown=65532:65532 /out/data /data
+ENV YASP_LISTEN=0.0.0.0:8080 YASP_DATABASE__URL=sqlite:///data/yasp.db
+VOLUME /data
+EXPOSE 8080
+USER nonroot
+ENTRYPOINT ["/usr/local/bin/yasp"]
+CMD ["serve"]

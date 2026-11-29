@@ -6,10 +6,13 @@
 //!   The cookie holds 32 random bytes; the database stores only their hash.
 //! - Unsafe requests under `/admin` need a same-origin `Sec-Fetch-Site`/`Origin` **and** the
 //!   session's CSRF token (header `x-csrf-token` or form field `_csrf`).
+//! - With the `saml` build feature, SAML 2.0 sign-in works alongside or instead of OIDC
+//!   (`/saml/login`, `/saml/acs`, `/saml/metadata`); see [`saml`].
 
 pub mod oidc;
 pub mod roles;
 mod routes;
+pub mod saml;
 pub(crate) mod session;
 
 use std::sync::Arc;
@@ -18,16 +21,17 @@ use yasp_crypto::Keyring;
 use yasp_db::repo::sessions::Lifetimes;
 
 pub use roles::RoleMapping;
-pub use routes::routes;
+pub use routes::{routes, saml_routes};
+pub use saml::SamlSettings;
 pub(crate) use session::internal as internal_error;
 pub use session::{CurrentUser, csrf_guard};
 
 use self::oidc::{Oidc, OidcError, OidcSettings};
 
 /// Everything authentication needs.
-#[derive(Debug)]
 pub struct Auth {
-    pub(crate) oidc: Oidc,
+    pub(crate) oidc: Option<Oidc>,
+    pub(crate) saml: Option<saml::Saml>,
     pub(crate) roles: RoleMapping,
     pub(crate) keyring: Keyring,
     pub(crate) origin: String,
@@ -35,18 +39,37 @@ pub struct Auth {
     pub(crate) lifetimes: Lifetimes,
 }
 
-/// Settings for [`Auth::new`].
+impl std::fmt::Debug for Auth {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Auth")
+            .field("oidc", &self.oidc)
+            .field("saml", &self.saml.is_some())
+            .field("origin", &self.origin)
+            .finish_non_exhaustive()
+    }
+}
+
+/// OIDC settings for [`AuthSettings`].
 #[derive(Debug)]
-pub struct AuthSettings {
-    /// Public base URL (scheme, host, optional port).
-    pub base_url: String,
-    /// IdP settings (the redirect URL is derived from `base_url`).
+pub struct OidcLogin {
+    /// Issuer URL (the redirect URL is derived from the base URL).
     pub issuer: String,
     /// Client id.
     pub client_id: String,
     /// Client secret.
     pub client_secret: secrecy::SecretString,
-    /// Role mapping.
+}
+
+/// Settings for [`Auth::new`]: OIDC, SAML, or both.
+#[derive(Debug)]
+pub struct AuthSettings {
+    /// Public base URL (scheme, host, optional port).
+    pub base_url: String,
+    /// OIDC sign-in.
+    pub oidc: Option<OidcLogin>,
+    /// SAML sign-in (needs the `saml` build feature).
+    pub saml: Option<SamlSettings>,
+    /// Role mapping for OIDC sign-ins.
     pub roles: RoleMapping,
     /// Keyring (login cookies are sealed with it).
     pub keyring: Keyring,
@@ -62,14 +85,30 @@ impl Auth {
     pub fn new(s: AuthSettings) -> Result<Arc<Self>, OidcError> {
         let base = url::Url::parse(&s.base_url).map_err(|e| OidcError::Config(e.to_string()))?;
         let base_url = s.base_url.trim_end_matches('/').to_owned();
-        let oidc = Oidc::new(OidcSettings {
-            issuer: s.issuer,
-            client_id: s.client_id,
-            client_secret: s.client_secret,
-            redirect_url: format!("{base_url}/admin/auth/callback"),
-        })?;
+        let oidc = s
+            .oidc
+            .map(|o| {
+                Oidc::new(OidcSettings {
+                    issuer: o.issuer,
+                    client_id: o.client_id,
+                    client_secret: o.client_secret,
+                    redirect_url: format!("{base_url}/admin/auth/callback"),
+                })
+            })
+            .transpose()?;
+        let saml = s
+            .saml
+            .map(|cfg| saml::Saml::new(&base_url, cfg))
+            .transpose()
+            .map_err(OidcError::Config)?;
+        if oidc.is_none() && saml.is_none() {
+            return Err(OidcError::Config(
+                "configure [oidc] or [saml] sign-in".into(),
+            ));
+        }
         Ok(Arc::new(Self {
             oidc,
+            saml,
             roles: s.roles,
             keyring: s.keyring,
             origin: base.origin().ascii_serialization(),

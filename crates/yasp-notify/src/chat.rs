@@ -18,7 +18,7 @@ fn colour(s: Severity) -> (&'static str, u32) {
 }
 
 /// POSTs JSON and maps the outcome.
-async fn post(
+pub(crate) async fn post(
     http: &reqwest::Client,
     policy: &Policy,
     url: &str,

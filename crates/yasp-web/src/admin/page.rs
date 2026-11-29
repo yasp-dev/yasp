@@ -28,6 +28,8 @@ pub(super) fn routes() -> Router<AppState> {
             .route("/address", post(save_address))
             .route("/components", post(save_components))
             .route("/delete", post(delete_page))
+            .route("/static", post(save_static))
+            .route("/static/publish", post(publish_static))
     };
     Router::new()
         .route("/pages", get(list_pages).post(create_page))
@@ -93,6 +95,47 @@ struct PageTpl {
     favicon: Option<String>,
     og_image: Option<String>,
     base: String,
+    /// This page's path on this server, for previews in the dashboard (`""` or `/p/{slug}`).
+    local_root: String,
+    /// Copy-paste snippets for badges and embeds: (heading, what it does, code).
+    snippets: Vec<(&'static str, &'static str, String)>,
+    /// A component slug to show in the per-component badge examples.
+    example_slug: String,
+    /// The static copy's settings (default when never set up).
+    stat: yasp_db::repo::static_copy::Target,
+    /// How the last publish went, in words, and whether it failed.
+    stat_last: Option<(String, bool)>,
+}
+
+/// Badge and embed snippets for a page at `address`.
+fn snippets(address: &str, name: &str) -> Vec<(&'static str, &'static str, String)> {
+    let alt = name.replace('"', "&quot;");
+    vec![
+        (
+            "Status badge (Markdown)",
+            "For READMEs and wikis. It shows the page's current status and links to it.",
+            format!("[![{name}]({address}/badge.svg)]({address})"),
+        ),
+        (
+            "Status badge (HTML)",
+            "The same badge for any web page. Add ?label=Your+text to change its label.",
+            format!(r#"<a href="{address}"><img src="{address}/badge.svg" alt="{alt}"></a>"#),
+        ),
+        (
+            "Status card",
+            "A small card for another site, in an iframe. Drop ?components=1 for just the headline (then 6.5rem tall); ?theme=light or dark fixes the theme.",
+            format!(
+                r#"<iframe src="{address}/embed?components=1" title="{alt}" style="border:0;width:100%;max-width:28rem;height:22rem"></iframe>"#
+            ),
+        ),
+        (
+            "Incident notice",
+            "Shows a small notice in a corner of your site while an incident or maintenance is under way, and nothing otherwise. data-position takes bottom-left, bottom-right, top-left or top-right.",
+            format!(
+                r#"<script src="{address}/embed.js" data-position="bottom-left" async></script>"#
+            ),
+        ),
+    ]
 }
 
 async fn tpl(
@@ -110,6 +153,12 @@ async fn tpl(
         .map(|c| (c.id.to_string(), c.def.name, mine.contains(&c.id)))
         .collect();
     let address = crate::public::page_base(&p);
+    let snippet_name = p.name.clone();
+    let example_slug = yasp_db::repo::components::list(&st.db)
+        .await?
+        .into_iter()
+        .find(|c| p.is_default || mine.contains(&c.id))
+        .map_or_else(|| "api".to_owned(), |c| c.def.slug);
     // a certificate from yasp's built-in HTTPS, if it issued one for this domain
     let cert = match &p.custom_domain {
         Some(d) => yasp_db::repo::settings::get::<_, serde_json::Value>(&st.db, "tls.acme")
@@ -119,7 +168,33 @@ async fn tpl(
             .map(|t| t.strftime("%Y-%m-%d").to_string()),
         None => None,
     };
+    let stat = yasp_db::repo::static_copy::get(&st.db, p.id)
+        .await?
+        .unwrap_or_else(|| yasp_db::repo::static_copy::Target {
+            region: "auto".into(),
+            ..Default::default()
+        });
+    let stat_last = stat.last.as_ref().map(|l| match &l.error {
+        Some(e) => (
+            format!(
+                "Publishing failed {}: {e}",
+                super::ago(Some(l.at), yasp_db::now_ms())
+            ),
+            true,
+        ),
+        None => (
+            format!(
+                "Published {}: {} files, {} changed",
+                super::ago(Some(l.at), yasp_db::now_ms()),
+                l.files,
+                l.uploaded
+            ),
+            false,
+        ),
+    });
     Ok(PageTpl {
+        stat,
+        stat_last,
         cert,
         language: p.language.clone(),
         langs: crate::i18n::LANGS,
@@ -149,6 +224,13 @@ async fn tpl(
         seo_title: p.seo_title.clone().unwrap_or_default(),
         favicon: p.favicon_asset.map(|id| format!("/assets/{id}")),
         og_image: p.og_asset.map(|id| format!("/assets/{id}")),
+        local_root: if p.is_default {
+            String::new()
+        } else {
+            format!("/p/{}", p.slug)
+        },
+        snippets: snippets(&address, &snippet_name),
+        example_slug,
         base: address.clone(),
     })
 }
@@ -667,5 +749,76 @@ async fn delete_page(
             Ok(msg) => done(&back(id.as_ref()), &msg),
             Err(r) => r,
         },
+    }
+}
+
+async fn save_static(
+    State(st): State<AppState>,
+    user: CurrentUser,
+    id: Option<Path<String>>,
+    form: FormData,
+) -> Response {
+    if let Err(r) = user.require(Role::Admin) {
+        return r;
+    }
+    let p = match target(&st, id.as_ref()).await {
+        Ok(p) => p,
+        Err(e) => return internal_error(e),
+    };
+    let t = yasp_db::repo::static_copy::Target {
+        enabled: form.checked("enabled"),
+        endpoint: form
+            .text("endpoint")
+            .unwrap_or_default()
+            .trim_end_matches('/')
+            .to_owned(),
+        region: form.text("region").unwrap_or_else(|| "auto".into()),
+        bucket: form.text("bucket").unwrap_or_default(),
+        prefix: form
+            .text("prefix")
+            .unwrap_or_default()
+            .trim_matches('/')
+            .to_owned(),
+        access_key: form.text("access_key").unwrap_or_default(),
+        path_style: form.checked("path_style"),
+        requested: true,
+        ..Default::default()
+    };
+    let res = yasp_db::repo::static_copy::save(
+        &st.db,
+        &st.keyring,
+        p.id,
+        t,
+        form.text("secret").as_deref(),
+        yasp_db::now_ms(),
+    )
+    .await;
+    match res {
+        Ok(()) => done(
+            &back(id.as_ref()),
+            "Static copy saved; it publishes within a minute",
+        ),
+        Err(e) => match user_error(e) {
+            Ok(msg) => respond(&st, &user, id.as_ref(), None, Some(msg)).await,
+            Err(r) => r,
+        },
+    }
+}
+
+async fn publish_static(
+    State(st): State<AppState>,
+    user: CurrentUser,
+    id: Option<Path<String>>,
+) -> Response {
+    if let Err(r) = user.require(Role::Admin) {
+        return r;
+    }
+    let p = match target(&st, id.as_ref()).await {
+        Ok(p) => p,
+        Err(e) => return internal_error(e),
+    };
+    match yasp_db::repo::static_copy::request(&st.db, &st.keyring, p.id, yasp_db::now_ms()).await {
+        Ok(()) => done(&back(id.as_ref()), "Publishing within 15 seconds"),
+        Err(e) => internal_error(e),
     }
 }

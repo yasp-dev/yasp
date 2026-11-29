@@ -92,7 +92,7 @@ func (r *monitorResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 			},
 			"check": schema.StringAttribute{
 				Optional:    true,
-				Description: "The check as JSON, e.g. jsonencode({ kind = \"http\", url = \"https://example.com/health\" }). Kinds: http, tcp, dns, icmp, tls, statuspage. Fields the server fills in with defaults don't cause a diff.",
+				Description: "The check as JSON, e.g. jsonencode({ kind = \"http\", url = \"https://example.com/health\" }). Kinds: http, tcp, dns, icmp, tls, statuspage, domain. Fields the server fills in with defaults don't cause a diff.",
 			},
 			"interval_s":  schema.Int64Attribute{Optional: true, Computed: true, PlanModifiers: computedInt(), Description: "Seconds between runs (default 60)."},
 			"timeout_ms":  schema.Int64Attribute{Optional: true, Computed: true, PlanModifiers: computedInt(), Description: "Timeout per attempt in milliseconds."},

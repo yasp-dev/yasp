@@ -151,7 +151,11 @@ async fn incident_json(st: &AppState, page: &Page, i: &Incident) -> Value {
     let ups = incidents::updates(&st.db, i.id).await.unwrap_or_default();
     let names: Vec<Value> = {
         let mut v = Vec::new();
+        let visible = crate::public::members(st, page).await.ok().flatten();
         for (c, _) in &i.components {
+            if visible.as_ref().is_some_and(|m| !m.contains(c)) {
+                continue; // limited to an audience: never in the public API
+            }
             if let Ok(Some(x)) = components::get(&st.db, *c).await {
                 v.push(json!({ "id": x.id, "name": x.def.name, "status": state::load_component_status(&st.db, x.id).await.ok().flatten().map_or(ComponentStatus::Operational, |s| s.status) }));
             }
@@ -175,6 +179,18 @@ async fn incident_json(st: &AppState, page: &Page, i: &Incident) -> Value {
         })).collect::<Vec<_>>(),
         "components": names,
     });
+    if i.kind == IncidentKind::Incident {
+        let pm = yasp_db::repo::postmortems::get(&st.db, i.id)
+            .await
+            .ok()
+            .flatten()
+            .filter(|p| p.published_at.is_some());
+        v["postmortem_body"] = json!(pm.as_ref().map(|p| p.body_md.clone()));
+        v["postmortem_published_at"] = json!(pm.as_ref().and_then(|p| p.published_at).map(iso));
+        if pm.is_some() && i.phase.is_over() {
+            v["status"] = json!("postmortem");
+        }
+    }
     if i.kind == IncidentKind::Maintenance {
         v["scheduled_for"] = json!(i.scheduled_start.map(iso));
         v["scheduled_until"] = json!(i.scheduled_end.map(iso));

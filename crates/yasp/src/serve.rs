@@ -89,32 +89,66 @@ pub async fn start(config: Config, opts: Options) -> anyhow::Result<Running> {
     let holder = format!("{}/{}", hostname(), uuid::Uuid::now_v7());
     let (leader_rx, lease_task) = leader::spawn(db.clone(), holder, opts.lease, shutdown.clone());
 
-    let auth = match &config.oidc {
-        None => {
-            tracing::warn!("no [oidc] configured: the dashboard is disabled");
-            None
+    let role_map = |m: &std::collections::BTreeMap<String, Vec<String>>, claim: &str| {
+        yasp_web::auth::RoleMapping {
+            claim: claim.to_owned(),
+            map: m
+                .iter()
+                .filter_map(|(role, values)| Some((role.parse().ok()?, values.clone())))
+                .collect(),
+            bootstrap_emails: config.bootstrap.admin_emails.clone(),
+            bootstrap_claim: config.bootstrap.admin_claim.clone(),
         }
-        Some(o) => Some(
+    };
+    let saml = match &config.saml {
+        None => None,
+        Some(s) => {
+            yasp_checks::install_crypto_provider();
+            let xml = match (&s.idp_metadata_url, &s.idp_metadata_file) {
+                (Some(url), _) => reqwest::Client::new()
+                    .get(url)
+                    .timeout(std::time::Duration::from_secs(20))
+                    .send()
+                    .await
+                    .and_then(reqwest::Response::error_for_status)
+                    .with_context(|| format!("fetching the SAML IdP metadata from {url}"))?
+                    .text()
+                    .await
+                    .context("reading the SAML IdP metadata")?,
+                (None, Some(path)) => std::fs::read_to_string(path)
+                    .with_context(|| format!("reading {}", path.display()))?,
+                (None, None) => anyhow::bail!("[saml] needs idp_metadata_url or idp_metadata_file"),
+            };
+            Some(yasp_web::auth::SamlSettings {
+                idp_metadata_xml: xml,
+                roles: role_map(&s.role_map, &s.role_attribute),
+                email_attribute: s.email_attribute.clone(),
+                name_attribute: s.name_attribute.clone(),
+            })
+        }
+    };
+    let auth = if config.oidc.is_none() && saml.is_none() {
+        tracing::warn!("no [oidc] or [saml] configured: the dashboard is disabled");
+        None
+    } else {
+        Some(
             yasp_web::auth::Auth::new(yasp_web::auth::AuthSettings {
                 base_url: config.base_url().to_owned(),
-                issuer: o.issuer.clone(),
-                client_id: o.client_id.clone(),
-                client_secret: o.client_secret.clone(),
-                roles: yasp_web::auth::RoleMapping {
-                    claim: o.role_claim.clone(),
-                    map: o
-                        .role_map
-                        .iter()
-                        .filter_map(|(role, values)| Some((role.parse().ok()?, values.clone())))
-                        .collect(),
-                    bootstrap_emails: config.bootstrap.admin_emails.clone(),
-                    bootstrap_claim: config.bootstrap.admin_claim.clone(),
-                },
+                oidc: config.oidc.as_ref().map(|o| yasp_web::auth::OidcLogin {
+                    issuer: o.issuer.clone(),
+                    client_id: o.client_id.clone(),
+                    client_secret: o.client_secret.clone(),
+                }),
+                saml,
+                roles: config.oidc.as_ref().map_or_else(
+                    || role_map(&Default::default(), "groups"),
+                    |o| role_map(&o.role_map, &o.role_claim),
+                ),
                 keyring: keyring.clone(),
                 lifetimes: yasp_db::repo::sessions::Lifetimes::default(),
             })
-            .context("setting up OIDC")?,
-        ),
+            .context("setting up sign-in")?,
+        )
     };
     let probe_api = Arc::new(yasp_web::probe_api::ProbeApiConfig {
         trusted_proxies: config.server.trusted_proxies.clone(),
@@ -168,6 +202,19 @@ pub async fn start(config: Config, opts: Options) -> anyhow::Result<Running> {
     tracing::info!(%addr, base_url = config.base_url(), "listening");
 
     let app = yasp_web::router(state);
+    let static_copy = tokio::spawn(crate::static_copy::run(
+        db.clone(),
+        keyring.clone(),
+        app.clone(),
+        crate::static_copy::client(yasp_checks::Policy::from(&yasp_proto::NetworkPolicy {
+            deny_private: true,
+            allow: config.server.outbound_allow.clone(),
+        }))
+        .map_err(|e| anyhow::anyhow!("setting up static copies: {e}"))?,
+        config.base_url().to_owned(),
+        leader_rx.clone(),
+        shutdown.clone(),
+    ));
     let stop = shutdown.clone();
     let self_monitor = config.self_monitor.heartbeat_url.clone().map(|url| {
         tokio::spawn(crate::self_monitor::run(
@@ -215,6 +262,7 @@ pub async fn start(config: Config, opts: Options) -> anyhow::Result<Running> {
         let _ = local_probe.await;
         let _ = engine.await;
         let _ = notifier.await;
+        let _ = static_copy.await;
         let _ = lease_task.await;
         let _ = db.close().await;
         served.context("HTTP server failed")

@@ -61,6 +61,10 @@ struct SubTpl {
     error: Option<String>,
     notice: Option<&'static str>,
     email: String,
+    /// The chosen destination: `email`, `slack`, `teams` or `webhook`.
+    via: String,
+    vias: [(&'static str, &'static str); 4],
+    hook_url: String,
     whole_page: bool,
     comps: Vec<Choice>,
     token: String,
@@ -75,6 +79,14 @@ impl SubTpl {
             error: None,
             notice: None,
             email: String::new(),
+            via: "email".into(),
+            vias: [
+                ("email", crate::i18n::t("Email")),
+                ("slack", "Slack"),
+                ("teams", "Microsoft Teams"),
+                ("webhook", crate::i18n::t("Webhook")),
+            ],
+            hook_url: String::new(),
             whole_page: true,
             comps: Vec::new(),
             token: String::new(),
@@ -197,6 +209,8 @@ async fn subscribe(State(st): State<AppState>, req: Request) -> Response {
         let mut t = SubTpl::new(&page, "form");
         t.error = Some(error);
         t.email = form.get("email").unwrap_or_default().to_owned();
+        t.via = form.get("via").unwrap_or("email").to_owned();
+        t.hook_url = form.get("hook_url").unwrap_or_default().to_owned();
         t.whole_page = chosen.is_empty();
         t.comps = choices(&st, &chosen).await.unwrap_or_default();
         t.vapid = vapid_key(&st).await;
@@ -214,22 +228,53 @@ async fn subscribe(State(st): State<AppState>, req: Request) -> Response {
         )
         .await;
     }
-    let outcome = subscribers::subscribe_email(
-        &st.db,
-        page.id,
-        form.get("email").unwrap_or_default(),
-        &chosen,
-        &page.language,
-        now,
-    )
-    .await;
+    let hook = match form.get("via") {
+        Some("slack") => Some(subscribers::Kind::Slack),
+        Some("teams") => Some(subscribers::Kind::Teams),
+        Some("webhook") => Some(subscribers::Kind::Webhook),
+        _ => None,
+    };
+    let outcome = match hook {
+        Some(kind) => {
+            subscribers::subscribe_hook(
+                &st.db,
+                page.id,
+                kind,
+                form.get("hook_url").unwrap_or_default(),
+                &chosen,
+                &page.language,
+                now,
+            )
+            .await
+        }
+        None => {
+            subscribers::subscribe_email(
+                &st.db,
+                page.id,
+                form.get("email").unwrap_or_default(),
+                &chosen,
+                &page.language,
+                now,
+            )
+            .await
+        }
+    };
     let (kind, sub) = match outcome {
         Ok(Subscribed::Confirm(s)) => ("subscriber.confirm", Some(s)),
         Ok(Subscribed::Already(s)) => ("subscriber.already", Some(s)),
         Ok(Subscribed::Capped) => ("", None),
         Err(yasp_db::Error::Invalid { .. }) => {
-            return again(crate::i18n::t("Enter an email address like you@example.com.").into())
-                .await;
+            let msg = match hook {
+                Some(subscribers::Kind::Slack) => crate::i18n::t(
+                    "Enter a Slack incoming webhook address, starting with https://hooks.slack.com/.",
+                ),
+                Some(subscribers::Kind::Teams) => {
+                    crate::i18n::t("Enter the address of a Teams Workflows webhook.")
+                }
+                Some(_) => crate::i18n::t("Enter the full address, starting with https://."),
+                None => crate::i18n::t("Enter an email address like you@example.com."),
+            };
+            return again(msg.into()).await;
         }
         Err(e) => return crate::auth::internal_error(e),
     };
@@ -245,7 +290,10 @@ async fn subscribe(State(st): State<AppState>, req: Request) -> Response {
             return crate::auth::internal_error(e);
         }
     }
-    html(StatusCode::OK, &SubTpl::new(&page, "sent"))
+    html(
+        StatusCode::OK,
+        &SubTpl::new(&page, if hook.is_some() { "posted" } else { "sent" }),
+    )
 }
 
 /// The subscriber named by a token, or a "this link no longer works" page.
@@ -284,7 +332,7 @@ async fn confirm_page(State(st): State<AppState>, Path(token): Path<String>) -> 
         .into_response();
     }
     let mut t = SubTpl::new(&page, "confirm");
-    t.email = s.email.unwrap_or_default();
+    t.email = address_of(&s);
     t.token = token;
     html(StatusCode::OK, &t)
 }
@@ -318,7 +366,7 @@ async fn manage_view(
     notice: Option<&'static str>,
 ) -> Response {
     let mut t = SubTpl::new(page, "manage");
-    t.email = s.email.clone().unwrap_or_else(|| "this browser".into());
+    t.email = address_of(s);
     t.whole_page = s.components.is_empty();
     t.comps = match choices(st, &s.components).await {
         Ok(c) => c,
@@ -364,7 +412,7 @@ async fn manage(State(st): State<AppState>, Path(token): Path<String>, form: For
     let chosen = picked(&form);
     if form.get("scope") == Some("components") && chosen.is_empty() {
         let mut t = SubTpl::new(&page, "manage");
-        t.email = s.email.clone().unwrap_or_default();
+        t.email = address_of(&s);
         t.whole_page = false;
         t.comps = choices(&st, &[]).await.unwrap_or_default();
         t.token = token;
@@ -388,7 +436,7 @@ async fn unsubscribe_page(State(st): State<AppState>, Path(token): Path<String>)
         Err(r) => return r,
     };
     let mut t = SubTpl::new(&page, "unsubscribe");
-    t.email = s.email.unwrap_or_default();
+    t.email = address_of(&s);
     t.token = token;
     html(StatusCode::OK, &t)
 }
@@ -542,4 +590,25 @@ async fn manifest(State(st): State<AppState>) -> Response {
 /// The path prefix of the page being served (`/p/{slug}` or nothing).
 fn root() -> String {
     crate::public::current().map(|c| c.root).unwrap_or_default()
+}
+
+/// Where a subscriber's updates go, in words: the email address, "this browser", "your Slack
+/// channel", or the webhook's host. Never the full Slack, Teams or webhook address, which is
+/// a credential.
+pub(crate) fn address_of(s: &subscribers::Subscriber) -> String {
+    use subscribers::Kind;
+    let host = || {
+        s.hook_url
+            .as_deref()
+            .and_then(|u| url::Url::parse(u).ok())
+            .and_then(|u| u.host_str().map(str::to_owned))
+            .unwrap_or_default()
+    };
+    match s.kind {
+        Kind::Email => s.email.clone().unwrap_or_default(),
+        Kind::Push => crate::i18n::t("this browser").to_owned(),
+        Kind::Slack => crate::i18n::t("a Slack channel").to_owned(),
+        Kind::Teams => crate::i18n::t("a Microsoft Teams channel").to_owned(),
+        Kind::Webhook => crate::i18n::tf("a webhook at {0}", &[&host()]),
+    }
 }

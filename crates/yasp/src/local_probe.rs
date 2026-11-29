@@ -29,7 +29,11 @@ pub async fn ensure(db: &DatabaseConnection) -> yasp_db::Result<ProbeId> {
         Some(p) => {
             // earlier versions named it after where it runs, which read oddly on status pages
             if p.name == "Local (same host)" || p.location.as_deref() == Some("same host as yasp") {
-                let name = if p.name == "Local (same host)" { "This server" } else { p.name.as_str() };
+                let name = if p.name == "Local (same host)" {
+                    "This server"
+                } else {
+                    p.name.as_str()
+                };
                 let location = p.location.as_deref().filter(|l| *l != "same host as yasp");
                 probes::update_details(db, p.id, name, location).await?;
             }

@@ -24,6 +24,7 @@ pub(super) fn routes() -> Router<AppState> {
         .route("/incidents/{id}", get(detail))
         .route("/incidents/{id}/updates", post(post_update))
         .route("/incidents/{id}/publish", post(publish))
+        .route("/incidents/{id}/postmortem", post(save_postmortem))
         .route("/incidents/{id}/cancel-sends", post(cancel_sends))
         .route("/incidents/{id}/delete", post(delete_draft))
         .route(
@@ -344,7 +345,20 @@ struct DetailTpl {
     held: Option<(u64, i64)>,
     /// Opened by monitoring.
     auto: bool,
+    /// Current impact (`none`, `minor`, `major`, `critical`).
+    impact: String,
+    /// A postmortem can be written: a published incident that's over.
+    pm_open: bool,
+    /// The postmortem's text, or an outline to fill in.
+    pm_body: String,
+    /// When the postmortem was published, if it is.
+    pm_published: Option<String>,
+    /// A draft is saved.
+    pm_draft: bool,
 }
+
+/// The outline a new postmortem starts from.
+const PM_OUTLINE: &str = "## Summary\n\nWhat happened, in two or three sentences.\n\n## Impact\n\nWho was affected, how, and for how long.\n\n## Timeline\n\n- 14:05 UTC: …\n\n## Root cause\n\n…\n\n## What we're changing\n\n- …\n";
 
 fn next_statuses(i: &Incident) -> Vec<(&'static str, bool)> {
     let current = i.phase.as_str();
@@ -392,8 +406,16 @@ async fn detail_tpl(
         }
         _ => None,
     };
+    let pm = yasp_db::repo::postmortems::get(&st.db, id).await?;
     Ok(Some(DetailTpl {
+        pm_open: i.kind == IncidentKind::Incident && i.phase.is_over() && i.published_at.is_some(),
+        pm_body: pm
+            .as_ref()
+            .map_or_else(|| PM_OUTLINE.to_owned(), |p| p.body_md.clone()),
+        pm_published: pm.as_ref().and_then(|p| p.published_at).map(when),
+        pm_draft: pm.as_ref().is_some_and(|p| p.published_at.is_none()),
         auto: i.auto,
+        impact: i.impact.to_string(),
         held,
         nav: Nav::new(user, "incidents", notice),
         id: id.to_string(),
@@ -457,6 +479,20 @@ async fn post_update(
             Err(e) => internal_error(e),
         };
     }
+    let now = yasp_db::now_ms();
+    // a changed severity applies before the update, so its notifications carry it
+    if let Some(impact) = form.get("impact").and_then(|v| v.parse::<Impact>().ok()) {
+        let current = incidents::get(&st.db, id)
+            .await
+            .ok()
+            .flatten()
+            .map(|i| i.impact);
+        if current.is_some_and(|c| c != impact)
+            && let Err(e) = incidents::set_impact(&st.db, id, impact, now).await
+        {
+            return internal_error(e);
+        }
+    }
     let u = NewUpdate {
         status: form.get("status").unwrap_or_default().to_owned(),
         body_md: form.get("body").unwrap_or_default().trim().to_owned(),
@@ -464,7 +500,7 @@ async fn post_update(
         notify: form.checked("notify"),
         created_by: Some(user.user_id),
     };
-    match incidents::add_update(&st.db, id, u, yasp_db::now_ms()).await {
+    match incidents::add_update(&st.db, id, u, now).await {
         Ok(_) => done(&format!("/admin/incidents/{id}"), "Update posted"),
         Err(e) => match user_error(e) {
             Err(r) => r,
@@ -695,7 +731,7 @@ async fn new_maintenance(
 }
 
 /// `2026-12-01T02:00` in `tz` → unix ms (DST-aware).
-fn local_to_ms(value: &str, tz: &str) -> Result<UnixMs, String> {
+pub(super) fn local_to_ms(value: &str, tz: &str) -> Result<UnixMs, String> {
     let zone = jiff::tz::TimeZone::get(tz).map_err(|_| format!("unknown timezone {tz:?}"))?;
     let dt: jiff::civil::DateTime = value
         .trim()
@@ -757,6 +793,56 @@ async fn create_maintenance(
                 error: Some(msg),
             }),
             Err(e) => internal_error(e),
+        },
+    }
+}
+
+/// Saves, publishes or unpublishes an incident's postmortem.
+async fn save_postmortem(
+    State(st): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<String>,
+    form: FormData,
+) -> Response {
+    if let Err(r) = user.require(Role::Editor) {
+        return r;
+    }
+    let Ok(id) = id.parse::<IncidentId>() else {
+        return crate::public_not_found();
+    };
+    let now = yasp_db::now_ms();
+    let back = format!("/admin/incidents/{id}");
+    let res = match form.get("action") {
+        Some("unpublish") => yasp_db::repo::postmortems::unpublish(&st.db, id, now)
+            .await
+            .map(|()| "Postmortem taken off the status page"),
+        action => {
+            let publish = action == Some("publish");
+            yasp_db::repo::postmortems::save(
+                &st.db,
+                id,
+                form.get("body").unwrap_or_default(),
+                publish,
+                Some(user.user_id),
+                now,
+            )
+            .await
+            .map(|p| match (publish, p.published_at.is_some()) {
+                (true, _) => "Postmortem published",
+                (false, true) => "Postmortem updated",
+                (false, false) => "Draft saved",
+            })
+        }
+    };
+    match res {
+        Ok(msg) => done(&back, msg),
+        Err(e) => match user_error(e) {
+            Ok(msg) => match detail_tpl(&st, &user, id, None, Some(msg)).await {
+                Ok(Some(t)) => render_invalid(&t),
+                Ok(None) => crate::public_not_found(),
+                Err(e) => internal_error(e),
+            },
+            Err(r) => r,
         },
     }
 }

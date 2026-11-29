@@ -20,8 +20,10 @@ str_enum! {
         Icmp => "icmp",
         /// TLS handshake and certificate expiry.
         Tls => "tls",
-        /// Another company's status page (Statuspage-compatible API).
+        /// Another company's status page (Statuspage, status.io, or a cloud provider's feed).
         Statuspage => "statuspage",
+        /// Domain registration expiry (RDAP).
+        Domain => "domain",
         /// Push-based: something pings yasp.
         Heartbeat => "heartbeat",
     }

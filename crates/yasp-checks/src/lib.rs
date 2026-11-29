@@ -13,6 +13,7 @@
 mod attempt;
 mod cert;
 mod dns;
+mod domain;
 mod http;
 mod icmp;
 mod net;
@@ -39,6 +40,8 @@ pub const CAPABILITIES: &[Capability] = &[
     Capability::Dns,
     Capability::Tls,
     Capability::Statuspage,
+    Capability::StatusFeeds,
+    Capability::Domain,
 ];
 
 /// What this process can run: [`CAPABILITIES`], plus ICMP when a ping socket opens (an
@@ -89,7 +92,8 @@ pub struct RunOutput {
     pub message: Option<String>,
     /// Final HTTP status.
     pub http_status: Option<u16>,
-    /// Expiry of the target's certificate (HTTPS and TLS checks).
+    /// When what the check watches expires: the certificate (HTTPS and TLS checks) or the
+    /// domain registration (domain checks).
     pub cert_expires_at: Option<UnixMs>,
 }
 
@@ -101,6 +105,7 @@ async fn attempt_once(spec: &CheckSpec, timeout: Duration, ctx: &Context) -> Att
         CheckSpec::Icmp(c) => icmp::attempt(c, timeout, &ctx.policy).await,
         CheckSpec::Tls(c) => tls::attempt(c, timeout, &ctx.policy).await,
         CheckSpec::Statuspage(c) => statuspage::attempt(c, timeout, &ctx.policy).await,
+        CheckSpec::Domain(c) => domain::attempt(c, timeout, &ctx.policy).await,
     }
 }
 
@@ -153,7 +158,7 @@ pub async fn run(spec: &CheckSpec, schedule: &Schedule, ctx: &Context) -> RunOut
         } else {
             (Outcome::Up, None, None)
         }
-    } else if matches!(last.error_kind, Some(ErrorKind::Unsupported)) {
+    } else if last.inconclusive || matches!(last.error_kind, Some(ErrorKind::Unsupported)) {
         (Outcome::Inconclusive, last.error_kind, last.message.clone())
     } else if last.local {
         (

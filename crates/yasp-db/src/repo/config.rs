@@ -250,6 +250,9 @@ pub struct ComponentConfig {
     /// Uptime target, hundredths of a percent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sla_target: Option<u16>,
+    /// Identity-provider groups that may see it (empty: everyone).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub audience: Vec<String>,
     /// Group heading, if any.
     #[serde(default)]
     pub group: Option<String>,
@@ -370,6 +373,7 @@ pub async fn export<C: Db>(db: &C, now: UnixMs) -> Result<Config> {
             show_uptime: c.def.show_uptime,
             show_response_time: c.def.show_response_time,
             show_regions: c.def.show_regions,
+            audience: c.def.audience.clone(),
             sla_target: c.def.sla_target,
             group,
             monitors,
@@ -512,6 +516,7 @@ fn component_def(c: &ComponentConfig) -> ComponentDef {
     d.show_response_time = c.show_response_time;
     d.show_regions = c.show_regions;
     d.sla_target = c.sla_target;
+    d.audience.clone_from(&c.audience);
     d
 }
 

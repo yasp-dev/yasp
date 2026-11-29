@@ -1,0 +1,22 @@
+{% extends "admin/base.html" %}
+{% block title %}{% if id.is_some() %}Edit rotation{% else %}Add rotation{% endif %}{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/oncall">On-call</a>{{ "right"|icon }}<span>{% if id.is_some() %}Edit{% else %}New{% endif %}</span></p>
+<h1>{% if id.is_some() %}Edit rotation{% else %}Add rotation{% endif %}</h1>
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+<div data-modal-body>
+<form method="post" action="/admin/oncall{% if let Some(i) = id %}/{{ i }}{% endif %}" class="card wide-fields">
+<input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<label for="name">Name</label><input id="name" name="name" value="{{ name }}" required maxlength="200" placeholder="Platform on-call">
+<div class="row"><div><label for="every">Hands over</label><select id="every" name="every">{% for (v, l, on) in lengths %}<option value="{{ v }}"{% if *on %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+<div class="narrow"><label for="at">At</label><input id="at" name="at" type="time" value="{{ at }}" required></div>
+<div><label for="timezone">Timezone</label><select id="timezone" name="timezone">{{ timezone|tz_options }}</select></div></div>
+<label for="start_date">First shift starts</label><input id="start_date" name="start_date" type="date" value="{{ start_date }}" required style="max-width:14rem">
+<p class="field-note">For weekly handovers, the weekday of this date is the handover day.</p>
+<label>Who takes turns</label>
+{% if people.is_empty() %}<p class="hint">Nobody has signed in yet. People appear here after their first sign-in.</p>{% else %}<div class="checklist oc-people">{% for (pid, pname, pmail, on) in people %}<div class="check"><input type="checkbox" id="m-{{ pid }}" name="m_{{ pid }}"{% if *on %} checked{% endif %}><label for="m-{{ pid }}" style="margin:0;flex:1;cursor:pointer"><b>{{ pname }}</b>{% if !pmail.is_empty() && pmail != pname %} <span class="hint">{{ pmail }}</span>{% endif %}</label><input class="pos" name="pos_{{ pid }}" value="{{ loop.index }}" inputmode="numeric" aria-label="Turn order for {{ pname }}" title="Turn order"></div>{% endfor %}</div>
+<p class="field-note">Tick who's in the rotation; the numbers set the order of turns. On-call alerts go to each person's sign-in email.</p>{% endif %}
+<div class="actions"><button class="primary">{{ "check"|icon }}{% if id.is_some() %}Save{% else %}Add rotation{% endif %}</button></div>
+</form>
+</div>
+{% endblock %}

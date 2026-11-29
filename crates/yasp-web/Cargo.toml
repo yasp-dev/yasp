@@ -8,6 +8,10 @@ license.workspace = true
 repository.workspace = true
 publish.workspace = true
 
+[features]
+# SAML sign-in: links libxmlsec1 and OpenSSL, so it is opt-in.
+saml = ["dep:samael", "dep:flate2"]
+
 [dependencies]
 ipnet.workspace = true
 ammonia.workspace = true
@@ -16,6 +20,8 @@ atom_syndication.workspace = true
 axum.workspace = true
 data-encoding.workspace = true
 jiff.workspace = true
+samael = { workspace = true, optional = true }
+flate2 = { workspace = true, optional = true }
 openidconnect.workspace = true
 prometheus-client.workspace = true
 pulldown-cmark.workspace = true
@@ -39,6 +45,8 @@ yasp-notify.workspace = true
 yasp-proto.workspace = true
 
 [dev-dependencies]
+tracing-subscriber.workspace = true
+flate2.workspace = true
 atom_syndication = { workspace = true, features = ["builders"] }
 brotli.workspace = true
 rss.workspace = true

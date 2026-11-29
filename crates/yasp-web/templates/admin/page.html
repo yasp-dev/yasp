@@ -8,7 +8,7 @@
 <section class="fset"><header><h3>{{ "globe"|icon }}General</h3><p>What visitors see at the top of the page and in search results.</p></header><div>
 <label for="name">Page name</label><input id="name" name="name" value="{{ name }}" required>
 <label for="timezone">Timezone for daily bars</label><select id="timezone" name="timezone">{{ timezone|tz_options }}</select><p class="field-note">Each daily bar is one day in this timezone.</p>
-<label for="language">Language</label><select id="language" name="language" style="max-width:24rem"><option value="auto"{% if language == "auto" %} selected{% endif %}>Each visitor's browser language</option>{% for (code, lname) in langs %}<option value="{{ code }}"{% if language == *code %} selected{% endif %}>{{ lname }}</option>{% endfor %}</select><p class="field-note">For the status page and its subscription pages. Subscriber emails and the dashboard stay in English for now.</p>
+<label for="language">Language</label><select id="language" name="language"><option value="auto"{% if language == "auto" %} selected{% endif %}>Each visitor's browser language</option>{% for (code, lname) in langs %}<option value="{{ code }}"{% if language == *code %} selected{% endif %}>{{ lname }}</option>{% endfor %}</select><p class="field-note">For the status page and its subscription pages. Subscriber emails and the dashboard stay in English for now.</p>
 </div></section>
 <section class="fset"><header><h3>{{ "sliders"|icon }}Brand colour</h3><p>Used for links, focus outlines and the stripe across the top.</p></header><div>
 <label class="check" style="margin-top:0"><input type="checkbox" role="switch" name="use_accent"{% if has_accent %} checked{% endif %}><span>Use a brand colour</span></label>
@@ -76,6 +76,30 @@
 <div class="favrow">{% if let Some(f) = favicon %}<img src="{{ f }}" alt="Current favicon">{% else %}<img src="/static/favicon-operational.svg?v={{ nav.v }}" alt="Default favicon">{% endif %}{% if favicon.is_some() %}<form method="post" action="{{ root }}/image/remove?kind=favicon" class="inline" data-confirm="Remove the favicon?" data-confirm-label="Remove"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="danger sm">{{ "trash"|icon }}Remove</button></form>{% else %}<span class="hint">The YASP mark, its square showing the page status, until you upload one.</span>{% endif %}</div>
 <form method="post" action="{{ root }}/image?kind=favicon&amp;_csrf={{ nav.csrf }}" enctype="multipart/form-data"><div class="drop">{{ "upload"|icon }}<span>Drop an icon or choose one</span><small>SVG, PNG or ICO-sized PNG</small><input name="image" type="file" accept="image/svg+xml,image/png,image/webp" required aria-label="Favicon"></div><div class="actions"><button class="sm">{{ "upload"|icon }}Upload</button></div></form></div>
 </div></section>
+{% if !private %}<section class="fset" id="embeds"><header><h3>{{ "external"|icon }}Badges and embeds</h3><p>Show this page's status in a README, a wiki or your own site. Copy a snippet; it always shows the live status.</p></header><div>
+<div class="embed-preview"><img src="{{ local_root }}/badge.svg" alt="Status badge preview"><iframe src="{{ local_root }}/embed" title="Status card preview" loading="lazy"></iframe></div>
+{% for (title, what, code) in snippets %}<h4>{{ title }}</h4><p class="field-note">{{ what }}</p><pre class="snippet" data-copy>{{ code }}</pre>{% endfor %}
+<h4>One component</h4><p class="field-note">Swap in any component's ID: its status, or its 90-day uptime (when the component shows uptime).</p><pre class="snippet" data-copy>{{ base }}/components/{{ example_slug }}/badge.svg
+{{ base }}/components/{{ example_slug }}/uptime.svg</pre>
+</div></section>{% endif %}
+{% if !private %}<form method="post" action="{{ root }}/static" class="fset" id="static"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<header><h3>{{ "upload"|icon }}Static copy</h3><p>A copy of this page in S3-compatible storage (AWS S3, Cloudflare R2, Backblaze B2, MinIO), updated within a minute of every change. Serve it from its own domain or CDN, and it stays readable while yasp is down.</p></header><div>
+{% if let Some((msg, failed)) = stat_last %}<p class="{% if *failed %}error{% else %}okline{% endif %}" role="status">{% if *failed %}{{ "alert"|icon }}{% else %}{{ "check"|icon }}{% endif %}<span>{{ msg }}</span></p>{% endif %}
+<label class="check" style="margin-top:0"><input type="checkbox" role="switch" name="enabled"{% if stat.enabled %} checked{% endif %}><span>Publish a static copy</span></label>
+<div class="statf">
+<label for="s-endpoint">Endpoint</label><input id="s-endpoint" name="endpoint" value="{{ stat.endpoint }}" inputmode="url" placeholder="https://s3.eu-central-1.amazonaws.com">
+<p class="field-note">R2: https://&lt;account id&gt;.r2.cloudflarestorage.com · B2: https://s3.&lt;region&gt;.backblazeb2.com · MinIO: your server's address.</p>
+<div class="row"><div><label for="s-bucket">Bucket</label><input id="s-bucket" name="bucket" value="{{ stat.bucket }}" placeholder="status-example-com"></div>
+<div class="narrow"><label for="s-region">Region</label><input id="s-region" name="region" value="{{ stat.region }}" placeholder="auto"></div>
+<div><label for="s-prefix">Folder <span class="opt">optional</span></label><input id="s-prefix" name="prefix" value="{{ stat.prefix }}" placeholder="status"></div></div>
+<div class="row"><div><label for="s-ak">Access key id</label><input id="s-ak" name="access_key" value="{{ stat.access_key }}" autocomplete="off" spellcheck="false"></div>
+<div><label for="s-sk">Secret access key</label><input id="s-sk" name="secret" type="password" autocomplete="off" placeholder="{% if stat.secret_id.is_some() %}stored; leave blank to keep{% endif %}"></div></div>
+<p class="field-note">{{ "lock"|icon }} The secret is encrypted at rest. The key only needs permission to write objects to this bucket.</p>
+<label class="check"><input type="checkbox" role="switch" name="path_style"{% if stat.path_style %} checked{% endif %}><span>Path-style addressing<small>Needed for MinIO and some other servers; AWS, R2 and B2 work either way.</small></span></label>
+<p class="field-note">Set the bucket's index document to index.html (or point your CDN's root at it). Sign-up and each day's details link back to this server.</p>
+</div>
+<div class="actions"><button class="primary">{{ "check"|icon }}Save</button>{% if stat.enabled %}<button formaction="{{ root }}/static/publish">{{ "upload"|icon }}Publish now</button>{% endif %}</div>
+</div></form>{% endif %}
 {% if !is_default %}<form method="post" action="{{ root }}/delete" class="fset" data-confirm="Delete {{ name }}? Its subscribers are removed. Components and incidents stay." data-confirm-label="Delete page"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
 <header><h3>{{ "trash"|icon }}Delete page</h3><p>Removes the page and its subscribers. Components, monitors and incidents stay.</p></header><div><div class="actions" style="margin-top:0"><button class="danger">{{ "trash"|icon }}Delete page</button></div></div></form>{% endif %}
 {% endblock %}

@@ -116,7 +116,12 @@ pub fn tz_options(current: impl Display, _: &dyn askama::Values) -> askama::Resu
     let mut out = String::new();
     let opt = |out: &mut String, name: &str| {
         let sel = if name == current { " selected" } else { "" };
-        let _ = write!(out, "<option value=\"{0}\"{sel}>{1}</option>", esc(name), esc(&name.replace('_', " ")));
+        let _ = write!(
+            out,
+            "<option value=\"{0}\"{sel}>{1}</option>",
+            esc(name),
+            esc(&name.replace('_', " "))
+        );
     };
     opt(&mut out, "UTC");
     if !current.is_empty() && current != "UTC" && !names.contains(&current) {

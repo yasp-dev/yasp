@@ -26,6 +26,11 @@ pub enum Capability {
     Tls,
     /// Third-party status page checks.
     Statuspage,
+    /// Third-party status in formats other than Statuspage (status.io, AWS, Google Cloud,
+    /// Azure, Slack, Stripe).
+    StatusFeeds,
+    /// Domain registration expiry checks (RDAP).
+    Domain,
     /// A capability this build doesn't know (from a newer probe).
     #[serde(other)]
     Other,
@@ -42,7 +47,28 @@ impl Capability {
             MonitorKind::Icmp => Some(Self::Icmp),
             MonitorKind::Tls => Some(Self::Tls),
             MonitorKind::Statuspage => Some(Self::Statuspage),
+            MonitorKind::Domain => Some(Self::Domain),
             MonitorKind::Heartbeat => None,
+        }
+    }
+
+    /// The capability running `spec` needs: as [`Self::for_kind`], except that status pages
+    /// in a format other than Statuspage need [`Self::StatusFeeds`], which older probes lack.
+    #[must_use]
+    pub const fn for_spec(spec: &yasp_model::CheckSpec) -> Self {
+        match spec {
+            yasp_model::CheckSpec::Statuspage(c)
+                if !matches!(c.provider, yasp_model::StatusProvider::Statuspage) =>
+            {
+                Self::StatusFeeds
+            }
+            yasp_model::CheckSpec::Http(_) => Self::Http,
+            yasp_model::CheckSpec::Tcp(_) => Self::Tcp,
+            yasp_model::CheckSpec::Dns(_) => Self::Dns,
+            yasp_model::CheckSpec::Icmp(_) => Self::Icmp,
+            yasp_model::CheckSpec::Tls(_) => Self::Tls,
+            yasp_model::CheckSpec::Statuspage(_) => Self::Statuspage,
+            yasp_model::CheckSpec::Domain(_) => Self::Domain,
         }
     }
 }

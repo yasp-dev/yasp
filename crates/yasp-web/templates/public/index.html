@@ -2,13 +2,13 @@
 {% block canonical %}<meta property="og:url" content="{{ l.base }}/">
 <link rel="canonical" href="{{ l.base }}/">{% endblock %}
 {% block hero %}
-<div class="hero"><div class="wrap">
-<div class="banner {{ banner_class }}" role="status"><div>
+<div class="hero">
+<div class="banner {{ banner_class }}" role="status"><div class="wrap">
 <h1>{{ banner_text }}</h1>
 <ul class="meta"><li>{{ "Checked"|t }} <time datetime="{{ l.updated_iso }}">{{ l.updated_text }}</time></li><li>{{ "{0} component|{0} components"|tn(component_count) }}</li>{% if let Some(u) = overall_uptime %}<li>{{ "{0} over 90 days"|tf(u) }}</li>{% endif %}</ul>
 </div></div>
-{% if let Some(d) = l.description %}<p class="desc">{{ d }}</p>{% endif %}
-</div></div>
+{% if let Some(d) = l.description %}<div class="wrap"><p class="desc">{{ d }}</p></div>{% endif %}
+</div>
 {% endblock %}
 {% block main %}
 {% if !active.is_empty() %}<section aria-labelledby="h-active"><h2 id="h-active">{{ "Active incidents"|t }}</h2>
@@ -16,10 +16,11 @@
 {% if !upcoming.is_empty() %}<section aria-labelledby="h-maint"><h2 id="h-maint">{{ "Maintenance"|t }}</h2>
 <div class="log">{% for i in upcoming %}{% include "public/incident_card.html" %}{% endfor %}</div></section>{% endif %}
 <section aria-labelledby="h-comp"><h2 id="h-comp">{{ "Components"|t }}</h2>
+{% if let Some(u) = sign_in %}<p class="signin-note">{{ "Some components are visible only to signed-in members."|t }} <a href="{{ u }}">{{ "Sign in"|t }}</a></p>{% endif %}
 {% if component_count == 0 %}<p class="empty">{{ "No components yet."|t }}</p>{% endif %}
 {% for sec in sections %}{% if let Some(g) = sec.group %}<details class="grp"{% if g.open %} open{% endif %}><summary><h3>{{ g.name }}</h3><span class="st {{ g.class }}">{{ g.status_text }}</span><small>{{ "{0} component|{0} components"|tn(sec.rows.len()) }}</small></summary>{% endif %}{% if !sec.rows.is_empty() %}<div class="rows">{% for c in sec.rows %}<div class="row">
 <div class="cname"><h3>{{ c.name }}</h3>{% if let Some(d) = c.description %}<p>{{ d }}</p>{% endif %}</div><span class="st rstate {{ c.class }}">{{ c.status_text }}</span>
-<div class="cbar"><ol class="bars" aria-label="{{ "Daily status of {0}, last 90 days"|tf(c.name) }}">{% for d in c.days %}<li><a class="{{ d.class }}" href="{{ l.root }}/components/{{ c.slug }}/{{ d.date }}" aria-label="{{ d.label }}"></a><div class="tip" aria-hidden="true"><b>{{ d.long_date }}</b><span class="st {{ d.class }}">{{ d.word }}</span>{% if !d.uptime.is_empty() %}<em>{{ "{0} uptime"|tf(d.uptime) }}</em>{% endif %}{% for p in d.parts %}<span class="part"><i class="{{ p.class }}"></i>{{ p.label }}<span>{{ p.duration }}</span></span>{% endfor %}{% for t in d.incidents %}<span class="inc">{{ t }}</span>{% endfor %}</div></li>{% endfor %}</ol>
+<div class="cbar"><ol class="bars" aria-label="{{ "Daily status of {0}, last 90 days"|tf(c.name) }}">{% for d in c.days %}<li><a class="{{ d.class }}"{% if !d.fill.is_empty() %} style="{{ d.fill }}"{% endif %} href="{{ l.root }}/components/{{ c.slug }}/{{ d.date }}" aria-label="{{ d.label }}"></a><div class="tip" aria-hidden="true"><b>{{ d.long_date }}</b><span class="st {{ d.class }}">{{ d.word }}</span>{% if !d.uptime.is_empty() %}<em>{{ "{0} uptime"|tf(d.uptime) }}</em>{% endif %}{% for p in d.parts %}<span class="part"><i class="{{ p.class }}"></i>{{ p.label }}<span>{{ p.duration }}</span></span>{% endfor %}{% for t in d.incidents %}<span class="inc">{{ t }}</span>{% endfor %}</div></li>{% endfor %}</ol>
 <div class="axis"><span class="d90">{{ "90 days ago"|t }}</span><span class="d30">{{ "30 days ago"|t }}</span>{% if let Some(u) = c.uptime %}<span class="upv">{{ "{0} uptime"|tf(u) }}</span>{% endif %}<span>{{ "Today"|t }}</span></div>{% if !c.regions.is_empty() %}<ul class="regions" aria-label="{{ "Status by region"|t }}">{% for r in c.regions %}<li title="{{ r.label }}: {{ r.word }}"><i class="{{ r.class }}"></i>{{ r.label }}{% if !r.avg.is_empty() %}<span>{{ r.avg }}</span>{% endif %}</li>{% endfor %}</ul>{% endif %}{% if let Some(lt) = c.latency %}<div class="lat"><div class="lplot"><span class="ltop" aria-hidden="true">{{ lt.top }}</span>{{ lt.svg|safe }}<ol class="lcols" aria-hidden="true">{% for p in lt.cols %}<li><div class="tip"><b>{{ p.title }}</b><em>{{ p.value }}</em></div></li>{% endfor %}</ol></div><p class="lmeta"><span>{{ "Response time, last 24 h"|t }}</span><span>{{ "{0} average"|tf(lt.avg) }}</span></p></div>{% endif %}</div>
 </div>{% endfor %}</div>{% endif %}{% if sec.group.is_some() %}</details>{% endif %}{% endfor %}
 <ul class="legend" aria-label="{{ "Bar colours"|t }}"><li><i class="lo"></i>{{ "Operational"|t }}</li><li><i class="ld"></i>{{ "Degraded"|t }}</li><li><i class="lp"></i>{{ "Partial outage"|t }}</li><li><i class="lm"></i>{{ "Major outage"|t }}</li><li><i class="lw"></i>{{ "Maintenance"|t }}</li><li><i class="ln"></i>{{ "No data"|t }}</li></ul>

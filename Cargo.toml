@@ -44,6 +44,8 @@ ipnet = { version = "2.12", features = ["serde"] }
 prometheus-client = "0.26"
 proptest = "1.12"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+samael = "0.0.22"
+flate2 = "1"
 rss = { version = "2.1", default-features = false, features = ["builders"] }
 hickory-resolver = { version = "0.26.4", default-features = false, features = ["system-config", "tokio"] }
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider", "http2", "charset", "json"] }

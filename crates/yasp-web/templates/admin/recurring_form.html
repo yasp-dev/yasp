@@ -1,0 +1,28 @@
+{% extends "admin/base.html" %}
+{% block title %}{% if id.is_some() %}Edit recurring maintenance{% else %}Add recurring maintenance{% endif %}{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/incidents">Incidents</a>{{ "right"|icon }}<a href="/admin/maintenance/recurring">Recurring maintenance</a>{{ "right"|icon }}<span>{% if id.is_some() %}Edit{% else %}New{% endif %}</span></p>
+<h1>{% if id.is_some() %}Edit recurring maintenance{% else %}Add recurring maintenance{% endif %}</h1>
+{% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
+<div data-modal-body>
+<form method="post" action="/admin/maintenance/recurring{% if let Some(i) = id %}/{{ i }}{% endif %}" class="card wide-fields rec">
+<input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<label for="title">Title</label><input id="title" name="title" value="{{ f.title }}" required maxlength="200" placeholder="Weekly patching">
+<div class="row"><div><label for="repeat">Repeats</label><select id="repeat" name="repeat">{% for (v, l) in [("day", "Every day"), ("week", "Weekly"), ("month", "Monthly")] %}<option value="{{ v }}"{% if f.repeat == *v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+<div class="monthly"><label for="month_day">On day</label><select id="month_day" name="month_day">{% for (d, on) in month_days %}<option value="{{ d }}"{% if *on %} selected{% endif %}>{{ d }}</option>{% endfor %}</select></div></div>
+<div class="weekly"><label>On</label><div class="seg days" role="group" aria-label="Weekdays">{% for (n, name, on) in days %}<label><input type="checkbox" name="day{{ n }}"{% if *on %} checked{% endif %}><span>{{ name }}</span></label>{% endfor %}</div></div>
+<p class="field-note monthly">In shorter months, a day past the end means the last day.</p>
+<div class="row"><div class="narrow"><label for="start">Starts at</label><input id="start" name="start" type="time" value="{{ f.start }}" required></div>
+<div><label for="duration">Lasts</label><select id="duration" name="duration">{% for (v, l, on) in durations %}<option value="{{ v }}"{% if *on %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+<div><label for="timezone">Timezone</label><select id="timezone" name="timezone">{{ f.timezone|tz_options }}</select></div></div>
+{% if !preview.is_empty() %}<div class="rec-preview"><b>Next windows</b>{% for w in preview %}<span>{{ w }}</span>{% endfor %}</div>{% endif %}
+<label for="message">Message <span class="opt">optional</span></label><textarea id="message" name="message" placeholder="What changes and what visitors may notice.">{{ f.message }}</textarea>
+<label>Components under maintenance</label>
+{% if comps.is_empty() %}<p class="hint">No components yet.</p>{% else %}<div class="checklist">{% for (cid, cname, on) in comps %}<label class="check"><input type="checkbox" name="comp_{{ cid }}" value="affected"{% if *on %} checked{% endif %}><span>{{ cname }}</span></label>{% endfor %}</div>{% endif %}
+<label for="lead">Announce each window</label><select id="lead" name="lead">{% for (v, l, on) in leads %}<option value="{{ v }}"{% if *on %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+<label class="check"><input type="checkbox" role="switch" name="notify"{% if f.notify %} checked{% endif %}><span>Notify subscribers when a window is announced</span></label>
+<label class="check"><input type="checkbox" role="switch" name="enabled"{% if f.enabled %} checked{% endif %}><span>Active<small>Paused schedules announce no new windows; ones already announced stay.</small></span></label>
+<div class="actions"><button class="primary">{{ "calendar"|icon }}{% if id.is_some() %}Save{% else %}Set up{% endif %}</button></div>
+</form>
+</div>
+{% endblock %}

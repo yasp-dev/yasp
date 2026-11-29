@@ -40,6 +40,10 @@ pub struct ComponentDef {
     pub sla_target: Option<u16>,
     /// Bars before this day (`yyyymmdd`) show "no data".
     pub visible_from_day: Option<u32>,
+    /// Identity-provider groups that may see it; empty: everyone. Restricted components show
+    /// only to signed-in members of those groups (and admins), never in public feeds, APIs or
+    /// subscriber messages.
+    pub audience: Vec<String>,
 }
 
 impl ComponentDef {
@@ -57,6 +61,7 @@ impl ComponentDef {
             show_regions: false,
             sla_target: None,
             visible_from_day: None,
+            audience: Vec::new(),
         }
     }
 
@@ -74,6 +79,17 @@ impl ComponentDef {
                     reason: "must be a date as yyyymmdd".into(),
                 });
             }
+        }
+        if self.audience.len() > 50
+            || self
+                .audience
+                .iter()
+                .any(|g| g.trim().is_empty() || g.len() > 200)
+        {
+            return Err(Error::Invalid {
+                field: "audience",
+                reason: "up to 50 group names".into(),
+            });
         }
         Ok(())
     }
@@ -108,6 +124,11 @@ fn encode(
         show_uptime: def.show_uptime,
         show_response_time: def.show_response_time,
         show_regions: def.show_regions,
+        audience: if def.audience.is_empty() {
+            None
+        } else {
+            Some(super::to_json("audience", &def.audience)?)
+        },
         sla_target: def.sla_target.map(i32::from),
         visible_from_day: def
             .visible_from_day
@@ -134,6 +155,11 @@ fn decode(m: components::Model) -> Result<Component> {
             show_uptime: m.show_uptime,
             show_response_time: m.show_response_time,
             show_regions: m.show_regions,
+            audience: m
+                .audience
+                .map(|v| super::from_json(T, "audience", v))
+                .transpose()?
+                .unwrap_or_default(),
             sla_target: m
                 .sla_target
                 .and_then(|v| u16::try_from(v).ok())

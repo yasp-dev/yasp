@@ -249,6 +249,7 @@ impl Engine {
             >= i64::try_from(self.opts.reload_every.as_millis()).unwrap_or(i64::MAX);
         if reloading {
             self.reload(db, now).await?;
+            self.announce_recurring(db, now).await?;
             self.advance_maintenance(db, now).await?;
         }
 
@@ -659,6 +660,45 @@ impl Engine {
                 now,
             )
             .await?;
+        }
+        Ok(())
+    }
+
+    /// Announces the next windows of recurring maintenance schedules, each as an ordinary
+    /// scheduled maintenance, once it is within the schedule's lead time. A window is claimed
+    /// before it is created, so it is created once.
+    async fn announce_recurring(&self, db: &DatabaseConnection, now: UnixMs) -> Result<()> {
+        use yasp_db::repo::incidents::{self, NewMaintenance};
+        use yasp_db::repo::schedules;
+        for (s, w) in schedules::due(db, now).await? {
+            if !schedules::claim(db, s.id, w.start).await? {
+                continue;
+            }
+            let created = incidents::schedule_maintenance(
+                db,
+                NewMaintenance {
+                    title: s.def.title.clone(),
+                    body_md: s.def.message.clone().unwrap_or_default(),
+                    scheduled_start: w.start,
+                    scheduled_end: w.end,
+                    components: s.def.components.clone(),
+                    auto_start: true,
+                    auto_complete: true,
+                    notify: s.def.notify,
+                    created_by: None,
+                },
+                now,
+            )
+            .await;
+            match created {
+                Ok(m) => {
+                    schedules::link(db, s.id, w.start, m.id.uuid()).await?;
+                    tracing::info!(schedule = %s.id, maintenance = %m.id, starts_at = w.start, "recurring maintenance announced");
+                }
+                Err(e) => {
+                    tracing::warn!(schedule = %s.id, error = %e, "announcing recurring maintenance failed")
+                }
+            }
         }
         Ok(())
     }

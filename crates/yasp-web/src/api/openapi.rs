@@ -151,7 +151,7 @@ pub(super) async fn spec(State(st): State<AppState>) -> Response {
                     "properties": {
                         "name": { "type": "string" }, "slug": { "type": "string" },
                         "kind": { "type": "string", "enum": ["heartbeat"], "description": "Only for heartbeat monitors; other kinds come from `check`." },
-                        "check": { "type": "object", "description": "A check: `{\"kind\":\"http\",\"url\":\"https://…\"}`, `{\"kind\":\"tcp\",\"host\":\"…\",\"port\":5432}`, `{\"kind\":\"dns\",\"name\":\"…\",\"record_type\":\"A\"}`, `{\"kind\":\"icmp\",\"host\":\"…\"}` or `{\"kind\":\"tls\",\"host\":\"…\",\"port\":443}`." },
+                        "check": { "type": "object", "description": "A check: `{\"kind\":\"http\",\"url\":\"https://…\"}`, `{\"kind\":\"tcp\",\"host\":\"…\",\"port\":5432}`, `{\"kind\":\"dns\",\"name\":\"…\",\"record_type\":\"A\"}`, `{\"kind\":\"icmp\",\"host\":\"…\"}`, `{\"kind\":\"tls\",\"host\":\"…\",\"port\":443}`, `{\"kind\":\"statuspage\",\"url\":\"https://www.githubstatus.com\"}` (optional `component`, `region`, and `provider`: statuspage, statusio, aws, gcp, azure, slack or stripe) or `{\"kind\":\"domain\",\"domain\":\"example.com\",\"warn_days\":30}`." },
                         "interval_s": { "type": "integer" }, "timeout_ms": { "type": "integer" }, "retries": { "type": "integer" },
                         "degraded_ms": { "type": "integer" }, "enabled": { "type": "boolean" },
                         "probes": { "type": "array", "items": { "type": "string", "format": "uuid" } },

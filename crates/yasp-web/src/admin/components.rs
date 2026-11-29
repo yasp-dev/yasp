@@ -39,6 +39,8 @@ pub(crate) struct Fields {
     show_uptime: bool,
     show_response_time: bool,
     show_regions: bool,
+    /// Identity-provider groups that may see it, comma-separated (empty: everyone).
+    audience: String,
     /// SLA target as text, e.g. `99.9` (empty: none).
     sla: String,
     /// Group id, `""` for none, or `new`.
@@ -57,6 +59,7 @@ impl Fields {
             show_uptime: d.show_uptime,
             show_response_time: d.show_response_time,
             show_regions: d.show_regions,
+            audience: d.audience.join(", "),
             sla: d
                 .sla_target
                 .map(|t| {
@@ -85,6 +88,11 @@ impl Fields {
             show_uptime: f.checked("show_uptime"),
             show_response_time: f.checked("show_response_time"),
             show_regions: f.checked("show_regions"),
+            audience: if f.get("who") == Some("groups") {
+                g("audience")
+            } else {
+                String::new()
+            },
             sla: g("sla"),
             group: g("group"),
             new_group: g("new_group"),
@@ -101,6 +109,13 @@ impl Fields {
         d.show_uptime = self.show_uptime;
         d.show_response_time = self.show_response_time;
         d.show_regions = self.show_regions;
+        d.audience = self
+            .audience
+            .split([',', '\n'])
+            .map(str::trim)
+            .filter(|g| !g.is_empty())
+            .map(str::to_owned)
+            .collect();
         d.sla_target = if self.sla.is_empty() {
             None
         } else {
@@ -435,10 +450,9 @@ struct Line {
 #[template(path = "admin/components.html")]
 struct ListTpl {
     nav: Nav,
-    components: Vec<Line>,
     can_edit: bool,
-    /// Groups with their members; ungrouped components are in `components`.
-    groups: Vec<(GroupLine, Vec<Line>)>,
+    /// The page's top-level order: runs of ungrouped components, and groups with members.
+    blocks: Vec<Block>,
     /// Every status page: (id, name, the one shown).
     pages: Vec<(String, String, bool)>,
     page_id: String,
@@ -447,7 +461,7 @@ struct ListTpl {
 }
 
 /// The status page being arranged: `?page=` / a `page` form field, or the main page.
-async fn chosen_page(
+pub(super) async fn chosen_page(
     st: &AppState,
     raw: Option<&str>,
 ) -> yasp_db::Result<yasp_db::repo::pages::Page> {
@@ -487,6 +501,12 @@ struct GroupLine {
     collapsed: bool,
 }
 
+/// A run of ungrouped components (`group: None`), or a group and its members.
+struct Block {
+    group: Option<GroupLine>,
+    members: Vec<Line>,
+}
+
 async fn list(State(st): State<AppState>, user: CurrentUser, Query(n): Query<Notice>) -> Response {
     let built: yasp_db::Result<ListTpl> = async {
         let page = chosen_page(&st, n.page.as_deref()).await?;
@@ -495,52 +515,67 @@ async fn list(State(st): State<AppState>, user: CurrentUser, Query(n): Query<Not
             .into_iter()
             .map(|p| (p.id.to_string(), p.name, p.id == page.id))
             .collect();
-        let placed = yasp_db::repo::groups::placements(&st.db, page.id).await?;
-        let mut groups: Vec<(GroupLine, Vec<Line>)> = yasp_db::repo::groups::list(&st.db, page.id)
-            .await?
-            .into_iter()
-            .map(|g| {
-                (
-                    GroupLine {
-                        id: g.id.to_string(),
-                        name: g.name,
-                        collapsed: g.collapsed,
-                    },
-                    Vec::new(),
-                )
-            })
-            .collect();
-        let mut lines = Vec::new();
+        let groups = yasp_db::repo::groups::list(&st.db, page.id).await?;
         let mut all = components::list(&st.db).await?;
         let lay = yasp_db::repo::groups::layout(&st.db, page.id).await?;
         if !page.is_default {
             all.retain(|c| lay.contains_key(&c.id));
         }
         yasp_db::repo::groups::sort_by_layout(&mut all, |c| c.id, |c| c.def.name.clone(), &lay);
+        let ids: Vec<_> = all.iter().map(|c| c.id).collect();
+        let mut lines = std::collections::HashMap::new();
         for c in all {
             let cur = state::load_component_status(&st.db, c.id).await?;
-            let line = Line {
-                id: c.id.to_string(),
-                name: c.def.name,
-                status: cur.map_or("operational".into(), |s| s.status.to_string()),
-                source: cur.map_or("auto".into(), |s| s.source.to_string()),
-            };
-            match placed
-                .get(&c.id)
-                .and_then(|g| groups.iter_mut().find(|(gl, _)| gl.id == g.to_string()))
-            {
-                Some((_, members)) => members.push(line),
-                None => lines.push(line),
+            lines.insert(
+                c.id,
+                Line {
+                    id: c.id.to_string(),
+                    name: c.def.name,
+                    status: cur.map_or("operational".into(), |s| s.status.to_string()),
+                    source: cur.map_or("auto".into(), |s| s.source.to_string()),
+                },
+            );
+        }
+        let mut blocks: Vec<Block> = Vec::new();
+        for item in yasp_db::repo::groups::arrange(&groups, &ids, &lay) {
+            match item {
+                yasp_db::repo::groups::Placed::Component(c) => {
+                    let Some(line) = lines.remove(&c) else {
+                        continue;
+                    };
+                    match blocks.last_mut() {
+                        Some(Block {
+                            group: None,
+                            members,
+                        }) => members.push(line),
+                        _ => blocks.push(Block {
+                            group: None,
+                            members: vec![line],
+                        }),
+                    }
+                }
+                yasp_db::repo::groups::Placed::Group(gid, members) => {
+                    let Some(g) = groups.iter().find(|g| g.id == gid) else {
+                        continue;
+                    };
+                    blocks.push(Block {
+                        group: Some(GroupLine {
+                            id: g.id.to_string(),
+                            name: g.name.clone(),
+                            collapsed: g.collapsed,
+                        }),
+                        members: members.iter().filter_map(|c| lines.remove(c)).collect(),
+                    });
+                }
             }
         }
         Ok(ListTpl {
-            groups,
+            blocks,
             pages,
             page_id: page.id.to_string(),
             page_name: page.name.clone(),
             page_is_default: page.is_default,
             nav: Nav::new(&user, "components", n.ok),
-            components: lines,
             can_edit: user.role >= Role::Editor,
         })
     }
@@ -698,16 +733,22 @@ async fn delete_group(
     }
 }
 
+/// The arrangement from the components page: top-level entries in order.
 #[derive(serde::Deserialize)]
 struct LayoutBody {
-    groups: Vec<uuid::Uuid>,
-    components: Vec<LayoutItem>,
+    items: Vec<LayoutItem>,
 }
 
 #[derive(serde::Deserialize)]
-struct LayoutItem {
-    id: ComponentId,
-    group: Option<uuid::Uuid>,
+#[serde(untagged)]
+enum LayoutItem {
+    Group {
+        group: uuid::Uuid,
+        components: Vec<ComponentId>,
+    },
+    Component {
+        component: ComponentId,
+    },
 }
 
 /// Saves a drag-and-drop arrangement (JSON from the components page).
@@ -728,15 +769,31 @@ async fn save_layout(
         Ok(p) => p,
         Err(e) => return internal_error(e),
     };
-    let mut comps: Vec<_> = l.components.into_iter().map(|c| (c.id, c.group)).collect();
-    if !page.is_default {
-        // arranging only: which components a page shows is chosen in its settings
+    use yasp_db::repo::groups::Placed;
+    // arranging only: on other pages, which components show is chosen in its settings
+    let shown = if page.is_default {
+        None
+    } else {
         match yasp_db::repo::groups::layout(&st.db, page.id).await {
-            Ok(lay) => comps.retain(|(c, _)| lay.contains_key(c)),
+            Ok(lay) => Some(lay),
             Err(e) => return internal_error(e),
         }
-    }
-    match yasp_db::repo::groups::save_layout(&st.db, page.id, &l.groups, &comps).await {
+    };
+    let ok = |c: &ComponentId| shown.as_ref().is_none_or(|lay| lay.contains_key(c));
+    let items: Vec<Placed> = l
+        .items
+        .into_iter()
+        .filter_map(|i| match i {
+            LayoutItem::Component { component } => {
+                ok(&component).then_some(Placed::Component(component))
+            }
+            LayoutItem::Group { group, components } => Some(Placed::Group(
+                group,
+                components.into_iter().filter(|c| ok(c)).collect(),
+            )),
+        })
+        .collect();
+    match yasp_db::repo::groups::save_arrangement(&st.db, page.id, &items).await {
         Ok(()) => axum::http::StatusCode::NO_CONTENT.into_response(),
         Err(e) => internal_error(e),
     }

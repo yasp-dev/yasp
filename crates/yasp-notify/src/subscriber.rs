@@ -285,6 +285,179 @@ pub fn event_push(kind: &str, payload: &Value, page: &PageInfo) -> Option<Push> 
     })
 }
 
+/// A message for a Slack, Teams or webhook subscriber.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HookMsg {
+    /// `subscription.confirm`, `subscription.already`, or the event kind (`incident.updated`…).
+    pub kind: String,
+    /// "Investigating: Checkout errors".
+    pub headline: String,
+    /// Plain text: when, what's affected, and the update.
+    pub text: String,
+    /// The main link and its label.
+    pub link: (String, String),
+    /// Manage or unsubscribe.
+    pub manage: Option<String>,
+    /// Status colour (`#rrggbb`).
+    pub colour: &'static str,
+    /// Structured fields for webhooks.
+    pub data: Value,
+}
+
+/// The confirmation posted to a new Slack, Teams or webhook subscription.
+#[must_use]
+pub fn confirm_hook(page: &PageInfo, confirm_url: &str) -> HookMsg {
+    HookMsg {
+        kind: "subscription.confirm".into(),
+        headline: format!("Confirm status updates from {}", page.name),
+        text: format!(
+            "Someone asked for {name}'s incidents, maintenance and recoveries to be posted here. Nothing more is sent until the subscription is confirmed. If nobody here asked for it, ignore this message.",
+            name = page.name
+        ),
+        link: (confirm_url.to_owned(), "Confirm subscription".into()),
+        manage: None,
+        colour: "#2E5BFF",
+        data: serde_json::json!({ "page": { "name": page.name, "url": page.base_url }, "confirm_url": confirm_url }),
+    }
+}
+
+/// The reply when an address that's already subscribed signs up again.
+#[must_use]
+pub fn already_hook(page: &PageInfo, manage_url: &str) -> HookMsg {
+    HookMsg {
+        kind: "subscription.already".into(),
+        headline: format!("Already getting updates from {}", page.name),
+        text: "This address is already subscribed. Use the link to change what it follows or to unsubscribe.".into(),
+        link: (manage_url.to_owned(), "Manage subscription".into()),
+        manage: None,
+        colour: "#2E5BFF",
+        data: serde_json::json!({ "page": { "name": page.name, "url": page.base_url }, "manage_url": manage_url }),
+    }
+}
+
+/// An incident or maintenance update for a Slack, Teams or webhook subscriber. `None` for
+/// events subscribers don't get.
+#[must_use]
+pub fn event_hook(
+    kind: &str,
+    payload: &Value,
+    page: &PageInfo,
+    manage_url: &str,
+) -> Option<HookMsg> {
+    if !(kind.starts_with("incident.") || kind.starts_with("maintenance.")) {
+        return None;
+    }
+    let title = s(payload, "title");
+    let id = s(payload, "incident_id");
+    let link = format!("{}/incidents/{id}", page.base_url);
+    let head = headline(kind, payload);
+    let comps: Vec<&str> = payload
+        .get("components")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let (start, end) = (
+        payload.get("scheduled_start").and_then(Value::as_i64),
+        payload.get("scheduled_end").and_then(Value::as_i64),
+    );
+    let mut text = String::new();
+    if kind.starts_with("maintenance.") && start.is_some() {
+        text.push_str(&format!("When: {} to {}\n", when(start), when(end)));
+    }
+    if !comps.is_empty() {
+        text.push_str(&format!("Affects: {}\n", comps.join(", ")));
+    }
+    let body = markdown::to_text(s(payload, "body_md"));
+    if !body.is_empty() {
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        text.push_str(&body);
+    }
+    Some(HookMsg {
+        kind: kind.to_owned(),
+        headline: format!("{head}: {title}"),
+        text: text.trim_end().to_owned(),
+        link: (link.clone(), "Full timeline".into()),
+        manage: Some(manage_url.to_owned()),
+        colour: colours(kind, payload).0,
+        data: serde_json::json!({
+            "page": { "name": page.name, "url": page.base_url },
+            "incident": {
+                "id": id, "title": title, "status": s(payload, "status"), "impact": s(payload, "impact"),
+                "headline": head, "body": s(payload, "body_md"), "components": comps, "url": link,
+                "scheduled_start": start, "scheduled_end": end,
+            },
+            "manage_url": manage_url,
+        }),
+    })
+}
+
+/// The JSON body for a Slack incoming webhook.
+#[must_use]
+pub fn slack_body(m: &HookMsg) -> Value {
+    let mut blocks = vec![
+        serde_json::json!({ "type": "section", "text": { "type": "mrkdwn", "text": format!("*{}*", slack_esc(&m.headline)) } }),
+    ];
+    if !m.text.is_empty() {
+        blocks.push(serde_json::json!({ "type": "section", "text": { "type": "mrkdwn", "text": slack_esc(&m.text) } }));
+    }
+    blocks.push(serde_json::json!({ "type": "actions", "elements": [
+        { "type": "button", "text": { "type": "plain_text", "text": m.link.1 }, "url": m.link.0 }
+    ] }));
+    if let Some(manage) = &m.manage {
+        blocks.push(serde_json::json!({ "type": "context", "elements": [
+            { "type": "mrkdwn", "text": format!("<{manage}|Manage or unsubscribe>") }
+        ] }));
+    }
+    serde_json::json!({ "text": m.headline, "attachments": [{ "color": m.colour, "blocks": blocks }] })
+}
+
+/// Slack mrkdwn treats `&`, `<` and `>` as markup.
+fn slack_esc(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+/// The JSON body for a Microsoft Teams Workflows webhook: an Adaptive Card.
+#[must_use]
+pub fn teams_body(m: &HookMsg) -> Value {
+    let style = match m.colour {
+        "#ED1C24" | "#F26522" => "attention",
+        "#FFC20E" => "warning",
+        "#00A651" => "good",
+        _ => "accent",
+    };
+    let mut body = vec![
+        serde_json::json!({ "type": "TextBlock", "text": m.headline, "weight": "Bolder", "size": "Medium", "color": style, "wrap": true }),
+    ];
+    if !m.text.is_empty() {
+        body.push(serde_json::json!({ "type": "TextBlock", "text": m.text, "wrap": true }));
+    }
+    let mut actions =
+        vec![serde_json::json!({ "type": "Action.OpenUrl", "title": m.link.1, "url": m.link.0 })];
+    if let Some(manage) = &m.manage {
+        actions.push(serde_json::json!({ "type": "Action.OpenUrl", "title": "Manage or unsubscribe", "url": manage }));
+    }
+    let card = serde_json::json!({
+        "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+        "type": "AdaptiveCard", "version": "1.4", "body": body, "actions": actions,
+    });
+    serde_json::json!({ "type": "message", "attachments": [{ "contentType": "application/vnd.microsoft.card.adaptive", "content": card }] })
+}
+
+/// The JSON body for a webhook subscriber: the event kind, a readable headline and text, and
+/// the structured fields.
+#[must_use]
+pub fn webhook_body(m: &HookMsg) -> Value {
+    let mut v = m.data.clone();
+    v["type"] = Value::String(m.kind.clone());
+    v["headline"] = Value::String(m.headline.clone());
+    v["text"] = Value::String(m.text.clone());
+    v
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
@@ -338,5 +511,64 @@ mod tests {
                 && m.html.contains("Confirm subscription")
         );
         assert!(m.unsubscribe.is_none());
+    }
+
+    #[test]
+    fn chat_and_webhook_messages_carry_the_update_and_links() {
+        let payload = serde_json::json!({
+            "incident_id": "i1", "title": "Checkout <errors>", "status": "investigating",
+            "impact": "major", "body_md": "We're **on it**.", "components": ["API", "Checkout"],
+        });
+        let m = event_hook(
+            "incident.created",
+            &payload,
+            &page(),
+            "https://status.acme.test/s/manage/t",
+        )
+        .unwrap();
+        assert_eq!(m.headline, "Investigating: Checkout <errors>");
+        assert!(m.text.contains("Affects: API, Checkout") && m.text.contains("We're on it."));
+        let slack = slack_body(&m);
+        assert_eq!(slack["attachments"][0]["color"], "#F26522");
+        let blocks = &slack["attachments"][0]["blocks"];
+        assert_eq!(
+            blocks[0]["text"]["text"], "*Investigating: Checkout &lt;errors&gt;*",
+            "mrkdwn escaped"
+        );
+        assert_eq!(
+            blocks[2]["elements"][0]["url"],
+            "https://status.acme.test/incidents/i1"
+        );
+        assert!(
+            blocks[3]["elements"][0]["text"]
+                .as_str()
+                .unwrap()
+                .contains("/s/manage/t")
+        );
+        let teams = teams_body(&m);
+        assert_eq!(
+            teams["attachments"][0]["content"]["body"][0]["color"],
+            "attention"
+        );
+        assert_eq!(
+            teams["attachments"][0]["content"]["actions"][1]["title"],
+            "Manage or unsubscribe"
+        );
+        let hook = webhook_body(&m);
+        assert_eq!(hook["type"], "incident.created");
+        assert_eq!(
+            hook["incident"]["components"],
+            serde_json::json!(["API", "Checkout"])
+        );
+        assert_eq!(hook["manage_url"], "https://status.acme.test/s/manage/t");
+        let c = confirm_hook(&page(), "https://status.acme.test/s/confirm/x");
+        assert_eq!(
+            webhook_body(&c)["confirm_url"],
+            "https://status.acme.test/s/confirm/x"
+        );
+        assert!(
+            event_hook("monitor.down", &payload, &page(), "m").is_none(),
+            "internal events stay internal"
+        );
     }
 }

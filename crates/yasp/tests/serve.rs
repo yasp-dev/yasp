@@ -26,6 +26,7 @@ fn config(db: &Path, key: &str) -> Config {
             }],
         },
         oidc: None,
+        saml: None,
         bootstrap: Bootstrap::default(),
         server: Server::default(),
         tls: None,

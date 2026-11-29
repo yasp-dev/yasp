@@ -26,6 +26,9 @@ pub(crate) struct Attempt {
     pub cert_expires_at: Option<yasp_model::UnixMs>,
     /// Passed, but with a reason to report `degraded` (e.g. a certificate close to expiry).
     pub warning: Option<(ErrorKind, String)>,
+    /// Failed without saying anything about the target (a third party needed for the answer
+    /// couldn't be asked): the run is inconclusive, not down.
+    pub inconclusive: bool,
 }
 
 impl Attempt {
@@ -39,7 +42,14 @@ impl Attempt {
             local: false,
             cert_expires_at: None,
             warning: None,
+            inconclusive: false,
         }
+    }
+
+    /// The same attempt, timed as `elapsed`.
+    pub(crate) fn with_elapsed(mut self, elapsed: Duration) -> Self {
+        self.elapsed = elapsed;
+        self
     }
 
     pub(crate) fn fail(elapsed: Duration, kind: ErrorKind, message: impl Into<String>) -> Self {
@@ -52,6 +62,7 @@ impl Attempt {
             local: false,
             cert_expires_at: None,
             warning: None,
+            inconclusive: false,
         }
     }
 }

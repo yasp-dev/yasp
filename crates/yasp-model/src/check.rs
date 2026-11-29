@@ -47,6 +47,8 @@ pub enum CheckSpec {
     Tls(TlsCheck),
     /// Another company's status page.
     Statuspage(StatuspageCheck),
+    /// Domain registration expiry.
+    Domain(DomainCheck),
 }
 
 impl CheckSpec {
@@ -60,6 +62,7 @@ impl CheckSpec {
             Self::Icmp(_) => MonitorKind::Icmp,
             Self::Tls(_) => MonitorKind::Tls,
             Self::Statuspage(_) => MonitorKind::Statuspage,
+            Self::Domain(_) => MonitorKind::Domain,
         }
     }
 
@@ -116,6 +119,29 @@ impl CheckSpec {
                     .is_some_and(|n| n.chars().count() > 200)
                 {
                     return Err(SpecError::new("component", "too long"));
+                }
+                if c.region.as_ref().is_some_and(|n| n.chars().count() > 100) {
+                    return Err(SpecError::new("region", "too long"));
+                }
+                Ok(())
+            }
+            Self::Domain(c) => {
+                let d = c.domain.trim_end_matches('.');
+                let label_ok = |l: &str| {
+                    !l.is_empty()
+                        && l.len() <= 63
+                        && !l.starts_with('-')
+                        && !l.ends_with('-')
+                        && l.chars().all(|ch| ch.is_alphanumeric() || ch == '-')
+                };
+                if d.len() > 253 || d.split('.').count() < 2 || !d.split('.').all(label_ok) {
+                    return Err(SpecError::new(
+                        "domain",
+                        "a registered domain name, like example.com",
+                    ));
+                }
+                if !(1..=365).contains(&c.warn_days) {
+                    return Err(SpecError::new("warn_days", "must be between 1 and 365"));
                 }
                 Ok(())
             }
@@ -460,6 +486,74 @@ pub struct StatuspageCheck {
     /// Watch one of its components (by name) instead of the overall status.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub component: Option<String>,
+    /// Which format the page speaks. Older specs have none: Statuspage.
+    #[serde(default, skip_serializing_if = "StatusProvider::is_statuspage")]
+    pub provider: StatusProvider,
+    /// Only this region or location (AWS region code, Google Cloud location, Azure region
+    /// name). Ignored by providers without regions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
+}
+
+str_enum! {
+    /// The format of a third-party status page.
+    #[derive(Default)]
+    pub enum StatusProvider {
+        /// Atlassian Statuspage (and anything serving `/api/v2/summary.json`).
+        #[default]
+        Statuspage => "statuspage",
+        /// status.io pages (GitLab and others).
+        StatusIo => "statusio",
+        /// The AWS Health Dashboard.
+        Aws => "aws",
+        /// The Google Cloud Service Health dashboard.
+        Gcp => "gcp",
+        /// Azure status (its RSS feed of active incidents).
+        Azure => "azure",
+        /// Slack's status API.
+        Slack => "slack",
+        /// Stripe's status API.
+        Stripe => "stripe",
+    }
+}
+
+impl StatusProvider {
+    #[allow(clippy::trivially_copy_pass_by_ref)] // serde's skip_serializing_if passes &T
+    const fn is_statuspage(&self) -> bool {
+        matches!(self, Self::Statuspage)
+    }
+
+    /// The provider whose status lives at `url`'s host, for the well-known ones; `None`
+    /// for any other host.
+    #[must_use]
+    pub fn for_url(url: &str) -> Option<Self> {
+        let host = url::Url::parse(url).ok()?.host_str()?.to_ascii_lowercase();
+        Some(match host.as_str() {
+            "health.aws.amazon.com" | "status.aws.amazon.com" => Self::Aws,
+            "status.cloud.google.com" => Self::Gcp,
+            "azure.status.microsoft" | "status.azure.com" => Self::Azure,
+            "slack-status.com" | "status.slack.com" => Self::Slack,
+            "status.stripe.com" => Self::Stripe,
+            "status.gitlab.com" => Self::StatusIo,
+            _ => return None,
+        })
+    }
+
+    /// Whether checks can narrow this provider to a region.
+    #[must_use]
+    pub const fn has_regions(self) -> bool {
+        matches!(self, Self::Aws | Self::Gcp | Self::Azure)
+    }
+}
+
+/// Domain registration expiry, looked up over RDAP (the registry's own record).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DomainCheck {
+    /// The domain, like `example.com`. A subdomain is looked up at its registered domain.
+    pub domain: String,
+    /// Report `degraded` this many days before the registration expires.
+    #[serde(default = "default_domain_warn_days")]
+    pub warn_days: u16,
 }
 
 /// TLS handshake and certificate-expiry check.
@@ -531,6 +625,9 @@ const fn is_false(b: &bool) -> bool {
 }
 const fn default_icmp_count() -> u8 {
     3
+}
+const fn default_domain_warn_days() -> u16 {
+    30
 }
 const fn default_tls_port() -> u16 {
     443

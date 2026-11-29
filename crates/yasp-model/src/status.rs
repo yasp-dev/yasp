@@ -245,6 +245,8 @@ str_enum! {
         CertInvalid => "cert_invalid",
         /// The certificate expires within the warning window.
         CertExpiring => "cert_expiring",
+        /// The domain registration expires within the warning window, or has expired.
+        DomainExpiring => "domain_expiring",
         /// Unexpected HTTP status code.
         HttpStatus => "http_status",
         /// The response body did not match.

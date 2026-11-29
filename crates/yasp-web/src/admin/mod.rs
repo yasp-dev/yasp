@@ -11,8 +11,10 @@ mod configio;
 mod incidents;
 mod monitors;
 mod notifications;
+mod oncall;
 mod page;
 mod probes;
+mod recurring;
 mod regions;
 mod reports;
 mod subscribers;
@@ -47,8 +49,10 @@ pub(crate) fn router(state: AppState) -> Router<AppState> {
         .merge(monitors::routes())
         .merge(components::routes())
         .merge(incidents::routes())
+        .merge(recurring::routes())
         .merge(probes::routes())
         .merge(notifications::routes())
+        .merge(oncall::routes())
         .merge(page::routes())
         .merge(subscribers::routes())
         .merge(templates::routes())
@@ -83,6 +87,7 @@ impl Nav {
             links: &[
                 ("/admin", "Overview", "overview", "overview"),
                 ("/admin/alerts", "Alerts", "alerts", "zap"),
+                ("/admin/oncall", "On-call", "oncall", "users"),
                 ("/admin/incidents", "Incidents", "incidents", "alert"),
                 ("/admin/monitors", "Monitors", "monitors", "pulse"),
                 ("/admin/components", "Components", "components", "blocks"),
@@ -246,6 +251,7 @@ pub(crate) fn kind_icon(k: yasp_model::MonitorKind) -> &'static str {
         K::Statuspage => "layers",
         K::Dns => "dns",
         K::Icmp => "zap",
+        K::Domain => "calendar",
         K::Heartbeat => "refresh",
     }
 }
@@ -260,6 +266,7 @@ pub(crate) fn kind_label(k: yasp_model::MonitorKind) -> &'static str {
         K::Statuspage => "Third-party service",
         K::Dns => "DNS record",
         K::Icmp => "Ping",
+        K::Domain => "Domain expiry",
         K::Heartbeat => "Scheduled job",
     }
 }

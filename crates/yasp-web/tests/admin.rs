@@ -50,9 +50,12 @@ async fn harness() -> H {
     let kr = Keyring::new(vec![MasterKey::generate("k1").unwrap()]).unwrap();
     let auth = Auth::new(AuthSettings {
         base_url: "http://status.test".into(),
-        issuer: "http://127.0.0.1:9".into(), // never contacted: sessions are injected
-        client_id: "x".into(),
-        client_secret: "y".to_owned().into(),
+        oidc: Some(yasp_web::auth::OidcLogin {
+            issuer: "http://127.0.0.1:9".into(), // never contacted: sessions are injected
+            client_id: "x".into(),
+            client_secret: "y".to_owned().into(),
+        }),
+        saml: None,
         roles: RoleMapping::default(),
         keyring: kr.clone(),
         lifetimes: Lifetimes::default(),
@@ -136,6 +139,7 @@ async fn session(h: &H, role: Role) -> Session {
 struct Res {
     status: StatusCode,
     location: Option<String>,
+    cache: Option<String>,
     body: String,
 }
 
@@ -146,6 +150,10 @@ async fn send(h: &H, req: Request<Body>) -> Res {
         location: res
             .headers()
             .get(header::LOCATION)
+            .map(|v| v.to_str().unwrap().to_owned()),
+        cache: res
+            .headers()
+            .get(header::CACHE_CONTROL)
             .map(|v| v.to_str().unwrap().to_owned()),
         body: String::from_utf8(res.into_body().collect().await.unwrap().to_bytes().to_vec())
             .unwrap(),
@@ -582,6 +590,41 @@ async fn admins_enroll_and_revoke_probes() {
     let p = probes::get_by_slug(&h.db, "fra").await.unwrap().unwrap();
     assert_eq!(p.status, ProbeStatus::Pending);
 
+    let details = format!("/admin/probes/{}/details", p.id);
+    assert_eq!(
+        post(&h, &editor, &details, &[("name", "x"), ("location", "y")])
+            .await
+            .status,
+        StatusCode::FORBIDDEN
+    );
+    let r = post(
+        &h,
+        &a,
+        &details,
+        &[("name", "Frankfurt A"), ("location", "eu-central")],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let got = probes::get(&h.db, p.id).await.unwrap().unwrap();
+    assert_eq!(
+        (got.name.as_str(), got.location.as_deref()),
+        ("Frankfurt A", Some("eu-central"))
+    );
+    let r = post(&h, &a, &details, &[("name", ""), ("location", "")]).await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(r.body.contains("role=\"alert\""), "error shown on the list");
+    assert_eq!(
+        probes::get(&h.db, p.id).await.unwrap().unwrap().name,
+        "Frankfurt A",
+        "rejected edit leaves the probe alone"
+    );
+    assert_eq!(
+        post(&h, &a, "/admin/probes/nope/details", &[("name", "x")])
+            .await
+            .status,
+        StatusCode::NOT_FOUND
+    );
+
     let r = post(
         &h,
         &a,
@@ -781,6 +824,17 @@ async fn admins_brand_the_status_page() {
     )
     .await;
     assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let form = get(&h, &a, "/admin/page").await.body;
+    assert!(
+        form.contains("<option value=\"UTC\">UTC</option>"),
+        "UTC listed first"
+    );
+    assert!(form.contains("<option value=\"Europe/Berlin\" selected>Europe/Berlin</option>"));
+    assert!(form.contains("<option value=\"America/New_York\">America/New York</option>"));
+    assert!(
+        !form.contains("<datalist"),
+        "styled selects, never datalists"
+    );
 
     let upload = |token: &str, body: &'static [u8]| {
         let boundary = "XyZ";
@@ -989,4 +1043,386 @@ async fn changes_land_in_the_audit_log_without_secrets() {
     );
     let csv = get(&h, &a, "/admin/audit.csv").await;
     assert!(csv.body.starts_with("time,who,action,target,detail,ip"));
+}
+
+#[tokio::test]
+async fn components_move_out_of_groups_and_between_them() {
+    use yasp_db::repo::components::ComponentDef;
+    use yasp_db::repo::{groups, pages};
+    let h = harness().await;
+    let e = session(&h, Role::Editor).await;
+    let page = pages::ensure_default(&h.db, 0).await.unwrap();
+    let mut ids = Vec::new();
+    for (slug, name) in [("web", "Website"), ("api", "Public API"), ("mail", "Email")] {
+        ids.push(
+            components::create(&h.db, ComponentDef::new(slug, name), 0)
+                .await
+                .unwrap()
+                .id,
+        );
+    }
+    let eu = groups::create(&h.db, page.id, "Europe").await.unwrap();
+    let us = groups::create(&h.db, page.id, "Americas").await.unwrap();
+    // Website above the groups, API in Europe, Email between Europe and Americas
+    let body = serde_json::json!({"items": [
+        {"component": ids[0]},
+        {"group": eu.id, "components": [ids[1]]},
+        {"component": ids[2]},
+        {"group": us.id, "components": []},
+    ]});
+    let r = send(
+        &h,
+        Request::post("/admin/layout")
+            .header(header::COOKIE, &e.cookie)
+            .header(header::CONTENT_TYPE, "application/json")
+            .header("x-csrf-token", &e.csrf)
+            .header("sec-fetch-site", "same-origin")
+            .body(Body::from(body.to_string()))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT, "{}", r.body);
+
+    let list = get(&h, &e, "/admin/components").await.body;
+    let at = |s: &str| list.find(s).unwrap_or_else(|| panic!("{s} missing"));
+    assert!(at(">Website<") < at(">Europe") && at(">Europe") < at(">Public API<"));
+    assert!(at(">Public API<") < at(">Email<") && at(">Email<") < at(">Americas"));
+
+    let public = send(&h, Request::get("/").body(Body::empty()).unwrap())
+        .await
+        .body;
+    let at = |s: &str| {
+        public
+            .find(s)
+            .unwrap_or_else(|| panic!("{s} missing on the page"))
+    };
+    assert!(
+        at("Website") < at("Europe")
+            && at("Europe") < at("Public API")
+            && at("Public API") < at("Email"),
+        "the status page follows the same order"
+    );
+    assert!(
+        !public.contains("Americas"),
+        "empty groups stay off the page"
+    );
+}
+
+#[tokio::test]
+async fn each_page_lists_its_own_subscribers() {
+    use yasp_db::repo::pages;
+    use yasp_db::repo::subscribers;
+    let h = harness().await;
+    let a = session(&h, Role::Admin).await;
+    let main = pages::ensure_default(&h.db, 0).await.unwrap();
+    let r = post(
+        &h,
+        &a,
+        "/admin/pages",
+        &[("name", "Partner API"), ("slug", "partners")],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let other = pages::list(&h.db)
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|p| !p.is_default)
+        .unwrap();
+    subscribers::subscribe_email(&h.db, main.id, "main@example.com", &[], "en", 0)
+        .await
+        .unwrap();
+    subscribers::subscribe_email(&h.db, other.id, "partner@example.com", &[], "en", 0)
+        .await
+        .unwrap();
+    let list = get(&h, &a, "/admin/subscribers").await.body;
+    assert!(list.contains("main@example.com") && !list.contains("partner@example.com"));
+    let list = get(&h, &a, &format!("/admin/subscribers?page={}", other.id))
+        .await
+        .body;
+    assert!(list.contains("partner@example.com") && !list.contains("main@example.com"));
+    assert!(
+        list.contains("/p/partners/subscribe"),
+        "sign-up link points at that page"
+    );
+    let csv = get(&h, &a, &format!("/admin/subscribers.csv?page={}", other.id))
+        .await
+        .body;
+    assert!(csv.contains("partner@example.com") && !csv.contains("main@example.com"));
+}
+
+#[tokio::test]
+async fn postmortems_publish_on_the_incident_page() {
+    use yasp_db::repo::incidents::{NewIncident, Source};
+    let h = harness().await;
+    let e = session(&h, Role::Editor).await;
+    let i = incidents::create_incident(
+        &h.db,
+        NewIncident {
+            title: "Checkout errors".into(),
+            impact: Impact::Major,
+            status: IncidentStatus::Resolved,
+            body_md: "Fixed.".into(),
+            components: vec![],
+            publish: true,
+            notify: false,
+            started_at: Some(yasp_db::now_ms() - 3_600_000),
+            created_by: None,
+            source: Source::Manual,
+        },
+        yasp_db::now_ms(),
+    )
+    .await
+    .unwrap();
+    let path = format!("/admin/incidents/{}/postmortem", i.id);
+    let public = format!("/incidents/{}", i.id);
+    assert!(
+        get(&h, &e, &format!("/admin/incidents/{}", i.id))
+            .await
+            .body
+            .contains("## Root cause"),
+        "outline offered"
+    );
+
+    let r = post(
+        &h,
+        &e,
+        &path,
+        &[("body", "## Summary\n\nA bad deploy."), ("action", "save")],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    assert!(
+        !anon(&h, &public).await.contains("A bad deploy"),
+        "drafts stay private"
+    );
+
+    post(
+        &h,
+        &e,
+        &path,
+        &[
+            ("body", "## Summary\n\nA bad deploy."),
+            ("action", "publish"),
+        ],
+    )
+    .await;
+    let html = anon(&h, &public).await;
+    assert!(html.contains("Postmortem") && html.contains("A bad deploy"));
+    let api = anon(&h, "/api/v2/incidents.json").await;
+    assert!(
+        api.contains("\"status\":\"postmortem\"") && api.contains("A bad deploy"),
+        "{api}"
+    );
+
+    post(&h, &e, &path, &[("action", "unpublish")]).await;
+    assert!(!anon(&h, &public).await.contains("A bad deploy"));
+    assert_eq!(
+        post(&h, &e, &path, &[("body", "  "), ("action", "publish")])
+            .await
+            .status,
+        StatusCode::UNPROCESSABLE_ENTITY
+    );
+}
+
+async fn anon(h: &H, path: &str) -> String {
+    send(h, Request::get(path).body(Body::empty()).unwrap())
+        .await
+        .body
+}
+
+#[tokio::test]
+async fn restricted_components_show_only_to_their_audience() {
+    use yasp_db::repo::components::ComponentDef;
+    use yasp_db::repo::incidents::{NewIncident, Source};
+    let h = harness().await;
+    components::create(&h.db, ComponentDef::new("web", "Public website"), 0)
+        .await
+        .unwrap();
+    let mut def = ComponentDef::new("internal", "Internal billing");
+    def.audience = vec!["engineering".into()];
+    let internal = components::create(&h.db, def, 0).await.unwrap();
+    incidents::create_incident(
+        &h.db,
+        NewIncident {
+            title: "Billing jobs delayed".into(),
+            impact: Impact::Minor,
+            status: IncidentStatus::Investigating,
+            body_md: "Looking into it.".into(),
+            components: vec![(internal.id, None)],
+            publish: true,
+            notify: false,
+            started_at: None,
+            created_by: None,
+            source: Source::Manual,
+        },
+        yasp_db::now_ms(),
+    )
+    .await
+    .unwrap();
+
+    let anon = send(&h, Request::get("/").body(Body::empty()).unwrap()).await;
+    assert!(anon.body.contains("Public website"));
+    assert!(!anon.body.contains("Internal billing") && !anon.body.contains("Billing jobs delayed"));
+    assert!(
+        anon.body.contains("/admin/login?return_to="),
+        "offers a sign-in"
+    );
+    for path in [
+        "/api/v2/summary.json",
+        "/feed.atom",
+        "/history",
+        "/badge.svg",
+    ] {
+        let b = anon_body(&h, path).await;
+        assert!(
+            !b.contains("Internal billing") && !b.contains("Billing jobs"),
+            "{path}"
+        );
+    }
+
+    let a = session(&h, Role::Admin).await;
+    let mine = get(&h, &a, "/").await;
+    assert!(mine.body.contains("Internal billing") && mine.body.contains("Billing jobs delayed"));
+    assert_eq!(
+        mine.cache.as_deref(),
+        Some("private, no-store"),
+        "never shared by caches"
+    );
+}
+
+async fn anon_body(h: &H, path: &str) -> String {
+    send(h, Request::get(path).body(Body::empty()).unwrap())
+        .await
+        .body
+}
+
+#[tokio::test]
+async fn severity_changes_with_an_update() {
+    use yasp_db::repo::incidents::{NewIncident, Source};
+    let h = harness().await;
+    let e = session(&h, Role::Editor).await;
+    let i = incidents::create_incident(
+        &h.db,
+        NewIncident {
+            title: "Slow logins".into(),
+            impact: Impact::Minor,
+            status: IncidentStatus::Investigating,
+            body_md: "Looking.".into(),
+            components: vec![],
+            publish: true,
+            notify: false,
+            started_at: None,
+            created_by: None,
+            source: Source::Manual,
+        },
+        yasp_db::now_ms(),
+    )
+    .await
+    .unwrap();
+    let page = get(&h, &e, &format!("/admin/incidents/{}", i.id))
+        .await
+        .body;
+    assert!(
+        page.contains(r#"name="impact" value="minor" checked"#),
+        "current severity preselected"
+    );
+    let r = post(
+        &h,
+        &e,
+        &format!("/admin/incidents/{}/updates", i.id),
+        &[
+            ("status", "identified"),
+            ("body", "Logins fail for everyone."),
+            ("impact", "critical"),
+            ("notify", "on"),
+        ],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let after = incidents::get(&h.db, i.id).await.unwrap().unwrap();
+    assert_eq!(after.impact, Impact::Critical);
+    assert!(
+        anon_body(&h, &format!("/incidents/{}", i.id))
+            .await
+            .contains("Critical")
+    );
+}
+
+#[tokio::test]
+async fn oncall_rotations_show_who_is_on_and_take_overrides() {
+    use yasp_db::repo::{channels, oncall};
+    let h = harness().await;
+    let a = session(&h, Role::Admin).await;
+    let people = yasp_db::repo::users::list(&h.db).await.unwrap();
+    let me = people[0].id;
+    let today = jiff::ZonedDateTime::now()
+        .date()
+        .yesterday()
+        .unwrap()
+        .to_string();
+    let r = post(
+        &h,
+        &a,
+        "/admin/oncall",
+        &[
+            ("name", "Platform"),
+            ("every", "7"),
+            ("at", "09:00"),
+            ("timezone", "UTC"),
+            ("start_date", &today),
+            (&format!("m_{me}"), "on"),
+            (&format!("pos_{me}"), "1"),
+        ],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let rot = oncall::list(&h.db).await.unwrap().remove(0);
+    let page = get(&h, &a, "/admin/oncall").await.body;
+    assert!(
+        page.contains("On call now") && page.contains("Hands over weekly"),
+        "{page}"
+    );
+    assert_eq!(
+        oncall::current(&h.db, rot.id, yasp_db::now_ms())
+            .await
+            .unwrap()
+            .unwrap()
+            .user,
+        me
+    );
+
+    let r = post(
+        &h,
+        &a,
+        &format!("/admin/oncall/{}/overrides", rot.id),
+        &[
+            ("user", &me.to_string()),
+            ("from", "2030-01-01T09:00"),
+            ("until", "2030-01-02T09:00"),
+        ],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    assert_eq!(oncall::overrides(&h.db, rot.id, 0).await.unwrap().len(), 1);
+
+    let r = post(
+        &h,
+        &a,
+        "/admin/channels",
+        &[
+            ("kind", "oncall"),
+            ("name", "Page on-call"),
+            ("rotation", &rot.id.to_string()),
+        ],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    assert!(
+        channels::list(&h.db)
+            .await
+            .unwrap()
+            .iter()
+            .any(|c| c.config.kind() == "oncall")
+    );
 }

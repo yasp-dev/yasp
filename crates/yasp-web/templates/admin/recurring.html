@@ -1,0 +1,12 @@
+{% extends "admin/base.html" %}
+{% block title %}Recurring maintenance{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/incidents">Incidents</a>{{ "right"|icon }}<span>Recurring maintenance</span></p>
+<div class="pagehead"><h1>Recurring maintenance</h1>{% if can_edit %}<div class="actions"><a class="btn primary" href="/admin/maintenance/recurring/new" data-modal data-wide>{{ "plus"|icon }}Add recurring maintenance</a></div>{% endif %}</div>
+<p class="lead">For windows that repeat, like a weekly patch night. Each window is announced ahead of time as ordinary scheduled maintenance: subscribers hear about it, and it starts and completes on its own.</p>
+{% if lines.is_empty() %}<div class="empty">{{ "calendar"|icon }}<strong>No recurring maintenance</strong><p>Set one up for windows you run on a schedule.</p>{% if can_edit %}<div class="actions"><a class="btn primary" href="/admin/maintenance/recurring/new" data-modal data-wide>{{ "plus"|icon }}Add recurring maintenance</a></div>{% endif %}</div>{% else %}
+<table class="hover"><thead><tr><th>Maintenance</th><th>Repeats</th><th>Next window</th><th>Components</th><th></th></tr></thead><tbody>
+{% for s in lines %}<tr><td><a href="/admin/maintenance/recurring/{{ s.id }}"{% if can_edit %} data-modal data-wide{% endif %}><strong>{{ s.title }}</strong></a>{% if !s.enabled %} <span class="tag">Paused</span>{% endif %}</td><td>{{ s.rule }}</td><td>{% if s.enabled %}{{ s.next }}{% else %}–{% endif %}</td><td>{{ s.components }}</td>
+<td class="end">{% if can_edit %}<form method="post" action="/admin/maintenance/recurring/{{ s.id }}/delete" class="inline" data-confirm="Delete {{ s.title }}?" data-confirm-detail="No new windows are announced. Windows already announced stay as scheduled maintenance." data-confirm-label="Delete"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="icon-btn" aria-label="Delete {{ s.title }}" title="Delete">{{ "trash"|icon }}</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% endif %}
+{% endblock %}

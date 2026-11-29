@@ -24,6 +24,7 @@ const KEYS: &[&str] = &[
     "database",
     "encryption",
     "oidc",
+    "saml",
     "bootstrap",
     "server",
     "tls",
@@ -48,6 +49,10 @@ pub struct Config {
     /// OpenID Connect login for the dashboard. Without it the dashboard is unavailable.
     #[serde(default)]
     pub oidc: Option<Oidc>,
+    /// SAML 2.0 sign-in for the dashboard (builds with the `saml` feature), alongside or
+    /// instead of OIDC.
+    #[serde(default)]
+    pub saml: Option<Saml>,
     /// Who becomes admin on first login.
     #[serde(default)]
     pub bootstrap: Bootstrap,
@@ -111,6 +116,30 @@ pub struct Oidc {
     /// Audience for API client-credentials tokens.
     #[serde(default)]
     pub api_audience: Option<String>,
+}
+
+/// `[saml]`
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Saml {
+    /// Where the identity provider publishes its metadata (fetched at startup).
+    #[serde(default)]
+    pub idp_metadata_url: Option<String>,
+    /// Or a file with the metadata.
+    #[serde(default)]
+    pub idp_metadata_file: Option<std::path::PathBuf>,
+    /// Attribute holding groups or roles.
+    #[serde(default = "default_role_claim")]
+    pub role_attribute: String,
+    /// Role → attribute values that grant it, e.g. `admin = ["yasp-admins"]`.
+    #[serde(default)]
+    pub role_map: BTreeMap<String, Vec<String>>,
+    /// Attribute holding the email address (default: the usual ones, or an email NameID).
+    #[serde(default)]
+    pub email_attribute: Option<String>,
+    /// Attribute holding the display name.
+    #[serde(default)]
+    pub name_attribute: Option<String>,
 }
 
 /// `[bootstrap]`
@@ -306,6 +335,23 @@ impl Config {
                 }
             }
         }
+        if let Some(s) = &self.saml {
+            if s.idp_metadata_url.is_some() == s.idp_metadata_file.is_some() {
+                return Err(invalid(
+                    "saml",
+                    "set idp_metadata_url or idp_metadata_file (one of them)",
+                ));
+            }
+            if s.role_map
+                .keys()
+                .any(|r| !matches!(r.as_str(), "admin" | "editor" | "viewer"))
+            {
+                return Err(invalid(
+                    "saml.role_map",
+                    "roles are admin, editor and viewer",
+                ));
+            }
+        }
         if let Some(t) = &self.tls {
             if t.cert.is_some() != t.key.is_some() {
                 return Err(invalid("tls", "set both cert and key, or neither"));
@@ -447,6 +493,11 @@ mod tests {
             check(
                 "[server]\ntrusted_proxies = [\"not-a-cidr\"]",
                 "trusted_proxies",
+            )?;
+            check("[saml]\nrole_attribute = \"groups\"", "saml")?;
+            check(
+                "[saml]\nidp_metadata_file = \"/x.xml\"\n[saml.role_map]\nroot = [\"g\"]",
+                "saml.role_map",
             )?;
             check(
                 "[oidc]\nissuer = \"https://idp\"\nclient_id = \"x\"\nclient_secret = \"y\"\n[oidc.role_map]\nroot = [\"g\"]",

@@ -656,6 +656,31 @@ pub async fn edit_update<C: ConnectionTrait>(
 /// One incident.
 ///
 /// # Errors
+/// Changes an incident's impact (severity): it sets the banner and badge colour on the status
+/// page from now on. Marks the incident as edited by a person, so monitoring stops resolving
+/// it on its own.
+///
+/// # Errors
+/// [`Error::NotFound`] or database errors.
+pub async fn set_impact<C: ConnectionTrait>(
+    db: &C,
+    id: IncidentId,
+    impact: Impact,
+    now: UnixMs,
+) -> Result<()> {
+    let res = incidents::Entity::update_many()
+        .col_expr(incidents::Column::Impact, Expr::value(impact.as_str()))
+        .col_expr(incidents::Column::HumanEdited, Expr::value(true))
+        .col_expr(incidents::Column::UpdatedAt, Expr::value(now))
+        .filter(incidents::Column::Id.eq(id.uuid()))
+        .exec(db)
+        .await?;
+    if res.rows_affected == 0 {
+        return Err(Error::NotFound("incident"));
+    }
+    Ok(())
+}
+
 /// Database errors or corrupt rows.
 pub async fn get<C: ConnectionTrait>(db: &C, id: IncidentId) -> Result<Option<Incident>> {
     match incidents::Entity::find_by_id(id.uuid()).one(db).await? {

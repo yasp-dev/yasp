@@ -100,6 +100,7 @@ components | updated_at | bigint | NO | NULL
 components | show_response_time | boolean | NO | false
 components | sla_target | integer | YES | NULL
 components | show_regions | boolean | NO | false
+components | audience | jsonb | YES | NULL
 deliveries | id | bigint | NO | NULL
 deliveries | event_id | bigint | NO | NULL
 deliveries | target_kind | text | NO | NULL
@@ -127,6 +128,11 @@ incident_components | component_id | uuid | NO | NULL
 incident_components | current_status | text | YES | NULL
 incident_pages | incident_id | uuid | NO | NULL
 incident_pages | page_id | uuid | NO | NULL
+incident_postmortems | incident_id | uuid | NO | NULL
+incident_postmortems | body_md | text | NO | NULL
+incident_postmortems | published_at | bigint | YES | NULL
+incident_postmortems | updated_by | uuid | YES | NULL
+incident_postmortems | updated_at | bigint | NO | NULL
 incident_templates | id | uuid | NO | NULL
 incident_templates | slug | text | NO | NULL
 incident_templates | name | text | NO | NULL
@@ -172,6 +178,20 @@ incidents | updated_at | bigint | NO | NULL
 leader_lease | name | text | NO | NULL
 leader_lease | holder | text | NO | NULL
 leader_lease | expires_at | bigint | NO | NULL
+maintenance_occurrences | schedule_id | uuid | NO | NULL
+maintenance_occurrences | starts_at | bigint | NO | NULL
+maintenance_occurrences | incident_id | uuid | YES | NULL
+maintenance_schedules | id | uuid | NO | NULL
+maintenance_schedules | title | text | NO | NULL
+maintenance_schedules | message | text | YES | NULL
+maintenance_schedules | timezone | text | NO | NULL
+maintenance_schedules | rule | jsonb | NO | NULL
+maintenance_schedules | components | jsonb | NO | NULL
+maintenance_schedules | lead_days | integer | NO | NULL
+maintenance_schedules | notify | boolean | NO | true
+maintenance_schedules | enabled | boolean | NO | true
+maintenance_schedules | created_at | bigint | NO | NULL
+maintenance_schedules | updated_at | bigint | NO | NULL
 meta | key | text | NO | NULL
 meta | value | text | NO | NULL
 monitor_channels | monitor_id | uuid | NO | NULL
@@ -236,6 +256,18 @@ monitors | reminder_every_s | integer | YES | NULL
 monitors | alert_degraded | boolean | NO | false
 monitors | created_at | bigint | NO | NULL
 monitors | updated_at | bigint | NO | NULL
+oncall_overrides | id | uuid | NO | NULL
+oncall_overrides | rotation_id | uuid | NO | NULL
+oncall_overrides | user_id | uuid | NO | NULL
+oncall_overrides | starts_at | bigint | NO | NULL
+oncall_overrides | ends_at | bigint | NO | NULL
+oncall_rotations | id | uuid | NO | NULL
+oncall_rotations | name | text | NO | NULL
+oncall_rotations | timezone | text | NO | NULL
+oncall_rotations | rule | jsonb | NO | NULL
+oncall_rotations | members | jsonb | NO | NULL
+oncall_rotations | created_at | bigint | NO | NULL
+oncall_rotations | updated_at | bigint | NO | NULL
 page_components | page_id | uuid | NO | NULL
 page_components | component_id | uuid | NO | NULL
 page_components | group_id | uuid | YES | NULL
@@ -330,6 +362,7 @@ subscribers | failures | integer | NO | 0
 subscribers | suppressed_at | bigint | YES | NULL
 subscribers | last_success_at | bigint | YES | NULL
 subscribers | created_at | bigint | NO | NULL
+subscribers | hook_url | text | YES | NULL
 users | id | uuid | NO | NULL
 users | oidc_issuer | text | NO | NULL
 users | oidc_subject | text | NO | NULL
@@ -384,6 +417,8 @@ incident_components | incident_components_pkey | PRIMARY KEY (incident_id, compo
 incident_pages | fk_incident_pages_incident_id | FOREIGN KEY (incident_id) REFERENCES incidents(id) ON DELETE CASCADE
 incident_pages | fk_incident_pages_page_id | FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
 incident_pages | incident_pages_pkey | PRIMARY KEY (incident_id, page_id)
+incident_postmortems | fk_incident_postmortems_incident_id | FOREIGN KEY (incident_id) REFERENCES incidents(id) ON DELETE CASCADE
+incident_postmortems | incident_postmortems_pkey | PRIMARY KEY (incident_id)
 incident_templates | incident_templates_pkey | PRIMARY KEY (id)
 incident_update_components | fk_incident_update_components_component_id | FOREIGN KEY (component_id) REFERENCES components(id) ON DELETE CASCADE
 incident_update_components | fk_incident_update_components_update_id | FOREIGN KEY (update_id) REFERENCES incident_updates(id) ON DELETE CASCADE
@@ -394,6 +429,9 @@ incident_updates | incident_updates_pkey | PRIMARY KEY (id)
 incidents | fk_incidents_created_by | FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
 incidents | incidents_pkey | PRIMARY KEY (id)
 leader_lease | leader_lease_pkey | PRIMARY KEY (name)
+maintenance_occurrences | fk_maintenance_occurrences_schedule_id | FOREIGN KEY (schedule_id) REFERENCES maintenance_schedules(id) ON DELETE CASCADE
+maintenance_occurrences | maintenance_occurrences_pkey | PRIMARY KEY (schedule_id, starts_at)
+maintenance_schedules | maintenance_schedules_pkey | PRIMARY KEY (id)
 meta | meta_pkey | PRIMARY KEY (key)
 monitor_channels | fk_monitor_channels_channel_id | FOREIGN KEY (channel_id) REFERENCES alert_channels(id) ON DELETE CASCADE
 monitor_channels | fk_monitor_channels_monitor_id | FOREIGN KEY (monitor_id) REFERENCES monitors(id) ON DELETE CASCADE
@@ -413,6 +451,10 @@ monitor_state_intervals | fk_monitor_state_intervals_monitor_id | FOREIGN KEY (m
 monitor_state_intervals | monitor_state_intervals_pkey | PRIMARY KEY (id)
 monitors | fk_monitors_heartbeat_token_secret_id | FOREIGN KEY (heartbeat_token_secret_id) REFERENCES secrets(id) ON DELETE SET NULL
 monitors | monitors_pkey | PRIMARY KEY (id)
+oncall_overrides | fk_oncall_overrides_rotation_id | FOREIGN KEY (rotation_id) REFERENCES oncall_rotations(id) ON DELETE CASCADE
+oncall_overrides | fk_oncall_overrides_user_id | FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+oncall_overrides | oncall_overrides_pkey | PRIMARY KEY (id)
+oncall_rotations | oncall_rotations_pkey | PRIMARY KEY (id)
 page_components | fk_page_components_component_id | FOREIGN KEY (component_id) REFERENCES components(id) ON DELETE CASCADE
 page_components | fk_page_components_group_id | FOREIGN KEY (group_id) REFERENCES component_groups(id) ON DELETE SET NULL
 page_components | fk_page_components_page_id | FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
@@ -475,6 +517,7 @@ incident_components | idx_incident_components_component_id | CREATE INDEX idx_in
 incident_components | incident_components_pkey | CREATE UNIQUE INDEX incident_components_pkey ON <schema>.incident_components USING btree (incident_id, component_id)
 incident_pages | idx_incident_pages_page_id | CREATE INDEX idx_incident_pages_page_id ON <schema>.incident_pages USING btree (page_id)
 incident_pages | incident_pages_pkey | CREATE UNIQUE INDEX incident_pages_pkey ON <schema>.incident_pages USING btree (incident_id, page_id)
+incident_postmortems | incident_postmortems_pkey | CREATE UNIQUE INDEX incident_postmortems_pkey ON <schema>.incident_postmortems USING btree (incident_id)
 incident_templates | incident_templates_pkey | CREATE UNIQUE INDEX incident_templates_pkey ON <schema>.incident_templates USING btree (id)
 incident_templates | uq_incident_templates_slug | CREATE UNIQUE INDEX uq_incident_templates_slug ON <schema>.incident_templates USING btree (slug)
 incident_update_components | idx_incident_update_components_component_id | CREATE INDEX idx_incident_update_components_component_id ON <schema>.incident_update_components USING btree (component_id)
@@ -485,6 +528,8 @@ incidents | idx_incidents_created_at | CREATE INDEX idx_incidents_created_at ON 
 incidents | idx_incidents_kind_status | CREATE INDEX idx_incidents_kind_status ON <schema>.incidents USING btree (kind, status)
 incidents | incidents_pkey | CREATE UNIQUE INDEX incidents_pkey ON <schema>.incidents USING btree (id)
 leader_lease | leader_lease_pkey | CREATE UNIQUE INDEX leader_lease_pkey ON <schema>.leader_lease USING btree (name)
+maintenance_occurrences | maintenance_occurrences_pkey | CREATE UNIQUE INDEX maintenance_occurrences_pkey ON <schema>.maintenance_occurrences USING btree (schedule_id, starts_at)
+maintenance_schedules | maintenance_schedules_pkey | CREATE UNIQUE INDEX maintenance_schedules_pkey ON <schema>.maintenance_schedules USING btree (id)
 meta | meta_pkey | CREATE UNIQUE INDEX meta_pkey ON <schema>.meta USING btree (key)
 monitor_channels | idx_monitor_channels_channel_id | CREATE INDEX idx_monitor_channels_channel_id ON <schema>.monitor_channels USING btree (channel_id)
 monitor_channels | monitor_channels_pkey | CREATE UNIQUE INDEX monitor_channels_pkey ON <schema>.monitor_channels USING btree (monitor_id, channel_id)
@@ -499,6 +544,9 @@ monitor_state_intervals | monitor_state_intervals_pkey | CREATE UNIQUE INDEX mon
 monitors | monitors_pkey | CREATE UNIQUE INDEX monitors_pkey ON <schema>.monitors USING btree (id)
 monitors | uq_monitors_heartbeat_token_hash | CREATE UNIQUE INDEX uq_monitors_heartbeat_token_hash ON <schema>.monitors USING btree (heartbeat_token_hash)
 monitors | uq_monitors_slug | CREATE UNIQUE INDEX uq_monitors_slug ON <schema>.monitors USING btree (slug)
+oncall_overrides | idx_oncall_overrides_rotation_id | CREATE INDEX idx_oncall_overrides_rotation_id ON <schema>.oncall_overrides USING btree (rotation_id)
+oncall_overrides | oncall_overrides_pkey | CREATE UNIQUE INDEX oncall_overrides_pkey ON <schema>.oncall_overrides USING btree (id)
+oncall_rotations | oncall_rotations_pkey | CREATE UNIQUE INDEX oncall_rotations_pkey ON <schema>.oncall_rotations USING btree (id)
 page_components | idx_page_components_component_id | CREATE INDEX idx_page_components_component_id ON <schema>.page_components USING btree (component_id)
 page_components | page_components_pkey | CREATE UNIQUE INDEX page_components_pkey ON <schema>.page_components USING btree (page_id, component_id)
 pages | pages_pkey | CREATE UNIQUE INDEX pages_pkey ON <schema>.pages USING btree (id)

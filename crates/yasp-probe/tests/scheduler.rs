@@ -244,4 +244,9 @@ fn jitter_is_stable_and_spread() {
         "spread over the interval: {}",
         distinct.len()
     );
+    let day = Duration::from_secs(86_400);
+    assert!(
+        (0..50).all(|n| jitter(mon(n), day) < Duration::from_secs(60)),
+        "long intervals still start within a minute"
+    );
 }

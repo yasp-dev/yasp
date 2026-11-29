@@ -223,7 +223,7 @@ async fn create_monitor(State(st): State<AppState>, c: Caller, b: Bytes) -> Resp
             return error(
                 StatusCode::UNPROCESSABLE_ENTITY,
                 "invalid",
-                "send a check (http, tcp, dns, icmp, tls) or kind: heartbeat",
+                "send a check (http, tcp, dns, icmp, tls, statuspage, domain) or kind: heartbeat",
             );
         }
     };

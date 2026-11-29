@@ -288,7 +288,12 @@ async fn token(State(st): State<AppState>, user: CurrentUser, Path(id): Path<Str
     }
 }
 
-async fn details(State(st): State<AppState>, user: CurrentUser, Path(id): Path<String>, form: FormData) -> Response {
+async fn details(
+    State(st): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<String>,
+    form: FormData,
+) -> Response {
     if let Err(r) = user.require(Role::Admin) {
         return r;
     }

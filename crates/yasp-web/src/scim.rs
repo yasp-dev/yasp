@@ -312,7 +312,13 @@ async fn find_user(st: &AppState, raw: &str) -> Result<User, Response> {
 fn issuer(st: &AppState) -> String {
     st.auth
         .as_ref()
-        .map_or_else(|| "scim".to_owned(), |a| a.oidc.issuer().to_owned())
+        .and_then(|a| {
+            a.oidc
+                .as_ref()
+                .map(|o| o.issuer().to_owned())
+                .or_else(|| a.saml.as_ref().map(|s| s.issuer().to_owned()))
+        })
+        .unwrap_or_else(|| "scim".to_owned())
 }
 
 async fn list_users(
