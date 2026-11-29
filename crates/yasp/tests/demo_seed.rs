@@ -67,7 +67,13 @@ async fn fills_the_screens_once_and_sends_nothing() {
     );
 
     // nothing is ever sent: the sample channels are off
-    assert!(channels::list(&db).await.unwrap().iter().all(|c| !c.enabled));
+    assert!(
+        channels::list(&db)
+            .await
+            .unwrap()
+            .iter()
+            .all(|c| !c.enabled)
+    );
     // the private page is private, the EU page has its own theme
     let partners = pages::by_slug(&db, "partners").await.unwrap().unwrap();
     assert!(partners.private && partners.access.password_hash.is_some());
@@ -79,7 +85,10 @@ async fn fills_the_screens_once_and_sends_nothing() {
     let past = incidents::between(&db, 0, yasp_db::now_ms()).await.unwrap();
     assert!(past.iter().all(|i| i.resolved_at.is_some()), "{past:?}");
     let ids: Vec<_> = past.iter().map(|i| i.id).collect();
-    assert_eq!(postmortems::published_for(&db, &ids).await.unwrap().len(), 1);
+    assert_eq!(
+        postmortems::published_for(&db, &ids).await.unwrap().len(),
+        1
+    );
 
     // running it again changes nothing
     yasp::demo::seed(&db, &kr, "http://localhost:8080", listen)
