@@ -377,7 +377,7 @@ async fn issue_token(
     );
     println!("or with Docker:\n");
     println!(
-        "  docker run -d --name yasp-probe -v yasp-probe:/data -e YASP_PROBE_CENTER={base_url} \\\n    -e YASP_PROBE_TOKEN={} -e YASP_PROBE_DATA_DIR=/data ghcr.io/akshit-wtf/yasp-probe",
+        "  docker run -d --name yasp-probe -v yasp-probe:/data -e YASP_PROBE_CENTER={base_url} \\\n    -e YASP_PROBE_TOKEN={} -e YASP_PROBE_DATA_DIR=/data ghcr.io/yasp-dev/yasp-probe",
         token.as_str()
     );
     Ok(())

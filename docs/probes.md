@@ -2,7 +2,7 @@
 
 A probe runs checks and reports the results to yasp. Every install has one built in, **This
 server**, which checks from wherever yasp runs. `yasp-probe` is the same scheduler as a
-separate static binary (or the `ghcr.io/akshit-wtf/yasp-probe` image). Run it in other
+separate static binary (or the `ghcr.io/yasp-dev/yasp-probe` image). Run it in other
 regions, inside private networks, or on the machines whose processes you want to watch. It
 only makes outbound connections to yasp, so it needs no open ports.
 
@@ -87,7 +87,7 @@ upstream servers and skips NetBird's or Tailscale's. Either:
 ```yaml
 services:
   probe:
-    image: ghcr.io/akshit-wtf/yasp-probe:latest
+    image: ghcr.io/yasp-dev/yasp-probe:latest
     network_mode: host          # see the host's VPN and its DNS
     pid: host                   # for process monitors: see the host's processes
     volumes: ["probe-data:/data"]

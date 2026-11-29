@@ -15,10 +15,10 @@
 <div class="tab-panel"><pre data-copy>docker run -d --name yasp-probe --restart unless-stopped -v yasp-probe:/data \
   --network host --pid host \
   -e YASP_PROBE_CENTER={{ center }} -e YASP_PROBE_TOKEN={{ token }} \
-  -e YASP_PROBE_DATA_DIR=/data ghcr.io/akshit-wtf/yasp-probe</pre></div>
+  -e YASP_PROBE_DATA_DIR=/data ghcr.io/yasp-dev/yasp-probe</pre></div>
 <div class="tab-panel"><pre data-copy>services:
   yasp-probe:
-    image: ghcr.io/akshit-wtf/yasp-probe
+    image: ghcr.io/yasp-dev/yasp-probe
     restart: unless-stopped
     network_mode: host   # reach hosts on this machine's VPN (NetBird, Tailscale) and use its DNS
     pid: host            # see this machine's processes, for process monitors

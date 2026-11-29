@@ -537,7 +537,7 @@ case "$(uname -m)" in
   *) die "no build for $(uname -m); use the Docker image or build from source" ;;
 esac
 FILE="yasp-probe-$ARCH-unknown-linux-musl"
-BASE="https://github.com/Akshit-WTF/yasp/releases/download/v$VERSION"
+BASE="https://github.com/yasp-dev/yasp/releases/download/v$VERSION"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 fetch() {

@@ -41,6 +41,6 @@ go test ./...
 YASP_URL=http://localhost:8080 YASP_TOKEN=yasp_api_… go test -run Live ./internal/provider/
 ```
 
-To try a local build, point Terraform or OpenTofu at it with a `dev_overrides` block in `~/.terraformrc` (`"akshit-wtf/yasp" = "/path/to/the/directory"`).
+To try a local build, point Terraform or OpenTofu at it with a `dev_overrides` block in `~/.terraformrc` (`"yasp-dev/yasp" = "/path/to/the/directory"`).
 
 Publishing to the Terraform and OpenTofu registries needs this module in its own repository named `terraform-provider-yasp`, released with GoReleaser and a GPG key.

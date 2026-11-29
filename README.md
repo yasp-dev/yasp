@@ -19,7 +19,7 @@ One binary on SQLite or Postgres, from a homelab to a company with hundreds of s
   <a href="#docker">Docker</a> ·
   <a href="#binary">Binary</a> ·
   <a href="#from-source">From source</a> ·
-  <a href="https://github.com/Akshit-WTF/yasp/releases">Releases</a>
+  <a href="https://github.com/yasp-dev/yasp/releases">Releases</a>
 </p>
 
 ## What it does
@@ -121,17 +121,17 @@ release:
 
 | Image | What it is |
 |---|---|
-| `ghcr.io/akshit-wtf/yasp` | The server: status pages, dashboard and a built-in probe |
-| `ghcr.io/akshit-wtf/yasp-probe` | A remote probe, to run checks from other locations |
-| `ghcr.io/akshit-wtf/yasp-saml` | The server with [SAML sign-in](docs/saml.md) added |
+| `ghcr.io/yasp-dev/yasp` | The server: status pages, dashboard and a built-in probe |
+| `ghcr.io/yasp-dev/yasp-probe` | A remote probe, to run checks from other locations |
+| `ghcr.io/yasp-dev/yasp-saml` | The server with [SAML sign-in](docs/saml.md) added |
 
 ```sh
-docker run --rm ghcr.io/akshit-wtf/yasp keys generate   # prints an encryption key; back it up
+docker run --rm ghcr.io/yasp-dev/yasp keys generate   # prints an encryption key; back it up
 
 docker run -d --name yasp -p 8080:8080 -v yasp-data:/data \
   -e YASP_BASE_URL=http://localhost:8080 \
   -e 'YASP_ENCRYPTION__KEYS=[{id="k1",key="base64:PASTE_YOUR_KEY_HERE"}]' \
-  ghcr.io/akshit-wtf/yasp
+  ghcr.io/yasp-dev/yasp
 ```
 
 Open <http://localhost:8080>. The SQLite database lives in the `yasp-data` volume. The
@@ -152,11 +152,11 @@ optional remote probe.
 ### Binary
 
 Static binaries for Linux on x86_64 and aarch64 are attached to every
-[release](https://github.com/Akshit-WTF/yasp/releases). They run on any distribution and
+[release](https://github.com/yasp-dev/yasp/releases). They run on any distribution and
 need no other libraries.
 
 ```sh
-curl -fLo yasp https://github.com/Akshit-WTF/yasp/releases/latest/download/yasp-$(uname -m)-unknown-linux-musl
+curl -fLo yasp https://github.com/yasp-dev/yasp/releases/latest/download/yasp-$(uname -m)-unknown-linux-musl
 chmod +x yasp && sudo mv yasp /usr/local/bin/
 yasp keys generate                         # prints an encryption key; back it up
 ```

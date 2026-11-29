@@ -146,5 +146,5 @@ All notable changes to this project are documented here. The format follows
 - The status page uses spacing instead of rules between components and groups, and the colour key moved below the list.
 - Bar and chart tooltips are one shared popover that stays put while the page scrolls and glides between bars.
 
-[Unreleased]: https://github.com/Akshit-WTF/yasp/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/Akshit-WTF/yasp/releases/tag/v0.1.0
+[Unreleased]: https://github.com/yasp-dev/yasp/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/yasp-dev/yasp/releases/tag/v0.1.0

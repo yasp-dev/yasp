@@ -7,7 +7,7 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
 license = "Apache-2.0"
-repository = "https://github.com/Akshit-WTF/yasp"
+repository = "https://github.com/yasp-dev/yasp"
 publish = false
 
 [workspace.dependencies]

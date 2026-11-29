@@ -12,7 +12,7 @@ an opt-in build feature. The static release binaries and the `yasp` image don't 
 - **Docker:** use the `yasp-saml` image, published with every release for linux/amd64 and
   linux/arm64. It takes the same settings and volume as the `yasp` image:
   ```sh
-  docker pull ghcr.io/akshit-wtf/yasp-saml:latest
+  docker pull ghcr.io/yasp-dev/yasp-saml:latest
   ```
   Or build it yourself: `docker build -f deploy/docker/Dockerfile --target yasp-saml -t yasp:saml .`
 - **From source:** install the libraries, then build with the feature:
