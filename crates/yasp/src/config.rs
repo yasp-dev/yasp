@@ -57,6 +57,9 @@ pub struct Config {
     /// identity provider (or instead of one).
     #[serde(default)]
     pub email_login: EmailLogin,
+    /// A public, read-only demo: anyone can look around the dashboard.
+    #[serde(default)]
+    pub demo: Demo,
     /// Who becomes admin on first login.
     #[serde(default)]
     pub bootstrap: Bootstrap,
@@ -120,6 +123,17 @@ pub struct Oidc {
     /// Audience for API client-credentials tokens.
     #[serde(default)]
     pub api_audience: Option<String>,
+}
+
+/// `[demo]`
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Demo {
+    /// The sign-in page offers "Explore the demo": visitors get a read-only dashboard as a
+    /// shared demo account, and see every screen but can't change anything. Status pages say
+    /// they are a demo and don't take subscriptions. Only for public demo installs.
+    #[serde(default)]
+    pub enabled: bool,
 }
 
 /// `[email_login]`

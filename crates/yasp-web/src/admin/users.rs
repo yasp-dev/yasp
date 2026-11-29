@@ -53,7 +53,7 @@ struct ListTpl {
 }
 
 async fn list(State(st): State<AppState>, user: CurrentUser, Query(n): Query<Notice>) -> Response {
-    if let Err(r) = user.require(Role::Admin) {
+    if let Err(r) = user.require(Role::Admin).and_then(|()| user.not_in_demo()) {
         return r;
     }
     let now = yasp_db::now_ms();

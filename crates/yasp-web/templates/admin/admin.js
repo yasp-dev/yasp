@@ -170,6 +170,16 @@
     arm(t);
   };
 
+  // a demo visitor's change was refused (see the dashboard's read-only demo)
+  {
+    const u = new URL(location.href);
+    if (u.searchParams.get("demo") === "readonly") {
+      u.searchParams.delete("demo");
+      history.replaceState(null, "", u.pathname + u.search + u.hash);
+      window.yaspToast("This is a read-only demo, so nothing was changed.", "error");
+    }
+  }
+
   // ------------------------------------------------------------ copy buttons ---
   function enhance(root) {
     for (const el of $$("[data-copy]", root)) {

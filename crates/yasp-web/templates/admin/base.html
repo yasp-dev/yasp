@@ -19,7 +19,7 @@
 <a class="brand" href="/admin"><img src="/static/yasp-dark.svg?v={{ nav.v }}" alt="YASP dashboard" width="149" height="36"></a>
 <button type="button" class="search js-only" data-palette>{{ "search"|icon }}<span>Search or jump to</span><kbd>/</kbd></button>
 <nav aria-label="Dashboard">
-{% for (href, label, key, ic) in nav.links %}{% if (*key != "users" && *key != "audit" && *key != "tokens" && *key != "config") || nav.role == yasp_model::Role::Admin %}{% if *key == "public" || *key == "users" %}<span class="sep"></span>{% endif %}<a href="{{ href }}" data-icon="{{ ic }}"{% if *key == nav.active %} aria-current="page"{% endif %}>{{ ic|icon }}{{ label }}{% if *key == "public" %}<svg class="i ext" aria-hidden="true"><use href="/static/i.svg?v={{ nav.v }}#external"></use></svg>{% endif %}</a>{% endif %}{% endfor %}
+{% for (href, label, key, ic) in nav.links %}{% if ((*key != "users" && *key != "audit" && *key != "tokens" && *key != "config") || nav.role == yasp_model::Role::Admin) && !(nav.demo && (*key == "users" || *key == "audit")) %}{% if *key == "public" || *key == "users" || (nav.demo && *key == "tokens") %}<span class="sep"></span>{% endif %}<a href="{{ href }}" data-icon="{{ ic }}"{% if *key == nav.active %} aria-current="page"{% endif %}>{{ ic|icon }}{{ label }}{% if *key == "public" %}<svg class="i ext" aria-hidden="true"><use href="/static/i.svg?v={{ nav.v }}#external"></use></svg>{% endif %}</a>{% endif %}{% endfor %}
 </nav>
 <div class="side-foot">
 <div class="themes js-only" role="group" aria-label="Theme"><button type="button" data-theme-set="light" title="Light">{{ "sun"|icon }}<span class="vh">Light</span></button><button type="button" data-theme-set="auto" title="Follow system">{{ "auto"|icon }}<span class="vh">System</span></button><button type="button" data-theme-set="dark" title="Dark">{{ "moon"|icon }}<span class="vh">Dark</span></button></div>
@@ -27,6 +27,7 @@
 </div>
 </aside>
 <main>
+{% if nav.demo %}<p class="demo-bar" role="note">{{ "eye"|icon }}<span><b>Read-only demo.</b> Look around every screen; saving is turned off.</span><a href="https://github.com/yasp-dev/yasp#install">Install yasp</a></p>{% endif %}
 {% block main %}{% endblock %}
 </main>
 <div class="toasts">{% if let Some(n) = nav.notice %}<output class="toast" role="status">{{ "check"|icon }}<span>{{ n }}</span></output>{% endif %}{% block toasts %}{% endblock %}</div>

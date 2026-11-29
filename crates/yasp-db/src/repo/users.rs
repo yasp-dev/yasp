@@ -169,6 +169,47 @@ pub async fn invite_email<C: ConnectionTrait>(
     decode(row)
 }
 
+/// Issuer of the shared account that demo visitors sign in as (`[demo]`).
+pub const DEMO_ISSUER: &str = "demo";
+
+/// The shared demo account, created on first use. It has the admin role so visitors can open
+/// every screen; the dashboard refuses every change it tries to make.
+///
+/// # Errors
+/// Database errors.
+pub async fn ensure_demo_account<C: ConnectionTrait>(db: &C, now: UnixMs) -> Result<User> {
+    use users::Column as C;
+    users::Entity::insert(users::ActiveModel {
+        id: Set(UserId::new().uuid()),
+        oidc_issuer: Set(DEMO_ISSUER.into()),
+        oidc_subject: Set("visitor".into()),
+        email: Set(None),
+        name: Set(Some("Demo visitor".into())),
+        claim_role: Set(None),
+        local_role: Set(Some(Role::Admin.as_str().to_owned())),
+        disabled: Set(false),
+        last_login_at: Set(None),
+        created_at: Set(now),
+        idp_groups: Set(Some(serde_json::json!([]))),
+        external_id: Set(None),
+        scim_managed: Set(false),
+    })
+    .on_conflict(
+        OnConflict::columns([C::OidcIssuer, C::OidcSubject])
+            .update_columns([C::LocalRole, C::Disabled])
+            .to_owned(),
+    )
+    .exec_without_returning(db)
+    .await?;
+    users::Entity::find()
+        .filter(C::OidcIssuer.eq(DEMO_ISSUER))
+        .filter(C::OidcSubject.eq("visitor"))
+        .one(db)
+        .await?
+        .ok_or(Error::NotFound("user"))
+        .and_then(decode)
+}
+
 /// Subject placeholder for users SCIM created before their first sign-in.
 pub const SCIM_SUBJECT_PREFIX: &str = "scim:";
 

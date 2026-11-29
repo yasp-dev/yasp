@@ -127,7 +127,11 @@ pub async fn start(config: Config, opts: Options) -> anyhow::Result<Running> {
             })
         }
     };
-    let auth = if config.oidc.is_none() && saml.is_none() && !config.email_login.enabled {
+    let auth = if config.oidc.is_none()
+        && saml.is_none()
+        && !config.email_login.enabled
+        && !config.demo.enabled
+    {
         tracing::warn!("no [oidc], [saml] or [email_login] configured: the dashboard is disabled");
         None
     } else {
@@ -141,6 +145,7 @@ pub async fn start(config: Config, opts: Options) -> anyhow::Result<Running> {
                 }),
                 saml,
                 email_login: config.email_login.enabled,
+                demo: config.demo.enabled,
                 roles: config.oidc.as_ref().map_or_else(
                     || role_map(&Default::default(), "groups"),
                     |o| role_map(&o.role_map, &o.role_claim),

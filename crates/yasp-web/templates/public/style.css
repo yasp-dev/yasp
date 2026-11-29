@@ -174,3 +174,9 @@ footer .wrap.custom-foot{display:block;padding-bottom:0;font:400 .875rem/1.5 var
 .mrange{display:flex;gap:.25rem;font:600 .75rem/1 var(--mono)}.mrange a{padding:.4rem .6rem;border:var(--bw,2px) solid var(--line,var(--ink));border-radius:var(--r,0);color:var(--ink);text-decoration:none;background:var(--raised)}.mrange a[aria-current]{background:var(--ink);color:var(--paper)}
 .metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(18rem,1fr));gap:1rem;margin-top:1rem}
 .metric{padding:1rem 1.1rem}.metric .mtop{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;margin-bottom:.75rem}.metric h3{margin:0;flex:1;font-size:1rem}.metric .mtop b{font:600 1.05rem var(--mono);white-space:nowrap}.metric .lplot{height:3.5rem}
+
+/* the bar on a public demo install ([demo]); fixed colours so every theme shows it the same */
+.demo-bar{background:#161616;color:#F6F5F0;font:500 .875rem/1.4 system-ui,sans-serif}
+.demo-bar .wrap{display:flex;flex-wrap:wrap;gap:.35rem 1rem;align-items:center;justify-content:space-between;padding-top:.6rem;padding-bottom:.6rem}
+.demo-bar a{color:#FFC400;font-weight:600;text-decoration:none}.demo-bar a:hover{text-decoration:underline}
+@media print{.demo-bar{display:none}}

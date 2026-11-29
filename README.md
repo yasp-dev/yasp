@@ -16,6 +16,7 @@ One binary on SQLite or Postgres, from a homelab to a company with hundreds of s
 </p>
 
 <p align="center">
+  <a href="https://yasp.akshit.me"><b>Live demo</b></a> ·
   <a href="#docker">Docker</a> ·
   <a href="#binary">Binary</a> ·
   <a href="#from-source">From source</a> ·

@@ -168,3 +168,5 @@ This status page is private = このステータスページは非公開です
 Time range = 期間
 Too many attempts. Try again later. = 試行回数が多すぎます。しばらくしてからもう一度お試しください。
 Work here? = 社内の方ですか?
+A live demo of yasp, the self-hosted status page. = セルフホスト型ステータスページ yasp のライブデモです。
+Explore the dashboard = ダッシュボードを見る

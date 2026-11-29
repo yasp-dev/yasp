@@ -39,6 +39,7 @@ fn config(db: &Path, key: &str) -> Config {
         saml: None,
         bootstrap: Bootstrap::default(),
         email_login: Default::default(),
+        demo: Default::default(),
         server: Server::default(),
         tls: None,
         self_monitor: SelfMonitor::default(),

@@ -76,7 +76,7 @@ async fn login(State(state): State<AppState>, Query(q): Query<LoginQuery>) -> Re
         .append_pair("return_to", &back)
         .finish();
     // email sign-in on: show every way in, unless one was picked
-    if auth.email && q.via.is_none() {
+    if (auth.email || auth.demo) && q.via.is_none() {
         return axum::response::Html(choice_page(&auth, &back, None)).into_response();
     }
     let oidc = match (&auth.oidc, &auth.saml, q.via.as_deref()) {
@@ -618,9 +618,19 @@ fn choice_page(auth: &Auth, back: &str, sent: Option<&str>) -> String {
         .append_pair("return_to", back)
         .finish());
     let mut ways = String::new();
+    if auth.demo {
+        ways.push_str(
+            r#"<form method="post" action="/signin/demo"><button class="btn primary">Explore the demo dashboard</button></form><p class="note">Read-only: look at every screen, no account needed.</p>"#,
+        );
+    }
+    let demo_only = auth.demo && auth.oidc.is_none() && auth.saml.is_none() && !auth.email;
+    if auth.demo && !demo_only {
+        ways.push_str(r#"<p class="or">or, if you run this yasp</p>"#);
+    }
     if auth.oidc.is_some() {
+        let primary = if auth.demo { "" } else { " primary" };
         ways.push_str(&format!(
-            r#"<a class="btn primary" href="/admin/login?via=oidc&amp;{query}">Continue with OpenID Connect</a>"#
+            r#"<a class="btn{primary}" href="/admin/login?via=oidc&amp;{query}">Continue with OpenID Connect</a>"#
         ));
     }
     if auth.saml.is_some() {
@@ -641,11 +651,13 @@ fn choice_page(auth: &Auth, back: &str, sent: Option<&str>) -> String {
             None => ways.push_str(&format!(
                 r#"<form method="post" action="/signin/email"><input type="hidden" name="return_to" value="{}"><label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com"><button class="btn{}">Email me a sign-in link</button></form>"#,
                 esc(back),
-                if sso { "" } else { " primary" }
+                if sso || auth.demo { "" } else { " primary" }
             )),
         }
     }
-    let lede = if sso && auth.email {
+    let lede = if auth.demo {
+        "This is a demo of yasp, the self-hosted status page and uptime monitor."
+    } else if sso && auth.email {
         "Use your organization's account, or a link sent to your email."
     } else if sso {
         "Use your organization's account."
@@ -669,6 +681,7 @@ h1{{margin:0 0 .4rem;font:700 1.9rem/1.1 "Chakra Petch","Arial Narrow",sans-seri
 .btn:hover{{transform:translate(-2px,-2px);box-shadow:3px 3px 0 0 var(--bg),3px 3px 0 2px var(--ink)}}.btn:focus-visible,input:focus-visible{{outline:3px dashed var(--ink);outline-offset:3px}}
 label{{display:block;margin:0 0 .35rem;font-weight:600;font-size:.875rem}}input{{width:100%;padding:.7rem .8rem;border:2px solid var(--ink);background:var(--card);color:var(--ink);font:inherit}}
 .or{{margin:1.25rem 0 .75rem;text-align:center;font:600 .75rem "IBM Plex Mono",monospace;text-transform:uppercase;letter-spacing:.1em}}
+.note{{margin:.6rem 0 0;font-size:.875rem;text-align:center}}
 .sent{{margin:1rem 0 0;padding:.8rem 1rem;border:2px solid var(--ink);color:var(--ink)}}
 @media(prefers-reduced-motion:reduce){{.btn{{transition:none}}}}
 </style>
@@ -687,6 +700,37 @@ pub fn email_routes() -> Router<AppState> {
             "/signin/link/{token}",
             get(email_link_page).post(email_link_use),
         )
+        .route("/signin/demo", post(demo_signin))
+}
+
+/// `[demo]`: signs the visitor in as the shared read-only demo account.
+async fn demo_signin(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let Some(auth) = state.auth.clone().filter(|a| a.demo) else {
+        return crate::public_not_found();
+    };
+    if cross_site(&headers) {
+        return crate::public_not_found();
+    }
+    let now = yasp_db::now_ms();
+    let user = match users::ensure_demo_account(&state.db, now).await {
+        Ok(u) => u,
+        Err(e) => return internal(e),
+    };
+    complete_login(
+        &state,
+        &auth,
+        &auth.roles,
+        LoginFacts {
+            issuer: user.issuer,
+            subject: user.subject,
+            email: None,
+            name: user.name,
+            email_verified: false,
+            groups: Vec::new(),
+        },
+        "/admin",
+    )
+    .await
 }
 
 fn cross_site(headers: &HeaderMap) -> bool {

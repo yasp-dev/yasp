@@ -50,6 +50,8 @@ p{max-width:70ch}.hint{color:var(--mute);font-size:.85rem;margin:.25rem 0}
 
 /* ---------------------------------------------------------------- main --- */
 main{padding:2rem clamp(1rem,3vw,2.75rem) 5rem;max-width:76rem;min-width:0;width:100%}
+.demo-bar{display:flex;align-items:center;gap:.75rem;margin:0 0 1.75rem;padding:.7rem 1rem;border:2px solid var(--rule);background:var(--d);color:#161616;box-shadow:var(--hard)}
+.demo-bar .i{flex:none}.demo-bar span{flex:1}.demo-bar a{color:#161616;font-weight:600;white-space:nowrap}
 .crumb{display:flex;align-items:center;gap:.4rem;margin:0 0 .5rem;font:600 .8rem var(--mono);color:var(--mute)}
 .crumb a{text-decoration:none}.crumb a:hover{color:var(--ink);text-decoration:underline}.crumb .i{width:.9em;height:.9em}
 .pagehead{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem 1.5rem;flex-wrap:wrap;margin:0 0 1.5rem}

@@ -31,10 +31,29 @@ pub struct CurrentUser {
     pub name: Option<String>,
     /// Token forms and htmx requests must send back.
     pub csrf_token: String,
+    /// A visitor in the read-only demo (`[demo]`): may look at everything, change nothing.
+    pub demo: bool,
     pub(crate) session_hash: String,
 }
 
 impl CurrentUser {
+    /// 403 for demo visitors: screens that show real people (accounts, the audit log).
+    ///
+    /// # Errors
+    /// A ready-made 403 response.
+    pub fn not_in_demo(&self) -> Result<(), Response> {
+        if self.demo {
+            Err(page(
+                StatusCode::FORBIDDEN,
+                "Not shown in the demo",
+                "This screen lists the people who use this yasp, so the demo leaves it out. \
+                 <a href=\"/admin\">Back to the dashboard</a>.",
+            ))
+        } else {
+            Ok(())
+        }
+    }
+
     /// 403 unless the user has at least `role`.
     ///
     /// # Errors
@@ -100,12 +119,20 @@ pub(crate) async fn current_user(
     let user = users::get(&state.db, session.user_id)
         .await
         .map_err(internal)?;
+    let demo = user
+        .as_ref()
+        .is_some_and(|u| u.issuer == users::DEMO_ISSUER);
+    // turning the demo off ends demo sessions; they must never act as a real admin
+    if demo && !auth.demo {
+        return Ok(None);
+    }
     Ok(Some(CurrentUser {
         user_id: session.user_id,
         role: session.role,
         email: user.as_ref().and_then(|u| u.email.clone()),
         name: user.and_then(|u| u.name),
         csrf_token: BASE64URL_NOPAD.encode(&session.csrf_secret),
+        demo,
         session_hash: hash,
     }))
 }
@@ -160,6 +187,28 @@ fn forbidden(reason: &str) -> Response {
     )
 }
 
+/// What a demo visitor gets instead of a change.
+fn demo_refusal(headers: &HeaderMap) -> Response {
+    if headers.contains_key("x-yasp-test") {
+        // "Test now" shows this in place of a result
+        return axum::response::Html(
+            "<p class=\"testres warn\">Tests are turned off in the read-only demo. \
+             Install yasp to run checks from your own probes.</p>",
+        )
+        .into_response();
+    }
+    // back where they were, with a notice; the banner already says why
+    let back = headers
+        .get(header::REFERER)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|r| url::Url::parse(r).ok())
+        .map(|u| u.path().to_owned())
+        .filter(|p| p.starts_with("/admin") && !p.contains("//") && !p.contains('\\'))
+        .unwrap_or_else(|| "/admin".into());
+    // admin.js shows "nothing was changed" for this on any screen
+    Redirect::to(&format!("{back}?demo=readonly")).into_response()
+}
+
 /// Middleware for `/admin`: unsafe methods need same-origin evidence and the session's CSRF
 /// token. On success the [`CurrentUser`] is passed on, so handlers don't look it up again.
 pub async fn csrf_guard(State(state): State<AppState>, req: Request, next: Next) -> Response {
@@ -184,6 +233,10 @@ pub async fn csrf_guard(State(state): State<AppState>, req: Request, next: Next)
         Ok(None) => return (StatusCode::UNAUTHORIZED, "sign in first\n").into_response(),
         Err(r) => return r,
     };
+    // the demo is read-only: every change is refused, only signing out goes through
+    if user.demo && req.uri().path() != "/logout" {
+        return demo_refusal(headers);
+    }
 
     let header_token = headers
         .get("x-csrf-token")

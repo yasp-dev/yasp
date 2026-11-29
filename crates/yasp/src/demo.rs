@@ -7,7 +7,7 @@ use std::net::SocketAddr;
 use yasp_crypto::Keyring;
 use yasp_db::DatabaseConnection;
 use yasp_db::repo::components::{self, ComponentDef};
-use yasp_db::repo::incidents::{self, NewMaintenance};
+use yasp_db::repo::incidents;
 use yasp_db::repo::monitors::{self, MonitorDef};
 use yasp_db::repo::probes;
 use yasp_model::{CheckSpec, DownAs, HttpCheck, TcpCheck};
@@ -63,6 +63,320 @@ async fn history(
         let at = start_of_today - ago * DAY + hour * H;
         state::record_component_status(db, id, &eval(*status), at).await?;
         state::record_component_status(db, id, &eval(S::Operational), at + len).await?;
+    }
+    Ok(())
+}
+
+/// Something on the screens a visitor clicks through: a second page in another theme, a
+/// private page, subscribers, alert channels and an on-call rotation. All addresses are
+/// `example.com`, and the channels are switched off, so nothing is ever sent.
+async fn more_screens(db: &DatabaseConnection, keyring: &Keyring, now: i64) -> anyhow::Result<()> {
+    use yasp_db::repo::{channels, oncall, pages, subscribers, users};
+    let comps = components::list(db).await?;
+    let ids = |slugs: &[&str]| -> Vec<_> {
+        comps
+            .iter()
+            .filter(|c| slugs.contains(&c.def.slug.as_str()))
+            .map(|c| c.id)
+            .collect()
+    };
+    let main = pages::ensure_default(db, now).await?;
+
+    if pages::by_slug(db, "eu").await?.is_none() {
+        let eu = pages::create(db, "Acme Cloud EU", "eu", now).await?;
+        pages::update_basics(
+            db,
+            eu.id,
+            "Acme Cloud EU",
+            Some("Status of our services in the European region."),
+            "Europe/Berlin",
+            now,
+        )
+        .await?;
+        pages::set_theme(db, eu.id, "glass", now).await?;
+        pages::set_components(db, eu.id, &ids(&["api", "website"])).await?;
+    }
+    if pages::by_slug(db, "partners").await?.is_none() {
+        let p = pages::create(db, "Partner status", "partners", now).await?;
+        pages::update_basics(
+            db,
+            p.id,
+            "Partner status",
+            Some("A private page for partners. In this demo the password is demo."),
+            &main.timezone,
+            now,
+        )
+        .await?;
+        pages::set_theme(db, p.id, "minimal", now).await?;
+        pages::set_components(db, p.id, &ids(&["api", "network"])).await?;
+        pages::update_access(db, p.id, true, false, 0, now).await?;
+        pages::set_access(
+            db,
+            p.id,
+            &pages::Access {
+                viewers: vec!["@example.com".into()],
+                password_hash: Some(yasp_crypto::password::hash("demo")?),
+                networks: Vec::new(),
+            },
+            now,
+        )
+        .await?;
+    }
+
+    for (i, who) in ["ana", "ben", "chloe", "dev", "emma", "farid", "grace"]
+        .iter()
+        .enumerate()
+    {
+        // some follow everything, some only the API
+        let only = if i % 3 == 0 {
+            ids(&["api"])
+        } else {
+            Vec::new()
+        };
+        subscribers::import_email(
+            db,
+            main.id,
+            &format!("{who}@example.com"),
+            &only,
+            true,
+            "en",
+            now - i64::try_from(i).unwrap_or(0) * 86_400_000,
+        )
+        .await?;
+    }
+
+    if channels::list(db).await?.is_empty() {
+        // switched off: a monitor with no channels picked alerts every enabled one
+        let ops = channels::create(
+            db,
+            keyring,
+            "ops-email",
+            "Ops team email",
+            channels::ChannelConfig::Email {
+                to: vec!["ops@example.com".into()],
+            },
+            now,
+        )
+        .await?;
+        let hook = channels::create(
+            db,
+            keyring,
+            "incident-webhook",
+            "Incident tracker webhook",
+            channels::ChannelConfig::Webhook {
+                url: "https://hooks.example.com/yasp".into(),
+            },
+            now,
+        )
+        .await?;
+        for c in [ops.id, hook.id] {
+            channels::set_enabled(db, c, false).await?;
+        }
+    }
+
+    if oncall::list(db).await?.is_empty() {
+        let mut members = Vec::new();
+        for (sub, name) in [("alex", "Alex"), ("sam", "Sam"), ("jordan", "Jordan")] {
+            let u = users::record_login(
+                db,
+                &users::Login {
+                    issuer: "demo-seed".into(),
+                    subject: sub.into(),
+                    email: Some(format!("{sub}@example.com")),
+                    name: Some(name.into()),
+                    claim_role: Some(yasp_model::Role::Editor),
+                    ..Default::default()
+                },
+                now,
+            )
+            .await?;
+            members.push(u.id);
+        }
+        let today = jiff::Timestamp::from_millisecond(now)?
+            .to_zoned_datetime(jiff::tz::TimeZone::UTC)
+            .date();
+        oncall::create(
+            db,
+            oncall::RotationDef {
+                name: "Platform on-call".into(),
+                timezone: "UTC".into(),
+                handoff: oncall::Handoff {
+                    every_days: 7,
+                    at_minute: 9 * 60,
+                    start_date: today.checked_sub(jiff::Span::new().days(3))?,
+                },
+                members,
+            },
+            now,
+        )
+        .await?;
+    }
+
+    Ok(())
+}
+
+/// Resolved incidents that match the outages in the synthetic history (see [`history`]), one
+/// with a postmortem, so the history page and incident pages have something to show.
+async fn past_incidents(db: &DatabaseConnection, now: i64) -> anyhow::Result<()> {
+    use yasp_db::repo::incidents::{NewIncident, NewUpdate, Source};
+    use yasp_model::{ComponentStatus as S, Impact, IncidentStatus};
+    const DAY: i64 = 86_400_000;
+    const MIN: i64 = 60_000;
+    if !incidents::between(db, now - 90 * DAY, now)
+        .await?
+        .iter()
+        .all(|i| i.kind == yasp_model::IncidentKind::Maintenance)
+    {
+        return Ok(());
+    }
+    let comps = components::list(db).await?;
+    let id = |slug: &str| comps.iter().find(|c| c.def.slug == slug).map(|c| c.id);
+    let start_of_today = now - now.rem_euclid(DAY);
+    /// One incident: when, what, which components, and its updates as (minutes after the
+    /// start, status, text). The first update opens it.
+    struct Past {
+        start: i64,
+        title: &'static str,
+        impact: Impact,
+        affected: Vec<(&'static str, S)>,
+        steps: Vec<(i64, &'static str, &'static str)>,
+    }
+    let past = |(start, title, impact, affected, steps)| Past {
+        start,
+        title,
+        impact,
+        affected,
+        steps,
+    };
+    let api_errors = past((
+        start_of_today - 12 * DAY + 14 * 60 * MIN,
+        "API errors and a slow website",
+        Impact::Major,
+        vec![
+            ("api", S::PartialOutage),
+            ("website", S::DegradedPerformance),
+        ],
+        vec![
+            (
+                0,
+                "investigating",
+                "About a third of API requests are failing with 503 errors, and the website is loading slowly. We're investigating.",
+            ),
+            (
+                25,
+                "identified",
+                "A database migration locked a table the API reads on every request. We've stopped the migration.",
+            ),
+            (
+                70,
+                "monitoring",
+                "Error rates are back to normal. We're watching the API while the migration is rescheduled.",
+            ),
+            (
+                120,
+                "resolved",
+                "Everything has been normal for 50 minutes. A postmortem follows.",
+            ),
+        ],
+    ));
+    let network = past((
+        start_of_today - 47 * DAY + 11 * 60 * MIN,
+        "Network outage in one region",
+        Impact::Critical,
+        vec![("network", S::MajorOutage)],
+        vec![
+            (
+                0,
+                "investigating",
+                "Requests through our edge in one region are timing out. Traffic elsewhere is unaffected.",
+            ),
+            (
+                18,
+                "identified",
+                "Our network provider has a fibre cut near the data centre. We're moving traffic to another region.",
+            ),
+            (
+                40,
+                "resolved",
+                "Traffic is flowing through the other region and the provider has repaired the link.",
+            ),
+        ],
+    ));
+    let mut first = None;
+    for Past {
+        start,
+        title,
+        impact,
+        affected,
+        steps,
+    } in [api_errors, network]
+    {
+        let affected: Vec<_> = affected
+            .into_iter()
+            .filter_map(|(slug, st)| id(slug).map(|c| (c, Some(st))))
+            .collect();
+        let Some(((_, _, opening), rest)) = steps.split_first() else {
+            continue;
+        };
+        let inc = incidents::create_incident(
+            db,
+            NewIncident {
+                title: title.into(),
+                impact,
+                status: IncidentStatus::Investigating,
+                body_md: (*opening).into(),
+                components: affected.clone(),
+                publish: true,
+                notify: false,
+                started_at: Some(start),
+                created_by: None,
+                source: Source::Manual,
+            },
+            start,
+        )
+        .await?;
+        for (after, status, text) in rest {
+            let resolved = *status == "resolved";
+            incidents::add_update(
+                db,
+                inc.id,
+                NewUpdate {
+                    status: (*status).into(),
+                    body_md: (*text).into(),
+                    components: if resolved {
+                        affected
+                            .iter()
+                            .map(|(c, _)| (*c, Some(S::Operational)))
+                            .collect()
+                    } else {
+                        Vec::new()
+                    },
+                    notify: false,
+                    created_by: None,
+                },
+                start + after * MIN,
+            )
+            .await?;
+        }
+        first.get_or_insert((inc.id, start));
+    }
+    if let Some((incident, start)) = first {
+        yasp_db::repo::postmortems::save(
+            db,
+            incident,
+            "## What happened\n\nA schema migration on the primary database took a lock on the \
+             `accounts` table, which the API reads on every request. Requests queued behind the \
+             lock until they timed out, and about a third of them failed for 70 minutes.\n\n\
+             ## Why it wasn't caught\n\nThe migration ran in seconds on staging, which has a \
+             fraction of production's rows. Nothing checked how long it would hold the lock.\n\n\
+             ## What we're changing\n\n- Migrations now run with a lock timeout and retry \
+             instead of waiting.\n- Large tables are migrated in batches, outside peak hours.\n\
+             - An alert fires when API error rates pass 5% for two minutes, not ten.",
+            true,
+            None,
+            start + 2 * DAY,
+        )
+        .await?;
     }
     Ok(())
 }
@@ -252,31 +566,39 @@ pub async fn seed(
         components::set_monitors(db, c.id, &links).await?;
         history(db, c.id, slug, now).await?;
     }
-    if incidents::open(db).await?.is_empty() {
+    // a weekly window rather than a one-off, so there's always one coming up
+    if yasp_db::repo::schedules::list(db).await?.is_empty() {
+        use yasp_db::repo::schedules::{self, Repeat, Rule, ScheduleDef};
         let network = components::list(db)
             .await?
             .into_iter()
             .find(|c| c.def.slug == "network")
             .map(|c| c.id);
-        incidents::schedule_maintenance(
+        schedules::create(
             db,
-            NewMaintenance {
-                title: "Load balancer upgrade".into(),
-                body_md:
-                    "We're upgrading the load balancers. Expect a few seconds of failed requests."
+            ScheduleDef {
+                title: "Weekly network maintenance".into(),
+                message: Some(
+                    "Routine updates to the load balancers. Expect a few seconds of failed requests."
                         .into(),
-                scheduled_start: now + 2 * 86_400_000,
-                scheduled_end: now + 2 * 86_400_000 + 3_600_000,
+                ),
+                timezone: "UTC".into(),
+                rule: Rule {
+                    repeat: Repeat::Week { days: vec![7] },
+                    start_minute: 2 * 60,
+                    duration_min: 60,
+                },
                 components: network.into_iter().collect(),
-                auto_start: true,
-                auto_complete: true,
+                lead_days: 7,
                 notify: false,
-                created_by: None,
+                enabled: true,
             },
             now,
         )
         .await?;
     }
+    past_incidents(db, now).await?;
+    more_screens(db, keyring, now).await?;
     // a group on the page, and templates for the composer
     let page = yasp_db::repo::pages::ensure_default(db, now).await?;
     if yasp_db::repo::groups::list(db, page.id).await?.is_empty() {

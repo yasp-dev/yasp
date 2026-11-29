@@ -1084,11 +1084,18 @@ async fn load_detail(
             },
         })
         .collect();
+    // demo visitors see where pushes go, not a token that would let them change the page
+    let push_token = if !editor || !m.def.kind.is_push() {
+        String::new()
+    } else if user.demo {
+        "token-hidden-in-the-demo".to_owned()
+    } else {
+        monitors::heartbeat_token(&st.db, &st.keyring, id).await?
+    };
     let alerts_url = if m.def.kind == MonitorKind::Alerts && editor {
         Some(format!(
-            "{}/hooks/alerts/{}",
+            "{}/hooks/alerts/{push_token}",
             st.probe_api.base_url,
-            monitors::heartbeat_token(&st.db, &st.keyring, id).await?
         ))
     } else {
         None
@@ -1103,11 +1110,7 @@ async fn load_detail(
         Vec::new()
     };
     let heartbeat_url = if m.def.kind == MonitorKind::Heartbeat && editor {
-        Some(format!(
-            "{}/hb/{}",
-            st.probe_api.base_url,
-            monitors::heartbeat_token(&st.db, &st.keyring, id).await?
-        ))
+        Some(format!("{}/hb/{push_token}", st.probe_api.base_url,))
     } else {
         None
     };

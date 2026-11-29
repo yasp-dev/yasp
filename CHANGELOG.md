@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-29
+
+### Added
+- **Read-only demo mode** for public demo installs: with `[demo] enabled = true`, the sign-in page offers "Explore the demo dashboard". Visitors share a demo account that can open every screen, but every change is refused (they're sent back with a notice) and "Test now" runs nothing. The Users screen and audit log are left out, push tokens are hidden, and status pages show a demo bar and take no subscriptions or access-link emails. Turning the demo off signs demo visitors out. See [docs/demo.md](docs/demo.md).
+- A `demo` workflow installs each release on a demo server: the server downloads and checks it, restarts yasp and rolls back if it doesn't become ready (`deploy/demo/yasp-demo-deploy`, a forced command for a key that can do nothing else).
+- `yasp demo-seed` fills every dashboard screen: two resolved incidents that match the sample history (one with a postmortem), a weekly maintenance window instead of a one-off, a second page in another theme, a private page, subscribers, alert channels (switched off) and an on-call rotation, all at `example.com`.
+
+### Fixed
+- The setup commands and docs point at the `yasp-dev` organization's images and releases.
+
+### Security
+- curve25519-dalek 5.1.0, for RUSTSEC-2026-0620 (a scalar multiplication bug in its AVX-512 backend), through the OpenID Connect client.
+
 ## [0.1.0] - 2026-11-29
 
 ### Added
@@ -146,5 +159,6 @@ All notable changes to this project are documented here. The format follows
 - The status page uses spacing instead of rules between components and groups, and the colour key moved below the list.
 - Bar and chart tooltips are one shared popover that stays put while the page scrolls and glides between bars.
 
-[Unreleased]: https://github.com/yasp-dev/yasp/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/yasp-dev/yasp/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/yasp-dev/yasp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/yasp-dev/yasp/releases/tag/v0.1.0

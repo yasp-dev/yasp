@@ -1,0 +1,100 @@
+#!/bin/sh
+# Installs a yasp release on a demo server, for the `demo` workflow. Its SSH key is limited
+# to this script with a forced command in the deploy user's authorized_keys:
+#
+#   command="/usr/local/sbin/yasp-demo-deploy",restrict ssh-ed25519 AAAA… yasp demo deploy
+#
+# so the key can only name a release (`ssh deploy@host v1.2.3`). The script then, as root:
+# downloads that release's yasp binary from GitHub, checks it against the release's
+# SHA256SUMS, swaps it in, restarts the service, and waits for /readyz. If the new version
+# doesn't come up it puts the previous binary back. Migrations only go forward, so a
+# rollback runs the old binary on the newer schema; check the logs if that happens.
+#
+# Settings, all optional, in /etc/yasp/deploy.env:
+#   YASP_REPO=yasp-dev/yasp
+#   YASP_SERVICE=yasp
+#   YASP_READY_URL=http://127.0.0.1:8080/readyz
+set -eu
+
+version="${1:-${SSH_ORIGINAL_COMMAND:-}}"
+if ! printf '%s' "$version" | grep -Eqx 'v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}'; then
+    echo "usage: yasp-demo-deploy v1.2.3 (a release tag; pre-releases aren't deployed)" >&2
+    exit 2
+fi
+# the deploy user may run exactly this script as root (see docs/demo.md)
+if [ "$(id -u)" -ne 0 ]; then
+    exec sudo -n /usr/local/sbin/yasp-demo-deploy "$version"
+fi
+
+YASP_REPO=yasp-dev/yasp
+YASP_SERVICE=yasp
+YASP_READY_URL=http://127.0.0.1:8080/readyz
+[ -r /etc/yasp/deploy.env ] && . /etc/yasp/deploy.env
+
+case "$(uname -m)" in
+    x86_64 | amd64) arch=x86_64 ;;
+    aarch64 | arm64) arch=aarch64 ;;
+    *) echo "unsupported architecture $(uname -m)" >&2; exit 1 ;;
+esac
+file="yasp-$arch-unknown-linux-musl"
+base="https://github.com/$YASP_REPO/releases/download/$version"
+bin=/usr/local/bin/yasp
+
+# one deploy at a time
+exec 9>/run/yasp-demo-deploy.lock
+flock -n 9 || { echo "another deploy is running" >&2; exit 1; }
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+echo "downloading $file $version"
+curl -fsSL --proto '=https' --retry 3 -o "$tmp/$file" "$base/$file"
+curl -fsSL --proto '=https' --retry 3 -o "$tmp/SHA256SUMS" "$base/SHA256SUMS"
+(cd "$tmp" && grep -E "^[0-9a-f]{64}  $file\$" SHA256SUMS | sha256sum -c --quiet -) || {
+    echo "$file doesn't match the release's SHA256SUMS; not installing it" >&2
+    exit 1
+}
+chmod 755 "$tmp/$file"
+new="$("$tmp/$file" --version)"
+want="yasp ${version#v}"
+if [ "$new" != "$want" ]; then
+    echo "the download says it is \"$new\", expected \"$want\"" >&2
+    exit 1
+fi
+if [ -x "$bin" ] && [ "$("$bin" --version 2>/dev/null)" = "$want" ]; then
+    echo "$want is already installed"
+    exit 0
+fi
+
+ready() {
+    i=0
+    while [ "$i" -lt 30 ]; do
+        if curl -fs -o /dev/null --max-time 3 "$YASP_READY_URL"; then
+            return 0
+        fi
+        i=$((i + 1))
+        sleep 2
+    done
+    return 1
+}
+
+[ -x "$bin" ] && cp -p "$bin" "$bin.previous"
+install -m 755 "$tmp/$file" "$bin.new"
+mv -f "$bin.new" "$bin"
+systemctl restart "$YASP_SERVICE"
+if ready; then
+    echo "$want is running"
+    exit 0
+fi
+
+echo "$want didn't become ready; the last log lines:" >&2
+journalctl -u "$YASP_SERVICE" -n 30 --no-pager >&2 || true
+if [ -x "$bin.previous" ]; then
+    mv -f "$bin.previous" "$bin"
+    systemctl restart "$YASP_SERVICE"
+    if ready; then
+        echo "put back $("$bin" --version); it is running" >&2
+    else
+        echo "the previous version didn't come back either" >&2
+    fi
+fi
+exit 1

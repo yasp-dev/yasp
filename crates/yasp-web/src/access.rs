@@ -288,7 +288,8 @@ async fn send_link(State(st): State<AppState>, req: Request) -> Response {
     };
     let root = crate::public::current().map(|c| c.root).unwrap_or_default();
     let headers = req.headers().clone();
-    if !page.private || !same_site(&headers) {
+    // a demo install sends no email: visitors could otherwise mail any address
+    if !page.private || !same_site(&headers) || crate::public::current().is_some_and(|c| c.demo) {
         return crate::public_not_found();
     }
     let ip = client_ip(&st, &req);

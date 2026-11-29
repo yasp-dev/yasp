@@ -83,6 +83,7 @@ async fn harness() -> H {
         keyring: kr.clone(),
         lifetimes: Lifetimes::default(),
         email_login: false,
+        demo: false,
     })
     .unwrap();
     let (tx, rx) = watch::channel(true);

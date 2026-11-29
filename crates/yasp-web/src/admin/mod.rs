@@ -82,6 +82,8 @@ pub(crate) struct Nav {
     v: &'static str,
     /// First letter of the user's name or email, for the avatar.
     initial: char,
+    /// A visitor in the read-only demo: a banner, and no screens that list people.
+    demo: bool,
 }
 
 impl Nav {
@@ -127,6 +129,7 @@ impl Nav {
                 .or(user.email.as_deref())
                 .and_then(|s| s.chars().find(|c| c.is_alphanumeric()))
                 .unwrap_or('?'),
+            demo: user.demo,
         }
     }
 }

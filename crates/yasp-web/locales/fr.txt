@@ -168,3 +168,5 @@ This status page is private = Cette page d'état est privée
 Time range = Période
 Too many attempts. Try again later. = Trop de tentatives. Réessayez plus tard.
 Work here? = Vous travaillez ici ?
+A live demo of yasp, the self-hosted status page. = Une démo en direct de yasp, la page de statut auto-hébergée.
+Explore the dashboard = Découvrir le tableau de bord

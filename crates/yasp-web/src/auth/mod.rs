@@ -37,6 +37,8 @@ pub struct Auth {
     pub(crate) saml: Option<saml::Saml>,
     /// Sign-in with links sent by email (invited people and bootstrap admins).
     pub(crate) email: bool,
+    /// Read-only demo sign-in for anyone (`[demo]`).
+    pub(crate) demo: bool,
     pub(crate) roles: RoleMapping,
     pub(crate) keyring: Keyring,
     pub(crate) origin: String,
@@ -76,6 +78,8 @@ pub struct AuthSettings {
     pub saml: Option<SamlSettings>,
     /// Sign-in with links sent by email.
     pub email_login: bool,
+    /// A public read-only demo: anyone can sign in as the shared demo account.
+    pub demo: bool,
     /// Role mapping for OIDC sign-ins.
     pub roles: RoleMapping,
     /// Keyring (login cookies are sealed with it).
@@ -108,15 +112,16 @@ impl Auth {
             .map(|cfg| saml::Saml::new(&base_url, cfg))
             .transpose()
             .map_err(OidcError::Config)?;
-        if oidc.is_none() && saml.is_none() && !s.email_login {
+        if oidc.is_none() && saml.is_none() && !s.email_login && !s.demo {
             return Err(OidcError::Config(
-                "configure [oidc], [saml] or [email_login] sign-in".into(),
+                "configure [oidc], [saml], [email_login] or [demo] sign-in".into(),
             ));
         }
         Ok(Arc::new(Self {
             oidc,
             saml,
             email: s.email_login,
+            demo: s.demo,
             roles: s.roles,
             keyring: s.keyring,
             origin: base.origin().ascii_serialization(),

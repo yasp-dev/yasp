@@ -1,0 +1,88 @@
+# Deploys each release to the public demo once the release workflow has published it, or a
+# chosen release on demand. Only in the main repository, never for forks or pull requests.
+#
+# The workflow only names the release: the server downloads it from GitHub, checks it
+# against SHA256SUMS, swaps it in and rolls back if it doesn't come up
+# (deploy/demo/yasp-demo-deploy). Its SSH key is limited to that one command.
+#
+# Settings, in the repository's `demo` environment:
+#   secrets DEMO_SSH_KEY     the deploy key (private, OpenSSH format)
+#           DEMO_KNOWN_HOSTS the server's host key line(s), from `ssh-keyscan -t ed25519 host`
+#   vars    DEMO_HOST        user@host to connect to
+#           DEMO_URL         the demo's public address, checked after the deploy
+# Setup: docs/demo.md.
+name: demo
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release to deploy (v1.2.3)
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: demo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # a finished release of a final version (no -rc), or a manual run
+    if: >-
+      github.repository == 'yasp-dev/yasp' && (
+        github.event_name == 'workflow_dispatch' || (
+          github.event.workflow_run.conclusion == 'success' &&
+          github.event.workflow_run.event == 'push' &&
+          !contains(github.event.workflow_run.head_branch, '-')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: demo
+      url: ${{ vars.DEMO_URL }}
+    steps:
+      - name: Which release
+        id: v
+        env:
+          MANUAL: ${{ inputs.version }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          v="${MANUAL:-$TAG}"
+          if ! printf '%s' "$v" | grep -Eqx 'v[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,4}'; then
+            echo "::error::$v is not a release tag (v1.2.3)"; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy
+        env:
+          KEY: ${{ secrets.DEMO_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEMO_KNOWN_HOSTS }}
+          HOST: ${{ vars.DEMO_HOST }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          if [ -z "$KEY" ] || [ -z "$KNOWN_HOSTS" ] || [ -z "$HOST" ]; then
+            echo "::error::set DEMO_SSH_KEY, DEMO_KNOWN_HOSTS and DEMO_HOST in the demo environment"; exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/demo
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/demo ~/.ssh/known_hosts
+          ssh -i ~/.ssh/demo -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o BatchMode=yes -o ConnectTimeout=20 "$HOST" "$VERSION"
+
+      - name: The demo answers
+        if: vars.DEMO_URL != ''
+        env:
+          URL: ${{ vars.DEMO_URL }}
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS -o /dev/null --max-time 10 "${URL%/}/readyz"; then echo "$URL is up"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::$URL/readyz didn't answer"; exit 1
+
+      - name: Forget the key
+        if: always()
+        run: rm -f ~/.ssh/demo

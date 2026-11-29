@@ -51,6 +51,7 @@ checksum = "3019c0b8d883a8a17df3129e417ef463c087807d245e8881a31d583dee1c0519"
 dependencies = [
  "cfg-if",
  "const-random",
+ "getrandom 0.3.4",
  "getrandom 0.4.3",
  "once_cell",
  "version_check",
@@ -1172,9 +1173,9 @@ dependencies = [
 
 [[package]]
 name = "curve25519-dalek"
-version = "5.0.0"
+version = "5.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b5eed333089e2e1c1ac8c6c0398e5e2497b4c9926ca6d0365ed1e099afa5bc23"
+checksum = "94c1aa5a9b7626ed65ac0cf5ea9d4f1547af89017fbac20bd4de40022fff516f"
 dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
@@ -5221,7 +5222,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.4.3",
+ "getrandom 0.3.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
@@ -6163,7 +6164,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "axum",
  "chrono",
@@ -6193,7 +6194,7 @@ dependencies = [
 
 [[package]]
 name = "yasp"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -6238,7 +6239,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-checks"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "axum",
  "hickory-resolver",
@@ -6259,7 +6260,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-crypto"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -6276,7 +6277,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-db"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "data-encoding",
@@ -6300,7 +6301,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-engine"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "uuid",
@@ -6309,7 +6310,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-model"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -6320,7 +6321,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-notify"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aes-gcm",
  "ammonia",
@@ -6350,7 +6351,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-probe"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",
@@ -6372,7 +6373,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-proto"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -6382,7 +6383,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-web"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ammonia",
  "askama",

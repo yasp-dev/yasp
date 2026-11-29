@@ -101,6 +101,8 @@ pub(crate) struct Layout {
     /// The page's header and footer HTML, sanitised.
     pub(crate) header_html: Option<String>,
     pub(crate) footer_html: Option<String>,
+    /// A demo install: show the "this is a demo" bar.
+    pub(crate) demo: bool,
 }
 
 /// Admin-written header or footer HTML, cleaned: text, links, lists, images and simple
@@ -208,6 +210,7 @@ pub(crate) fn layout(page: &Page, now: UnixMs) -> Layout {
             .unwrap_or_default(),
         header_html: page.header_html.as_deref().map(clean_custom_html),
         footer_html: page.footer_html.as_deref().map(clean_custom_html),
+        demo: current().is_some_and(|c| c.demo),
     }
 }
 
@@ -369,6 +372,8 @@ pub(crate) fn not_found() -> Response {
 pub(crate) struct PageCtx {
     pub(crate) page: Page,
     pub(crate) root: String,
+    /// A public read-only demo install (`[demo]`): a banner, and no subscriptions.
+    pub(crate) demo: bool,
 }
 
 tokio::task_local! {
@@ -412,10 +417,15 @@ pub(crate) async fn with_page(
                 })
                 .to_ascii_lowercase()
         });
-    let ctx = match resolve(&st, host.as_deref(), &path).await {
+    let mut ctx = match resolve(&st, host.as_deref(), &path).await {
         Ok(c) => c,
         Err(r) => return r,
     };
+    if st.auth.as_ref().is_some_and(|a| a.demo) {
+        // visitors could otherwise make the demo email or call any address they like
+        ctx.demo = true;
+        ctx.page.allow_subscribe = false;
+    }
     // the page's language, or the visitor's when the page is set to `auto`
     let auto = ctx.page.language == "auto";
     let lang = if auto {
@@ -464,6 +474,7 @@ async fn resolve(st: &AppState, host: Option<&str>, path: &str) -> Result<PageCt
         return Ok(PageCtx {
             page,
             root: String::new(),
+            demo: false,
         });
     }
     if let Some(rest) = path.strip_prefix("/p/") {
@@ -472,6 +483,7 @@ async fn resolve(st: &AppState, host: Option<&str>, path: &str) -> Result<PageCt
             Some(page) => Ok(PageCtx {
                 root: format!("/p/{}", page.slug),
                 page,
+                demo: false,
             }),
             None => Err(not_found()),
         };
@@ -481,6 +493,7 @@ async fn resolve(st: &AppState, host: Option<&str>, path: &str) -> Result<PageCt
             .await
             .map_err(err)?,
         root: String::new(),
+        demo: false,
     })
 }
 

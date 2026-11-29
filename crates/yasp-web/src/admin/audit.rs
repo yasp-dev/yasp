@@ -419,7 +419,7 @@ async fn list(
     user: CurrentUser,
     Query(q): Query<AuditQuery>,
 ) -> Response {
-    if let Err(r) = user.require(Role::Admin) {
+    if let Err(r) = user.require(Role::Admin).and_then(|()| user.not_in_demo()) {
         return r;
     }
     match build(&st, &q, 50).await {
@@ -453,7 +453,7 @@ async fn export(
     user: CurrentUser,
     Query(q): Query<AuditQuery>,
 ) -> Response {
-    if let Err(r) = user.require(Role::Admin) {
+    if let Err(r) = user.require(Role::Admin).and_then(|()| user.not_in_demo()) {
         return r;
     }
     match build(&st, &q, 100_000).await {
