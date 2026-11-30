@@ -269,6 +269,15 @@ cargo test -p yasp-web --features saml --test saml             # SAML (needs lib
 CI runs `cargo fmt --check`, `cargo clippy -D warnings`, the tests on SQLite and Postgres 15
 and 17, a SAML build, and `cargo deny`. See [CONTRIBUTING.md](CONTRIBUTING.md) to contribute.
 
+## History
+
+yasp started as an internal tool at my company, where we still use it to monitor our own
+services, and I open-sourced it in November 2026. The
+core (the monitoring engine, the database layer and the probe protocol) was written by hand.
+Many features added since, along with the docs and the website, were built with an AI coding
+assistant (Claude Code), then reviewed and tested before release. The public history starts at
+the open-source release.
+
 ## Licence
 
 [Apache-2.0](LICENSE).
