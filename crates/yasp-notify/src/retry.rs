@@ -1,4 +1,4 @@
-//! Retry schedule (plan §4.3): `30 s × 2^(attempt−1)` with ±20 % jitter, for at most 8 attempts
+//! Retry schedule: `30 s × 2^(attempt−1)` with ±20 % jitter, for at most 8 attempts
 //! or 24 h, whichever comes first. The longest wait is 32 min before the 8th attempt. Server
 //! `Retry-After` hints are honoured, capped at 1 h.
 

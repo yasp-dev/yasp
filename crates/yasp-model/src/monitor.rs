@@ -46,7 +46,7 @@ impl MonitorKind {
     }
 }
 
-/// How often and how patiently a probe runs a check (plan §7.1).
+/// How often and how patiently a probe runs a check.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Schedule {
     /// Seconds between runs.
@@ -127,7 +127,7 @@ impl Schedule {
     }
 }
 
-/// Damping thresholds: how many consecutive outcomes it takes to change state (plan §7.2).
+/// Damping thresholds: how many consecutive outcomes it takes to change state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Thresholds {
     /// Consecutive `down` outcomes to go down.
@@ -175,7 +175,7 @@ impl Thresholds {
     }
 }
 
-/// How many reporting probes must agree before a monitor changes state (plan §7.3).
+/// How many reporting probes must agree before a monitor changes state.
 ///
 /// String form: `majority`, `any`, `all`, or `n:<k>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]

@@ -555,13 +555,13 @@ async fn saml_acs(State(state): State<AppState>, axum::Form(f): axum::Form<AcsFo
     let Some(relay) = f.relay_state.filter(|r| r.len() <= 80) else {
         return fail("Sign-ins must start at yasp.");
     };
-    let fresh = relay
+    let expires = relay
         .split_once('.')
         .and_then(|(_, exp)| exp.parse::<i64>().ok())
-        .is_some_and(|exp| exp > yasp_db::now_ms());
-    if !fresh {
+        .filter(|exp| *exp > yasp_db::now_ms());
+    let Some(expires) = expires else {
         return fail("This sign-in attempt expired.");
-    }
+    };
     let id = saml_request_id(&auth, &relay);
     let v = match saml.finish(&f.saml_response, &id) {
         Ok(v) => v,
@@ -570,6 +570,17 @@ async fn saml_acs(State(state): State<AppState>, axum::Form(f): axum::Form<AcsFo
             return fail("yasp couldn't verify the identity provider's response.");
         }
     };
+    // each attempt signs in once: a captured response can't be posted again while its
+    // attempt is still fresh (claimed only after it verified, so junk can't burn it)
+    let key = format!("saml:{}", yasp_crypto::token::sha256_hex(relay.as_bytes()));
+    match yasp_db::repo::used_once::claim(&state.db, &key, expires).await {
+        Ok(true) => {}
+        Ok(false) => {
+            tracing::warn!("SAML response replayed");
+            return fail("This sign-in response was already used.");
+        }
+        Err(e) => return internal(e),
+    }
     complete_login(
         &state,
         &auth,
@@ -819,7 +830,12 @@ async fn email_send(
         return axum::response::Html(choice_page(&auth, &back, None)).into_response();
     }
     let now = yasp_db::now_ms();
-    if !crate::client::allow(&format!("signin-mail:{ip}"), 10, 3_600_000, now) {
+    if !crate::client::allow(
+        &format!("signin-mail:{}", crate::client::rate_key(&ip)),
+        10,
+        3_600_000,
+        now,
+    ) {
         return page(
             StatusCode::TOO_MANY_REQUESTS,
             "Too many attempts",

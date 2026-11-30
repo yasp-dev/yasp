@@ -1,6 +1,6 @@
 //! The OpenID Connect relying party: discovery (cached, lazily, so an IdP outage never
 //! stops yasp from starting), Authorization Code + PKCE, and ID-token verification with an
-//! algorithm allowlist (plan §9.1).
+//! algorithm allowlist.
 
 use std::time::{Duration, Instant};
 

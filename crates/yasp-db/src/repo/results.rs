@@ -156,6 +156,25 @@ pub async fn after<C: ConnectionTrait>(
         .collect()
 }
 
+/// The results with these ids that exist now, oldest first. The engine uses it to pick up
+/// rows that committed after rows with higher ids (see `engine_task`).
+///
+/// # Errors
+/// Database errors or corrupt rows.
+pub async fn by_ids<C: ConnectionTrait>(db: &C, ids: &[i64]) -> Result<Vec<StoredResult>> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    check_results::Entity::find()
+        .filter(check_results::Column::Id.is_in(ids.iter().copied()))
+        .order_by_asc(check_results::Column::Id)
+        .all(db)
+        .await?
+        .into_iter()
+        .map(decode)
+        .collect()
+}
+
 /// The highest result id, or 0.
 ///
 /// # Errors

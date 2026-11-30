@@ -337,7 +337,7 @@ pub async fn of_monitor<C: ConnectionTrait>(
         .collect())
 }
 
-/// Everything besides monitors that decides a component's status (plan §7.4).
+/// Everything besides monitors that decides a component's status.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Context {
     /// Active manual override.
@@ -412,7 +412,7 @@ pub async fn context<C: ConnectionTrait>(db: &C, id: ComponentId, now: UnixMs) -
 
 // -------------------------------------------------------------------- overrides ---
 
-/// A status an editor set by hand (plan §7.6). It wins over incidents, maintenance and
+/// A status an editor set by hand. It wins over incidents, maintenance and
 /// monitors until it expires or is cleared.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Override {

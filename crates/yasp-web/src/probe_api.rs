@@ -1,4 +1,4 @@
-//! The probe API, `/probe/v1/*` (plan §3).
+//! The probe API, `/probe/v1/*`.
 //!
 //! Every response carries `yasp-server-time` for the probe's clock estimate. Requests must
 //! name a supported protocol version or get 426 with the supported range. All endpoints

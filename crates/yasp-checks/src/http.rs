@@ -1,4 +1,4 @@
-//! HTTP(S) checks (plan §5, A17): a fresh connection and fresh DNS every run, the network
+//! HTTP(S) checks: a fresh connection and fresh DNS every run, the network
 //! policy on every address and redirect hop, and no proxy (a proxy would resolve names
 //! itself and bypass the policy).
 

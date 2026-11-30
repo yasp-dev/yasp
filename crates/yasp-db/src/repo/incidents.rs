@@ -1,4 +1,4 @@
-//! Incidents and maintenance windows (one table, plan §6) with their timeline of updates.
+//! Incidents and maintenance windows (one table) with their timeline of updates.
 //!
 //! Every public change appends an outbox event in the same transaction. The event payload
 //! is a rendered snapshot (title, status, impact, body, component names), so later edits

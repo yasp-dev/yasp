@@ -1,4 +1,4 @@
-//! Mapping IdP claims to yasp roles (plan §9.2, §9.3). Pure, so every rule is unit-tested.
+//! Mapping IdP claims to yasp roles. Pure, so every rule is unit-tested.
 
 use std::collections::BTreeMap;
 

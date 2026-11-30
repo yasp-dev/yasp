@@ -89,3 +89,15 @@ async fn concurrent_acquire_has_one_winner() {
     assert_eq!(winners, 1);
     t.cleanup().await;
 }
+
+#[tokio::test]
+async fn leases_run_on_the_database_clock() {
+    let t = TestDb::new().await;
+    migrate::run(&t.db).await.unwrap();
+    // on Postgres this is the server's time; either way it's close to ours here
+    let clock = lease::clock(&t.db).await.unwrap();
+    assert!((clock - yasp_db::now_ms()).abs() < 60_000, "{clock}");
+    assert!(lease::try_acquire(&t.db, "engine", "a", TTL).await.unwrap());
+    assert!(!lease::try_acquire(&t.db, "engine", "b", TTL).await.unwrap());
+    t.cleanup().await;
+}

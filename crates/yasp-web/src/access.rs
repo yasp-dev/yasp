@@ -305,7 +305,12 @@ async fn send_link(State(st): State<AppState>, req: Request) -> Response {
         return html(StatusCode::UNPROCESSABLE_ENTITY, &t);
     }
     let now = yasp_db::now_ms();
-    if !crate::client::allow(&format!("access-mail:{ip}"), 10, 3_600_000, now) {
+    if !crate::client::allow(
+        &format!("access-mail:{}", crate::client::rate_key(&ip)),
+        10,
+        3_600_000,
+        now,
+    ) {
         t.error = Some(crate::i18n::t("Too many attempts. Try again later."));
         return html(StatusCode::TOO_MANY_REQUESTS, &t);
     }
@@ -451,7 +456,12 @@ async fn password(State(st): State<AppState>, req: Request) -> Response {
     };
     let back = safe_back(&root, form.get("return_to"));
     let now = yasp_db::now_ms();
-    if !crate::client::allow(&format!("access-pw:{ip}"), 10, 15 * 60_000, now) {
+    if !crate::client::allow(
+        &format!("access-pw:{}", crate::client::rate_key(&ip)),
+        10,
+        15 * 60_000,
+        now,
+    ) {
         let mut t = tpl(&st, &page, &headers, "form", back).await;
         t.error = Some(crate::i18n::t("Too many attempts. Try again later."));
         return html(StatusCode::TOO_MANY_REQUESTS, &t);

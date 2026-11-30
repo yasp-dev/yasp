@@ -1,4 +1,4 @@
-//! The dashboard (`/admin`, plan §11). Server-rendered askama pages whose forms work without
+//! The dashboard (`/admin`). Server-rendered askama pages whose forms work without
 //! JavaScript: they POST with the CSRF token, then redirect.
 //!
 //! Roles: viewers read everything; editors manage incidents, maintenance, monitors and
@@ -82,7 +82,8 @@ pub(crate) struct Nav {
     v: &'static str,
     /// First letter of the user's name or email, for the avatar.
     initial: char,
-    /// A visitor in the read-only demo: a banner, and no screens that list people.
+    /// A visitor in the read-only demo: a banner, and no screens that list people or show
+    /// where messages go.
     demo: bool,
 }
 

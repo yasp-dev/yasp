@@ -1,4 +1,4 @@
-//! Private status pages (plan §8.5). A visitor gets in by any one of:
+//! Private status pages. A visitor gets in by any one of:
 //!
 //! - visiting from one of the page's allowed networks;
 //! - a page sign-in (a viewer's email link, or the page password; see [`crate::access`]);
@@ -70,7 +70,11 @@ pub(crate) async fn guard(State(st): State<AppState>, req: Request, next: Next) 
             "Sign-in isn't configured on this server, so nobody can see it.",
         );
     };
-    match crate::auth::session::current_user(&st, auth, req.headers()).await {
+    // a demo visitor is nobody in particular: private pages treat them as signed out
+    let signed_in = crate::auth::session::current_user(&st, auth, req.headers())
+        .await
+        .map(|u| u.filter(|u| !u.demo));
+    match signed_in {
         Ok(Some(user)) => {
             // a page limited to some groups: admins, and members of one of them
             if !page.allowed_groups.is_empty() && user.role != yasp_model::Role::Admin {

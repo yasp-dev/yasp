@@ -247,7 +247,7 @@ pub struct Assignment {
     pub schedule: Schedule,
 }
 
-/// Outbound connection policy for a probe (plan §9.6).
+/// Outbound connection policy for a probe.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NetworkPolicy {
     /// Refuse loopback, private, link-local, CGNAT, ULA, multicast and unspecified

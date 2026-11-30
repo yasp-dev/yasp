@@ -20,6 +20,7 @@ mod m20261129_000013_component_audience;
 mod m20261129_000014_oncall;
 mod m20261129_000015_access_metrics;
 mod m20261129_000016_probe_tests;
+mod m20261130_000017_used_once;
 
 pub(crate) use m20261128_000001_meta::LeaderLease;
 pub use m20261128_000002_core::TABLES as CORE_TABLES;
@@ -37,6 +38,7 @@ pub fn all_tables() -> impl Iterator<Item = &'static str> {
         .chain(m20261129_000014_oncall::TABLES)
         .chain(m20261129_000015_access_metrics::TABLES)
         .chain(m20261129_000016_probe_tests::TABLES)
+        .chain(m20261130_000017_used_once::TABLES)
         .copied()
 }
 
@@ -64,6 +66,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261129_000014_oncall::Migration),
             Box::new(m20261129_000015_access_metrics::Migration),
             Box::new(m20261129_000016_probe_tests::Migration),
+            Box::new(m20261130_000017_used_once::Migration),
         ]
     }
 

@@ -1324,3 +1324,39 @@ async fn alerting_on_degraded_is_a_dashboard_setting() {
             .alert_degraded
     );
 }
+
+#[tokio::test]
+async fn a_demotion_applies_to_open_sessions() {
+    let h = harness().await;
+    let s = session(&h, Role::Admin).await;
+    assert_eq!(
+        get(&h, "/admin/users", Some(&s.cookie)).await.status,
+        StatusCode::OK
+    );
+    let me = users::find_by_email(&h.db, "admin@example.com")
+        .await
+        .unwrap()
+        .remove(0);
+
+    users::set_claim_role(&h.db, me.id, Some(Role::Viewer))
+        .await
+        .unwrap();
+    let r = get(&h, "/admin/users", Some(&s.cookie)).await;
+    assert_eq!(
+        r.status,
+        StatusCode::FORBIDDEN,
+        "still an admin after the demotion"
+    );
+    assert_eq!(
+        get(&h, "/admin", Some(&s.cookie)).await.status,
+        StatusCode::OK
+    );
+
+    users::set_disabled(&h.db, me.id, true).await.unwrap();
+    let r = get(&h, "/admin", Some(&s.cookie)).await;
+    assert_eq!(
+        r.status,
+        StatusCode::SEE_OTHER,
+        "a disabled user is signed out"
+    );
+}

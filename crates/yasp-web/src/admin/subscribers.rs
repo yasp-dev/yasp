@@ -81,7 +81,7 @@ async fn list(
     user: CurrentUser,
     Query(q): Query<ListQuery>,
 ) -> Response {
-    if let Err(r) = user.require(Role::Editor) {
+    if let Err(r) = user.require(Role::Editor).and_then(|()| user.not_in_demo()) {
         return r;
     }
     let built: yasp_db::Result<ListTpl> = async {
@@ -188,7 +188,7 @@ async fn export(
     user: CurrentUser,
     Query(q): Query<ListQuery>,
 ) -> Response {
-    if let Err(r) = user.require(Role::Admin) {
+    if let Err(r) = user.require(Role::Admin).and_then(|()| user.not_in_demo()) {
         return r;
     }
     let built: yasp_db::Result<String> = async {

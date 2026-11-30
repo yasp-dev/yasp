@@ -256,6 +256,17 @@ async fn a_signed_response_to_our_request_signs_in() {
             .any(|c| c.starts_with("yasp_session=") && !c.starts_with("yasp_session=;")),
         "{cookies:?}"
     );
+
+    // the same response again, while its attempt is still fresh: refused
+    let response = respond(&h, &id, "ops");
+    let (s, _, cookies, body) = send(&h, acs(&response, &relay)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "{body}");
+    assert!(body.contains("already used"), "{body}");
+    assert!(
+        !cookies
+            .iter()
+            .any(|c| c.starts_with("yasp_session=") && !c.starts_with("yasp_session=;"))
+    );
 }
 
 #[tokio::test]

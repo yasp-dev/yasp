@@ -1,4 +1,4 @@
-//! Property tests for the engine invariants in plan §12.
+//! Property tests for the engine's invariants.
 
 use proptest::prelude::*;
 use uuid::Uuid;

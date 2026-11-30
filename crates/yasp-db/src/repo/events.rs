@@ -1,4 +1,4 @@
-//! The notification outbox (plan §4.1). Domain changes append an event in the same
+//! The notification outbox. Domain changes append an event in the same
 //! transaction; the dispatcher fans pending events out into deliveries.
 
 use sea_orm::sea_query::Expr;

@@ -1,4 +1,4 @@
-//! Dashboard authentication: OIDC login, sessions, CSRF and role checks (plan §9.1–9.4).
+//! Dashboard authentication: OIDC login, sessions, CSRF and role checks.
 //!
 //! - `GET /admin/login` starts Authorization Code + PKCE. State, nonce and the PKCE verifier
 //!   travel in an encrypted, 10-minute login cookie, so there is no server-side login state.

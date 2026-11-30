@@ -1,4 +1,4 @@
-//! The engine actor (plan §2.2, §7): applies stored check results to the pure state engine
+//! The engine actor: applies stored check results to the pure state engine
 //! and persists what changed. It runs only on the leader.
 //!
 //! Input is the `check_results` table itself, read past a persisted cursor. Every instance
@@ -6,7 +6,7 @@
 //! and never loses an input. Each step commits tracks, monitor transitions, component status,
 //! interval rows, outbox events and the cursor in one transaction.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::time::Duration;
 
 use tokio::sync::watch;
@@ -18,6 +18,13 @@ use yasp_engine::{Monitor, MonitorConfig, Observation, Recorded, Transition};
 use yasp_model::{ComponentId, MonitorId, MonitorKind, MonitorState, ProbeId, ProbeStatus, UnixMs};
 
 const CURSOR: &str = "engine.cursor";
+/// Ids the cursor skipped, waiting to see if their rows show up (JSON: id → first missed ms).
+const GAPS: &str = "engine.cursor_gaps";
+/// How long a skipped id is watched. On Postgres, a transaction that took a lower id can
+/// commit after one with a higher id; rolled-back transactions leave ids that never appear.
+const GAP_WATCH_MS: i64 = 60_000;
+/// At most this many skipped ids are watched (a sequence jump shouldn't grow it without end).
+const MAX_GAPS: usize = 10_000;
 /// Results read per step.
 const BATCH: u64 = 2_000;
 
@@ -28,7 +35,7 @@ pub struct EngineOptions {
     pub tick: Duration,
     /// How often to reload monitor and component configuration.
     pub reload_every: Duration,
-    /// After startup, monitors without new data aren't evaluated for this long (plan §1 A4).
+    /// After startup, monitors without new data aren't evaluated for this long.
     pub grace_ms: i64,
     /// A probe unseen for this long is offline.
     pub probe_offline_after_ms: i64,
@@ -93,6 +100,8 @@ pub struct Engine {
     opts: EngineOptions,
     entries: HashMap<MonitorId, Entry>,
     cursor: i64,
+    /// Ids below the cursor whose rows haven't appeared yet, and when they were first missed.
+    gaps: BTreeMap<i64, UnixMs>,
     started_at: UnixMs,
     reported_since_start: HashSet<MonitorId>,
     last_reload: UnixMs,
@@ -150,10 +159,15 @@ impl Engine {
             Some(c) => c,
             None => results::max_id(db).await?,
         };
+        let gaps = meta::get(db, GAPS)
+            .await?
+            .and_then(|g| serde_json::from_str(&g).ok())
+            .unwrap_or_default();
         let mut engine = Self {
             opts,
             entries: HashMap::new(),
             cursor,
+            gaps,
             started_at: now,
             reported_since_start: HashSet::new(),
             last_reload: now,
@@ -258,7 +272,27 @@ impl Engine {
             self.advance_maintenance(db, now).await?;
         }
 
-        let batch = results::after(db, self.cursor, BATCH).await?;
+        let fresh = results::after(db, self.cursor, BATCH).await?;
+        // rows that committed late, after the cursor passed their id, come first; anything
+        // the engine already applied is dropped again by its per-probe sequence number
+        let gap_ids: Vec<i64> = self.gaps.keys().copied().collect();
+        let mut batch = results::by_ids(db, &gap_ids).await?;
+        let mut gaps = self.gaps.clone();
+        for r in &batch {
+            gaps.remove(&r.id);
+        }
+        gaps.retain(|_, first| now - *first < GAP_WATCH_MS);
+        let mut prev = self.cursor;
+        for r in &fresh {
+            for missing in (prev + 1)..r.id {
+                if gaps.len() >= MAX_GAPS {
+                    break;
+                }
+                gaps.entry(missing).or_insert(now);
+            }
+            prev = prev.max(r.id);
+        }
+        batch.extend(fresh);
         // A result for a monitor we haven't loaded means it was just created or re-assigned:
         // reload now rather than skipping (and losing) its first results.
         let unknown = batch
@@ -316,7 +350,7 @@ impl Engine {
 
         // Missed heartbeat windows become "down" rows, consumed next step like any result.
         // Nothing counts as missed until one period (at least the grace) after startup: pings
-        // sent while the center was down were lost (plan §1 A4).
+        // sent while the center was down were lost.
         let mut misses = Vec::new();
         for (id, e) in &mut self.entries {
             let Some(hb) = &mut e.heartbeat else { continue };
@@ -383,6 +417,7 @@ impl Engine {
         if dirty.is_empty()
             && report.transitions.is_empty()
             && new_cursor == self.cursor
+            && gaps == self.gaps
             && !reloading
         {
             return Ok(report);
@@ -454,8 +489,14 @@ impl Engine {
         }
         self.auto_incidents(&txn, &auto, reloading, now).await?;
         meta::set(&txn, CURSOR, &new_cursor.to_string()).await?;
+        if gaps != self.gaps {
+            // a map of integers always serialises
+            let json = serde_json::to_string(&gaps).unwrap_or_else(|_| "{}".into());
+            meta::set(&txn, GAPS, &json).await?;
+        }
         txn.commit().await?;
         self.cursor = new_cursor;
+        self.gaps = gaps;
         for (id, t) in &report.transitions {
             tracing::info!(monitor = %id, from = %t.from, to = %t.to, "monitor state changed");
         }
@@ -506,7 +547,7 @@ impl Engine {
         }))
     }
 
-    /// Auto-incidents (plan §7.5). Outages the monitors detect open an incident (a draft or
+    /// Auto-incidents. Outages the monitors detect open an incident (a draft or
     /// published, per component), grouped with any other auto-incident opened in the last
     /// ten minutes; a component failing again within 30 minutes of an auto-resolve reopens
     /// that incident. Once every affected component has been operational for two minutes,
@@ -710,7 +751,7 @@ impl Engine {
         Ok(())
     }
 
-    /// Starts and completes maintenance windows on schedule (plan §7.6). Each change posts
+    /// Starts and completes maintenance windows on schedule. Each change posts
     /// a short update, which emits `maintenance.started` / `maintenance.completed`.
     async fn advance_maintenance(&self, db: &DatabaseConnection, now: UnixMs) -> Result<()> {
         use yasp_db::repo::incidents::{self, NewUpdate};

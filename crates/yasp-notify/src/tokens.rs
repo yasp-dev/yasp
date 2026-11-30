@@ -1,4 +1,4 @@
-//! Links in subscriber emails (plan §4.5): stateless MACs, so nothing is stored and links in
+//! Links in subscriber emails: stateless MACs, so nothing is stored and links in
 //! old emails keep working.
 //!
 //! `base64url( v1 | purpose | subscriber id (16) | issued day (u32) | key id len | key id |

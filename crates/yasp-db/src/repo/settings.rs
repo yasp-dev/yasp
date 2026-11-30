@@ -1,4 +1,4 @@
-//! Instance settings edited in the dashboard (plan §10.1: only bootstrap settings live in the
+//! Instance settings edited in the dashboard (only bootstrap settings live in the
 //! config file). Each key holds JSON plus an optional encrypted secret.
 
 use sea_orm::sea_query::OnConflict;

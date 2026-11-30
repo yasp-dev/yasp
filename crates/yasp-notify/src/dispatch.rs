@@ -1,4 +1,4 @@
-//! Fan-out: outbox events → deliveries (plan §4.2).
+//! Fan-out: outbox events → deliveries.
 
 use yasp_db::repo::channels;
 use yasp_db::repo::deliveries::{self, NewDelivery};
@@ -126,7 +126,7 @@ pub async fn fan_out(db: &DatabaseConnection, now: UnixMs) -> Result<usize> {
                 if !shown_here {
                     continue;
                 }
-                // held so an editor can undo a mistaken post (plan §1 A10)
+                // held so an editor can undo a mistaken post
                 let run_at = (e.created_at + i64::from(page.hold_seconds) * 1000).max(now);
                 for (id, kind) in subscribers::recipients(db, page.id, &comps).await? {
                     items.push(NewDelivery {

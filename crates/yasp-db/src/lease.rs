@@ -1,4 +1,4 @@
-//! Single-active-instance lease (plan §1 A5).
+//! Single-active-instance lease.
 //!
 //! One portable upsert: insert the lease, or take it over when it has expired or we already
 //! hold it. `rows_affected == 1` means we hold the lease until `now + ttl`.
@@ -14,14 +14,40 @@ use crate::{Result, now_ms};
 /// Lease used by the command center for the engine, scheduler and workers.
 pub const ENGINE: &str = "engine";
 
-/// Try to acquire or renew `name` for `holder`. Returns true if `holder` now holds it.
+/// The time leases are measured against. On Postgres it's the database's clock, so
+/// instances whose own clocks drift still agree on when a lease runs out; SQLite only ever
+/// has one machine, so its clock is used.
+///
+/// # Errors
+/// Database errors.
+pub async fn clock(db: &DatabaseConnection) -> Result<i64> {
+    if db.get_database_backend() != sea_orm::DatabaseBackend::Postgres {
+        return Ok(now_ms());
+    }
+    let row = db
+        .query_one_raw(sea_orm::Statement::from_string(
+            sea_orm::DatabaseBackend::Postgres,
+            "SELECT (EXTRACT(EPOCH FROM clock_timestamp()) * 1000)::bigint AS now",
+        ))
+        .await?;
+    Ok(row
+        .and_then(|r| r.try_get::<i64>("", "now").ok())
+        .unwrap_or_else(now_ms))
+}
+
+/// Try to acquire or renew `name` for `holder`, measured by [`clock`]. Returns true if
+/// `holder` now holds it.
+///
+/// # Errors
+/// Database errors.
 pub async fn try_acquire(
     db: &DatabaseConnection,
     name: &str,
     holder: &str,
     ttl: Duration,
 ) -> Result<bool> {
-    try_acquire_at(db, name, holder, ttl, now_ms()).await
+    let now = clock(db).await?;
+    try_acquire_at(db, name, holder, ttl, now).await
 }
 
 /// [`try_acquire`] with an explicit clock, for tests.

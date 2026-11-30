@@ -1,4 +1,4 @@
-//! The yasp state engine: pure, deterministic, and free of IO (plan §7).
+//! The yasp state engine: pure, deterministic, and free of IO.
 //!
 //! No tokio, no database, no wall clock. Every function takes the current time as an argument.
 //! The center's engine actor feeds inputs in and persists the outputs, all in one transaction.

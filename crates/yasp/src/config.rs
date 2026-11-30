@@ -1,4 +1,4 @@
-//! Bootstrap configuration (plan §10.1): `yasp.toml` plus `YASP_*` environment variables.
+//! Bootstrap configuration: `yasp.toml` plus `YASP_*` environment variables.
 //! Everything else lives in the database and is edited in the dashboard.
 //!
 //! Environment variables use `__` for nesting: `YASP_DATABASE__URL`, `YASP_OIDC__CLIENT_ID`.
@@ -76,7 +76,7 @@ pub struct Config {
     /// host and every page's custom domain. Without it, a reverse proxy terminates TLS.
     #[serde(default)]
     pub tls: Option<Tls>,
-    /// External dead-man's switch (plan §1 A2).
+    /// External dead-man's switch.
     #[serde(default)]
     pub self_monitor: SelfMonitor,
     /// Web Push settings.

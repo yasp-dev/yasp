@@ -1,4 +1,4 @@
-//! yasp probe ⇄ command center wire protocol, version 1 (plan §3).
+//! yasp probe ⇄ command center wire protocol, version 1.
 //!
 //! HTTPS + JSON. The probe enrolls once, then long-polls `GET assignments` and POSTs result
 //! batches. Every request carries [`header::PROTOCOL`] and [`header::VERSION`]; every response

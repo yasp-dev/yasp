@@ -64,7 +64,7 @@ async fn page(State(st): State<AppState>, user: CurrentUser, Query(n): Query<Not
 }
 
 async fn download(State(st): State<AppState>, user: CurrentUser) -> Response {
-    if let Err(r) = user.require(Role::Admin) {
+    if let Err(r) = user.require(Role::Admin).and_then(|()| user.not_in_demo()) {
         return r;
     }
     match config::export(&st.db, yasp_db::now_ms()).await {

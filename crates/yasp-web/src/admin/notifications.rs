@@ -143,7 +143,11 @@ async fn build(
             missing: c.missing_secret(),
             id: c.id.to_string(),
             kind: c.config.kind(),
-            target: c.config.target(),
+            target: if user.demo {
+                "address hidden in the demo".to_owned()
+            } else {
+                c.config.target()
+            },
             enabled: c.enabled,
             secret,
             name: c.name,

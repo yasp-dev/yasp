@@ -1,6 +1,6 @@
 //! Check executors used by `yasp-probe` and the embedded local probe.
 //!
-//! [`run`] executes one *run* of a check (plan §7.1): up to `1 + retries` attempts with
+//! [`run`] executes one *run* of a check: up to `1 + retries` attempts with
 //! `retry_interval` between them; the first success ends the run. The outcome is:
 //! - `up`, or `degraded` if the successful attempt was slower than `degraded_ms`;
 //! - `down` if every attempt failed;

@@ -1,4 +1,4 @@
-//! Email via SMTP (plan §4.4): lettre with rustls (ring). STARTTLS is required, not
+//! Email via SMTP: lettre with rustls (ring). STARTTLS is required, not
 //! opportunistic. SMTP 5xx replies are permanent; everything else is retried.
 
 use std::time::Duration;

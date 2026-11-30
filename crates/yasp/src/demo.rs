@@ -601,6 +601,27 @@ pub async fn seed(
     more_screens(db, keyring, now).await?;
     // a group on the page, and templates for the composer
     let page = yasp_db::repo::pages::ensure_default(db, now).await?;
+    // a made-up company, and a tab that says what this is (a page still called the
+    // default "Status" only, so a real install keeps its name)
+    if page.name == "Status" {
+        yasp_db::repo::pages::update_basics(
+            db,
+            page.id,
+            "Acme status",
+            page.description.as_deref(),
+            &page.timezone,
+            now,
+        )
+        .await?;
+        yasp_db::repo::pages::update_seo(
+            db,
+            page.id,
+            true,
+            Some("yasp live demo: Acme status"),
+            now,
+        )
+        .await?;
+    }
     if yasp_db::repo::groups::list(db, page.id).await?.is_empty() {
         let g = yasp_db::repo::groups::create(db, page.id, "Core services").await?;
         for c in components::list(db).await? {

@@ -298,7 +298,7 @@ async fn on_conflict_do_nothing_and_upsert() {
     t.cleanup().await;
 }
 
-/// The portable queue claim (plan §4.3): one `UPDATE … WHERE id IN (SELECT … LIMIT n
+/// The portable queue claim: one `UPDATE … WHERE id IN (SELECT … LIMIT n
 /// [FOR UPDATE SKIP LOCKED]) RETURNING id`. SeaQuery drops the lock clause on SQLite.
 async fn claim(db: &DatabaseConnection, worker: &str, n: u64, now: i64) -> Vec<i64> {
     let pick = Query::select()

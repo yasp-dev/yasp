@@ -33,18 +33,25 @@ install a mail server. It's safe to run again: what already exists is skipped.
 - **Every change is refused.** Saving a form sends them back where they were with "This is
   a read-only demo, so nothing was changed." *Test now* answers that tests are off. Only
   signing out goes through. A yellow bar on every dashboard screen says it's a demo.
-- **Nothing that shows people.** The Users screen and the audit log are left out, so the
-  accounts of whoever runs the demo stay private. Heartbeat and alert monitors show their
-  push address with the token hidden, so nobody can push fake results to the public page.
+- **Nothing that shows people or where messages go.** The Users screen, the audit log and
+  the subscribers list (and its CSV export) are left out, alert channels show no addresses,
+  and the config export is off. Heartbeat and alert monitors show their push address with
+  the token hidden, so nobody can push fake results to the public page.
+- **Private pages treat demo visitors as anonymous**: they get the page's own sign-in, like
+  anyone else. The seeded partner page's password is `demo`.
 - **Status pages** carry a bar saying they're a demo, with a link to the dashboard. They
   take no subscriptions (email, Slack, Teams, webhook or browser push) and private pages
   send no sign-in emails.
 
-## Running it yourself alongside
+## Use sample data only
 
-The demo's own sign-in methods still work. Add `[oidc]`, `[saml]` or `[email_login]` and
-the sign-in page shows them under *or, if you run this yasp*. Your account changes things as
-usual. Visitors see what you change, but not who you are.
+A demo install is for sample data. Demo visitors can still read most of what's in it:
+monitor targets, components, incidents, templates, probes and settings. Don't put real
+services or customers on it, and don't turn `[demo]` on for an install you use.
+
+You can still sign in to manage it: add `[oidc]`, `[saml]` or `[email_login]` and the sign-in
+page shows them under *or, if you run this yasp*. Your changes are visible to visitors; your
+account isn't.
 
 Turning `[demo]` off and restarting signs every demo visitor out. The demo account can never
 act as an admin once the demo is off.

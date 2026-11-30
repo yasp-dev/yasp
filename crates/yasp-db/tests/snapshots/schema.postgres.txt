@@ -404,6 +404,8 @@ subscribers | suppressed_at | bigint | YES | NULL
 subscribers | last_success_at | bigint | YES | NULL
 subscribers | created_at | bigint | NO | NULL
 subscribers | hook_url | text | YES | NULL
+used_once | key | text | NO | NULL
+used_once | expires_at | bigint | NO | NULL
 users | id | uuid | NO | NULL
 users | oidc_issuer | text | NO | NULL
 users | oidc_subject | text | NO | NULL
@@ -533,6 +535,7 @@ subscriber_components | fk_subscriber_components_subscriber_id | FOREIGN KEY (su
 subscriber_components | subscriber_components_pkey | PRIMARY KEY (subscriber_id, component_id)
 subscribers | fk_subscribers_page_id | FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
 subscribers | subscribers_pkey | PRIMARY KEY (id)
+used_once | used_once_pkey | PRIMARY KEY (key)
 users | users_pkey | PRIMARY KEY (id)
 yasp_migrations | yasp_migrations_pkey | PRIMARY KEY (version)
 ## indexes
@@ -633,6 +636,8 @@ subscribers | idx_subscribers_confirmed_at | CREATE INDEX idx_subscribers_confir
 subscribers | subscribers_pkey | CREATE UNIQUE INDEX subscribers_pkey ON <schema>.subscribers USING btree (id)
 subscribers | uq_subscribers_page_id_email | CREATE UNIQUE INDEX uq_subscribers_page_id_email ON <schema>.subscribers USING btree (page_id, email)
 subscribers | uq_subscribers_push_endpoint | CREATE UNIQUE INDEX uq_subscribers_push_endpoint ON <schema>.subscribers USING btree (push_endpoint)
+used_once | idx_used_once_expires_at | CREATE INDEX idx_used_once_expires_at ON <schema>.used_once USING btree (expires_at)
+used_once | used_once_pkey | CREATE UNIQUE INDEX used_once_pkey ON <schema>.used_once USING btree (key)
 users | uq_users_oidc_issuer_oidc_subject | CREATE UNIQUE INDEX uq_users_oidc_issuer_oidc_subject ON <schema>.users USING btree (oidc_issuer, oidc_subject)
 users | users_pkey | CREATE UNIQUE INDEX users_pkey ON <schema>.users USING btree (id)
 yasp_migrations | yasp_migrations_pkey | CREATE UNIQUE INDEX yasp_migrations_pkey ON <schema>.yasp_migrations USING btree (version)

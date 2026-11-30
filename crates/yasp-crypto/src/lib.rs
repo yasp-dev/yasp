@@ -1,4 +1,4 @@
-//! yasp key management and encryption at rest (plan §9.5).
+//! yasp key management and encryption at rest.
 //!
 //! - A [`Keyring`] of 32-byte master keys from config. The first is primary; older keys stay
 //!   to decrypt existing data until `yasp keys rotate` has re-encrypted everything.

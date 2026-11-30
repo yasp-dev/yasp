@@ -1,4 +1,4 @@
-//! Per (monitor, probe) damping (plan §7.2).
+//! Per (monitor, probe) damping.
 //!
 //! | From       | To            | Condition                                              |
 //! |------------|---------------|--------------------------------------------------------|
@@ -107,7 +107,7 @@ impl ProbeTrack {
         }
     }
 
-    /// Forgets streaks but keeps the state (config changes, plan §7.3).
+    /// Forgets streaks but keeps the state (config changes).
     pub fn reset_streaks(&mut self) {
         self.streaks = Streaks::default();
     }

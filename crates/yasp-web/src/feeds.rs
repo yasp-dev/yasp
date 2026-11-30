@@ -1,4 +1,4 @@
-//! Atom and RSS feeds (plan §8.4): one entry per published incident or maintenance window,
+//! Atom and RSS feeds: one entry per published incident or maintenance window,
 //! with the full timeline as content. Entry ids are `tag:` URIs built from the incident's
 //! creation date and UUID, so they never change, and readers never show an edited incident as
 //! new.

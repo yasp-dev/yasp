@@ -46,8 +46,8 @@ impl CurrentUser {
             Err(page(
                 StatusCode::FORBIDDEN,
                 "Not shown in the demo",
-                "This screen lists the people who use this yasp, so the demo leaves it out. \
-                 <a href=\"/admin\">Back to the dashboard</a>.",
+                "This shows people's details or where alerts are sent, so the demo leaves it \
+                 out. <a href=\"/admin\">Back to the dashboard</a>.",
             ))
         } else {
             Ok(())
@@ -126,9 +126,18 @@ pub(crate) async fn current_user(
     if demo && !auth.demo {
         return Ok(None);
     }
+    // the session keeps the role it signed in with, but never more than the user has now:
+    // a demotion or a disable (from the dashboard or SCIM) applies on the next request
+    let Some(current) = user
+        .as_ref()
+        .filter(|u| !u.disabled)
+        .and_then(users::User::role)
+    else {
+        return Ok(None);
+    };
     Ok(Some(CurrentUser {
         user_id: session.user_id,
-        role: session.role,
+        role: session.role.min(current),
         email: user.as_ref().and_then(|u| u.email.clone()),
         name: user.and_then(|u| u.name),
         csrf_token: BASE64URL_NOPAD.encode(&session.csrf_secret),

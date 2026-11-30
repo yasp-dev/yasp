@@ -1,4 +1,4 @@
-//! The delivery queue, which doubles as the send log (plan §4.3).
+//! The delivery queue, which doubles as the send log.
 //!
 //! Workers claim with one portable statement:
 //! `UPDATE … WHERE id IN (SELECT … ORDER BY run_at LIMIT n [FOR UPDATE SKIP LOCKED]) AND status

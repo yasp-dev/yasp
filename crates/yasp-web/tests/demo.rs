@@ -379,3 +379,46 @@ async fn off_means_off() {
     assert_eq!(r.status, StatusCode::SEE_OTHER);
     assert!(r.location.unwrap().starts_with("/admin/login"));
 }
+
+#[tokio::test]
+async fn nothing_that_points_at_real_people() {
+    let h = harness(true).await;
+    let (cookie, _) = demo_visitor(&h).await;
+    for path in [
+        "/admin/subscribers",
+        "/admin/subscribers.csv",
+        "/admin/config.json",
+    ] {
+        let r = get(&h, path, Some(&cookie)).await;
+        assert_eq!(r.status, StatusCode::FORBIDDEN, "{path}");
+    }
+    let home = get(&h, "/admin", Some(&cookie)).await;
+    assert!(!home.body.contains("href=\"/admin/subscribers\""));
+
+    // where alerts go stays hidden
+    yasp_db::repo::channels::create(
+        &h.db,
+        &h.kr,
+        "ops",
+        "Ops",
+        yasp_db::repo::channels::ChannelConfig::Email {
+            to: vec!["oncall@realcompany.test".into()],
+        },
+        0,
+    )
+    .await
+    .unwrap();
+    let page = get(&h, "/admin/notifications", Some(&cookie)).await;
+    assert!(page.body.contains("Ops"));
+    assert!(!page.body.contains("oncall@realcompany.test"));
+
+    // a private page: the demo visitor is just another anonymous visitor
+    let p = pages::create(&h.db, "Partners", "partners", 0)
+        .await
+        .unwrap();
+    pages::update_access(&h.db, p.id, true, false, 0, 0)
+        .await
+        .unwrap();
+    let r = get(&h, "/p/partners/", Some(&cookie)).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+}

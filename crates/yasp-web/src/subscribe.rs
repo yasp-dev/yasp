@@ -1,14 +1,14 @@
-//! Subscriptions on the public page (plan §4.4–4.6).
+//! Subscriptions on the public page.
 //!
 //! - `/subscribe`: email form (double opt-in), browser notifications, feeds.
 //! - `/s/confirm/{token}`, `/s/manage/{token}`, `/s/unsubscribe/{token}`: links from emails.
 //!   A GET only shows a page with a button; the button POSTs. Mail scanners that prefetch
-//!   links therefore can't confirm or unsubscribe anyone (plan §1 A15). The unsubscribe URL
+//!   links therefore can't confirm or unsubscribe anyone. The unsubscribe URL
 //!   also accepts RFC 8058 one-click POSTs from mail clients.
 //! - `/push/subscribe`, `/push/unsubscribe`: JSON from the page's script; `/sw.js` is the
 //!   service worker that shows notifications.
 //!
-//! Abuse controls (plan §1 A14): per-IP limits, a honeypot field, at most three mails per
+//! Abuse controls: per-IP limits, a honeypot field, at most three mails per
 //! address per day, and the same answer whether or not an address is already subscribed.
 
 use askama::Template;
@@ -222,7 +222,12 @@ async fn subscribe(State(st): State<AppState>, req: Request) -> Response {
         )
         .await;
     }
-    if !crate::client::allow(&format!("subscribe:{ip}"), 5, 3_600_000, now) {
+    if !crate::client::allow(
+        &format!("subscribe:{}", crate::client::rate_key(&ip)),
+        5,
+        3_600_000,
+        now,
+    ) {
         return again(
             crate::i18n::t("Too many sign-ups from your network. Try again in an hour.").into(),
         )
@@ -510,7 +515,12 @@ async fn push_subscribe(State(st): State<AppState>, req: Request) -> Response {
     )
     .map_or_else(|| "unknown".to_owned(), |i| i.to_string());
     let now = yasp_db::now_ms();
-    if !crate::client::allow(&format!("push:{ip}"), 20, 3_600_000, now) {
+    if !crate::client::allow(
+        &format!("push:{}", crate::client::rate_key(&ip)),
+        20,
+        3_600_000,
+        now,
+    ) {
         return (StatusCode::TOO_MANY_REQUESTS, "slow down").into_response();
     }
     let (parts, body) = req.into_parts();

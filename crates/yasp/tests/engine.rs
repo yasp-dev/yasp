@@ -603,3 +603,90 @@ async fn recurring_maintenance_is_announced_once_ahead_of_time() {
     later.step(&h.db, T0 + 3 * 86_400_000 + 1).await.unwrap();
     assert_eq!(announced(h.db.clone()).await.len(), 2);
 }
+
+#[tokio::test]
+async fn a_result_that_commits_late_is_still_counted() {
+    use yasp_db::sea_orm::ConnectionTrait;
+    let h = setup().await;
+    h.seen(T0).await;
+    let kr = Keyring::new(vec![MasterKey::generate("k1").unwrap()]).unwrap();
+    let b = monitors::create(
+        &h.db,
+        &kr,
+        MonitorDef::new(
+            "web",
+            "Web",
+            CheckSpec::Http(HttpCheck::get("https://example.org/")),
+        ),
+        0,
+    )
+    .await
+    .unwrap();
+    monitors::set_probes(&h.db, b.id, &[h.probe]).await.unwrap();
+    let mut e = Engine::load(&h.db, opts(0), T0).await.unwrap();
+    let result = |m: MonitorId, seq: u64, at: i64, outcome: Outcome| NewResult {
+        monitor_id: m,
+        probe_id: Some(h.probe),
+        seq: Some(seq),
+        started_at: at,
+        received_at: at + 50,
+        duration_ms: 10,
+        outcome,
+        error_kind: None,
+        message: None,
+        http_status: None,
+        cert_expires_at: None,
+        late: false,
+    };
+    let exec = |sql: String| {
+        let db = h.db.clone();
+        async move { db.execute_unprepared(&sql).await.unwrap() }
+    };
+    let max_id = || async { results::max_id(&h.db).await.unwrap() };
+
+    // b fails once; then two rows for the other monitor, and the first of those vanishes,
+    // as if its transaction were still open: the cursor moves past its id
+    results::insert_batch(&h.db, &[result(b.id, 1, T0, Outcome::Down)])
+        .await
+        .unwrap();
+    // a probe numbers its results across all its monitors
+    results::insert_batch(&h.db, &[result(h.monitor, 2, T0, Outcome::Up)])
+        .await
+        .unwrap();
+    let hole = max_id().await;
+    results::insert_batch(&h.db, &[result(h.monitor, 3, T0 + 1_000, Outcome::Up)])
+        .await
+        .unwrap();
+    exec(format!("DELETE FROM check_results WHERE id = {hole}")).await;
+    e.step(&h.db, T0 + 2_000).await.unwrap();
+    assert_ne!(
+        e.monitor_state(b.id),
+        Some(MonitorState::Down),
+        "one failure isn't enough"
+    );
+
+    // b's second failure commits now, with the skipped id
+    results::insert_batch(&h.db, &[result(b.id, 4, T0 + 20_000, Outcome::Down)])
+        .await
+        .unwrap();
+    let late = max_id().await;
+    exec(format!(
+        "UPDATE check_results SET id = {hole} WHERE id = {late}"
+    ))
+    .await;
+    let r = e.step(&h.db, T0 + 21_000).await.unwrap();
+    assert_eq!(
+        e.monitor_state(b.id),
+        Some(MonitorState::Down),
+        "{:?}",
+        r.transitions
+    );
+
+    // a skipped id that never shows up is forgotten after a minute
+    let mut e2 = Engine::load(&h.db, opts(0), T0 + 30_000).await.unwrap();
+    e2.step(&h.db, T0 + 200_000).await.unwrap();
+    let gaps = yasp_db::repo::meta::get(&h.db, "engine.cursor_gaps")
+        .await
+        .unwrap();
+    assert!(gaps.as_deref().is_none_or(|g| g == "{}"), "{gaps:?}");
+}

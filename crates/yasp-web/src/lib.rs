@@ -85,7 +85,7 @@ pub(crate) fn public_not_found() -> axum::response::Response {
     )
 }
 
-/// Adds the security headers every response carries (plan §9.8), unless a handler set its own.
+/// Adds the security headers every response carries, unless a handler set its own.
 async fn security_headers(
     req: axum::extract::Request,
     next: axum::middleware::Next,

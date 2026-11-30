@@ -25,12 +25,23 @@ pub(crate) async fn post(
     body: &Value,
     headers: &[(&str, String)],
 ) -> Sent {
-    let _ = policy; // the client was built with the policy; kept for symmetry with webhooks
+    if let Some(refused) = refuse(policy, url) {
+        return refused;
+    }
     let mut rb = http.post(url).json(body);
     for (k, v) in headers {
         rb = rb.header(*k, v);
     }
     outcome(rb.send().await).await
+}
+
+/// The policy check every chat channel makes before sending. The client's resolver also
+/// refuses names that resolve to private addresses, but a URL with a literal address
+/// (`http://169.254.169.254/…`) never reaches the resolver, so it's checked here.
+fn refuse(policy: &Policy, url: &str) -> Option<Sent> {
+    yasp_checks::check_url(policy, url)
+        .err()
+        .map(|error| Sent::Permanent { error, code: None })
 }
 
 async fn outcome(res: reqwest::Result<reqwest::Response>) -> Sent {
@@ -71,6 +82,10 @@ async fn outcome(res: reqwest::Result<reqwest::Response>) -> Sent {
                 },
             }
         }
+        Err(e) if yasp_checks::is_policy_refusal(&e) => Sent::Permanent {
+            error: format!("blocked: {e}"),
+            code: None,
+        },
         Err(e) => Sent::Transient {
             error: e.to_string(),
             code: None,
@@ -197,7 +212,9 @@ pub async fn ntfy(
     token: Option<&str>,
     a: &Alert,
 ) -> Sent {
-    let _ = policy;
+    if let Some(refused) = refuse(policy, url) {
+        return refused;
+    }
     let (priority, tag) = match a.severity {
         Severity::Critical => ("urgent", "rotating_light"),
         Severity::Warning => ("high", "warning"),
@@ -319,4 +336,25 @@ pub async fn opsgenie(
 
 fn url_escape(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn private_addresses_are_refused_before_sending() {
+        let policy = Policy::default();
+        for url in [
+            "http://169.254.169.254/latest/meta-data",
+            "http://127.0.0.1:9/hook",
+            "http://[::1]/hook",
+        ] {
+            assert!(
+                matches!(refuse(&policy, url), Some(Sent::Permanent { .. })),
+                "{url}"
+            );
+        }
+        assert!(refuse(&policy, "https://hooks.slack.com/services/T0/B0/x").is_none());
+    }
 }

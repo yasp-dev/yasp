@@ -1,4 +1,4 @@
-//! The embedded "local" probe (plan §1 A3): the probe scheduler running inside `yasp`, so a
+//! The embedded "local" probe: the probe scheduler running inside `yasp`, so a
 //! single-box install works without a second binary. It uses the same assignment building
 //! and result ingest as the HTTP probe API, with no HTTP and no clock offset. Only the
 //! leader runs it, so checks never run twice.

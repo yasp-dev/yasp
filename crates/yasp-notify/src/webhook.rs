@@ -1,4 +1,4 @@
-//! Signed webhooks (plan §4.7).
+//! Signed webhooks.
 //!
 //! `POST` the JSON body with `Yasp-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret,
 //! "<t>.<body>")>`. Receivers recompute the MAC and reject old timestamps, which defeats

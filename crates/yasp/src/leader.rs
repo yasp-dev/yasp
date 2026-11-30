@@ -1,4 +1,4 @@
-//! Keeps (or waits for) the single-active-instance lease (plan §1 A5) and publishes whether
+//! Keeps (or waits for) the single-active-instance lease and publishes whether
 //! this instance is the leader. Leader-only work (engine, scheduler, delivery workers) watches
 //! the flag and runs only while it is `true`.
 

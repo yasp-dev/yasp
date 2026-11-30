@@ -1,4 +1,4 @@
-//! Encrypted secrets (plan §9.5) and the key-check value.
+//! Encrypted secrets and the key-check value.
 //!
 //! Each row is one XChaCha20-Poly1305 envelope. The associated data binds the row id and the
 //! purpose label, so a ciphertext copied to another row or reused for another purpose won't
@@ -181,7 +181,7 @@ pub async fn rotate_all<C: ConnectionTrait>(
 }
 
 /// Startup check: stores a key-check value on first run, and afterwards refuses a keyring
-/// that can't decrypt it (plan §1 A6). Returns `true` if the value was created now.
+/// that can't decrypt it. Returns `true` if the value was created now.
 ///
 /// # Errors
 /// [`Error::Crypto`] with [`yasp_crypto::Error::WrongKey`] or

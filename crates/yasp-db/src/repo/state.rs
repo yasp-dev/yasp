@@ -273,7 +273,7 @@ pub async fn record_component_status<C: Db>(
 }
 
 /// Records a "no data" gap starting at `at` (for example after the center was down longer
-/// than it can vouch for, plan §7.8). The next status change closes it.
+/// than it can vouch for). The next status change closes it.
 ///
 /// # Errors
 /// Database errors.

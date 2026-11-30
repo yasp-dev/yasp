@@ -1,4 +1,4 @@
-//! Liveness and readiness (plan §10.7).
+//! Liveness and readiness.
 //!
 //! - `/healthz`: the process is up. Never touches the database, so a slow DB can't get a
 //!   healthy process restarted by an orchestrator.

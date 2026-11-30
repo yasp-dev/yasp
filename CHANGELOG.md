@@ -6,6 +6,21 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-30
+
+### Security
+- Slack, Teams, Discord and ntfy channels now check their URL against the network policy before sending, like webhooks: a URL with a literal private address (such as `169.254.169.254`) was sent.
+- Browser push endpoints must be on a public domain name, both when someone subscribes (anyone can) and when sending.
+- A SAML sign-in attempt can be used once: a captured response can no longer be posted again while its attempt is fresh.
+- A session never has more than its user's current role: demoting or disabling someone (in the dashboard or by SCIM) applies on their next request.
+- Rate limits on public forms count an IPv6 client by its /64, so rotating addresses within it no longer gets around them.
+- Demo visitors no longer see subscribers, alert channel addresses or the config export, and private pages treat them as anonymous.
+
+### Fixed
+- On Postgres with several instances, a check result whose transaction committed after a later one could be skipped by the engine for good. Skipped ids are now watched for a minute and processed when they appear.
+- The leader lease is measured against the database's clock on Postgres, so instances with drifting clocks agree on when it runs out.
+- The demo's sample page is called "Acme status", and its tab says it's the yasp live demo.
+
 ## [0.1.2] - 2026-11-30
 
 ### Added
@@ -180,7 +195,8 @@ All notable changes to this project are documented here. The format follows
 - The status page uses spacing instead of rules between components and groups, and the colour key moved below the list.
 - Bar and chart tooltips are one shared popover that stays put while the page scrolls and glides between bars.
 
-[Unreleased]: https://github.com/yasp-dev/yasp/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/yasp-dev/yasp/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/yasp-dev/yasp/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/yasp-dev/yasp/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/yasp-dev/yasp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/yasp-dev/yasp/releases/tag/v0.1.0

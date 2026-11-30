@@ -1,4 +1,4 @@
-//! External dead-man's switch (plan §1 A2): while this instance leads and the database
+//! External dead-man's switch: while this instance leads and the database
 //! answers, ping `self_monitor.heartbeat_url` every minute. If every instance dies, or none
 //! can lead, the pings stop and the external service (healthchecks.io, Cronitor, Uptime
 //! Kuma push…) alerts: yasp can't report its own death.

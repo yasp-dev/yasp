@@ -1,4 +1,4 @@
-//! Outbound network policy (plan §9.6), enforced at connect time.
+//! Outbound network policy, enforced at connect time.
 //!
 //! By default checks may not reach loopback, private, link-local (cloud metadata), CGNAT,
 //! unique-local, multicast, documentation or unspecified addresses. Admins open exceptions

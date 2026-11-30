@@ -1,4 +1,4 @@
-//! Core schema for v0.1–v0.2 (plan §6): settings and secrets, users and sessions, probes,
+//! Core schema for v0.1–v0.2: settings and secrets, users and sessions, probes,
 //! monitors and their engine state, components, pages, incidents, and the notification
 //! outbox. Subscriber tables arrive with v0.3 in their own migration.
 //!

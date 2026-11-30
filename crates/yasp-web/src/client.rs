@@ -1,5 +1,5 @@
 //! Who is asking: the client address (behind trusted proxies) and a small in-memory rate
-//! limiter for public forms (plan §9.7). Limits are per process, which is enough with one
+//! limiter for public forms. Limits are per process, which is enough with one
 //! active instance.
 
 use std::collections::HashMap;
@@ -37,6 +37,25 @@ pub fn ip(headers: &HeaderMap, ext: &Extensions, trusted: &[IpNet]) -> Option<Ip
     }
 }
 
+/// The rate-limit key for a client address: the address for IPv4, its /64 for IPv6. One
+/// IPv6 customer usually gets a whole /64, so keying on the address alone let a client
+/// rotate through it. IPv4-mapped IPv6 counts as the IPv4 address. Anything else (such as
+/// "unknown") is used as it is.
+#[must_use]
+pub fn rate_key(ip: &str) -> String {
+    match ip.parse::<IpAddr>() {
+        Ok(IpAddr::V6(v6)) => match v6.to_ipv4_mapped() {
+            Some(v4) => v4.to_string(),
+            None => {
+                let s = v6.segments();
+                format!("{:x}:{:x}:{:x}:{:x}::/64", s[0], s[1], s[2], s[3])
+            }
+        },
+        Ok(IpAddr::V4(v4)) => v4.to_string(),
+        Err(_) => ip.to_owned(),
+    }
+}
+
 static HITS: LazyLock<Mutex<HashMap<String, Vec<i64>>>> =
     LazyLock::new(|| Mutex::new(HashMap::new()));
 
@@ -61,6 +80,19 @@ pub fn allow(key: &str, max: usize, window_ms: i64, now: i64) -> bool {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ipv6_clients_share_their_64() {
+        assert_eq!(rate_key("2001:db8:1:2:aaaa::1"), "2001:db8:1:2::/64");
+        assert_eq!(
+            rate_key("2001:db8:1:2:ffff:1:2:3"),
+            rate_key("2001:db8:1:2::9")
+        );
+        assert_ne!(rate_key("2001:db8:1:2::1"), rate_key("2001:db8:1:3::1"));
+        assert_eq!(rate_key("::ffff:203.0.113.7"), "203.0.113.7");
+        assert_eq!(rate_key("203.0.113.7"), "203.0.113.7");
+        assert_eq!(rate_key("unknown"), "unknown");
+    }
 
     #[test]
     fn limits_and_proxies() {

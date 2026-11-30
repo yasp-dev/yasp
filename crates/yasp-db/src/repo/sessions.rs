@@ -1,4 +1,4 @@
-//! Dashboard sessions (plan §9.1). The cookie carries 32 random bytes; only their SHA-256 is
+//! Dashboard sessions. The cookie carries 32 random bytes; only their SHA-256 is
 //! stored, so a database leak can't be replayed as sessions.
 
 use sea_orm::sea_query::{Expr, ExprTrait};

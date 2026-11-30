@@ -1,4 +1,4 @@
-//! HTTPS client for the probe API (plan §3). Every request carries the protocol, version,
+//! HTTPS client for the probe API. Every request carries the protocol, version,
 //! capability and clock headers. Every response's `yasp-server-time` feeds the clock
 //! estimator. `HTTPS_PROXY` and friends are honoured.
 

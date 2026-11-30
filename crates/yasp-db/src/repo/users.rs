@@ -1,4 +1,4 @@
-//! Dashboard users. Identity is `(OIDC issuer, subject)`, never the email (plan §9.1).
+//! Dashboard users. Identity is `(OIDC issuer, subject)`, never the email.
 
 use sea_orm::sea_query::{Expr, OnConflict};
 use sea_orm::{ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder, Set};

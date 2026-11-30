@@ -80,7 +80,7 @@ impl ComponentStatus {
 }
 
 str_enum! {
-    /// Which rule decided a component's current status (plan §7.4).
+    /// Which rule decided a component's current status.
     pub enum StatusSource {
         /// The monitors.
         Auto => "auto",

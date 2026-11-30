@@ -35,6 +35,7 @@ pub mod static_copy;
 pub mod subscribers;
 pub mod templates;
 pub mod tokens;
+pub mod used_once;
 pub mod users;
 
 use std::str::FromStr;

@@ -1,4 +1,4 @@
-//! The page banner and Statuspage indicator (plan §7.7).
+//! The page banner and Statuspage indicator.
 
 use yasp_model::{ComponentStatus, Impact, Indicator};
 

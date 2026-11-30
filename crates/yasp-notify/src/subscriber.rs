@@ -2,7 +2,7 @@
 //! incident and maintenance updates as email (plain text plus HTML) and as Web Push payloads.
 //!
 //! Only public data appears here: page and component names, incident titles and messages
-//! (plan §1 A7). Emails are table-based with inline styles and no remote images, so they
+//!. Emails are table-based with inline styles and no remote images, so they
 //! render the same in every client.
 
 use serde_json::Value;

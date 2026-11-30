@@ -1,5 +1,5 @@
 //! Uploaded images (logo, favicon), stored in the database so backups are complete
-//! (plan §1 A19).
+//!.
 
 use sea_orm::{ActiveModelTrait, ConnectionTrait, EntityTrait, Set};
 use uuid::Uuid;

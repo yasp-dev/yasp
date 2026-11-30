@@ -1,4 +1,4 @@
-//! Monitor aggregation across probes (plan §7.2 freshness, §7.3 quorum).
+//! Monitor aggregation across probes.
 //!
 //! A probe is *reporting* for a monitor when it is online, its last fresh result is newer
 //! than `2 × interval + timeout + 30 s`, and its damped state isn't `unknown`. With `R`
@@ -41,7 +41,7 @@ impl MonitorConfig {
 
     /// A result that arrives this long after it started is *late*. It is kept for history
     /// but never drives state, so a probe replaying its offline buffer can't cause phantom
-    /// alerts (plan §3.3).
+    /// alerts.
     #[must_use]
     pub fn late_after_ms(&self) -> i64 {
         2 * i64::from(self.schedule.interval_s) * 1000 + 60_000
@@ -190,7 +190,7 @@ impl Monitor {
         self.tracks.iter().map(|(p, t)| (*p, t))
     }
 
-    /// Applies new settings. States are kept and streaks reset (plan §7.3), so a
+    /// Applies new settings. States are kept and streaks reset, so a
     /// half-finished streak under the old thresholds can't trip the new ones.
     pub fn set_config(&mut self, config: MonitorConfig) {
         self.config = config;
@@ -234,7 +234,7 @@ impl Monitor {
         }
         // Inconclusive means "this probe can't tell". It must not keep the probe fresh, or a
         // probe with a broken network would keep voting with its last state. It goes stale
-        // and drops out of the quorum instead (plan §7.3).
+        // and drops out of the quorum instead.
         if obs.outcome == Outcome::Inconclusive {
             return Recorded::Applied(None);
         }

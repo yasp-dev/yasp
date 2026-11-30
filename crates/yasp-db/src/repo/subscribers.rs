@@ -1,4 +1,4 @@
-//! Subscribers (plan §4.4–4.6): email addresses with double opt-in, Web Push endpoints, and
+//! Subscribers: email addresses with double opt-in, Web Push endpoints, and
 //! Slack, Microsoft Teams or webhook addresses (confirmed by a link posted to them first, so
 //! the form can't be used to spam a channel someone doesn't control).
 //!
@@ -539,7 +539,32 @@ pub async fn confirm<C: ConnectionTrait>(
     get(db, id).await
 }
 
+/// Whether a push endpoint is on a public domain name, as every browser push service is.
+/// Address literals and local names are refused: an address never reaches the resolver's
+/// private-address check.
+#[must_use]
+pub fn push_host_ok(endpoint: &str) -> bool {
+    let Ok(u) = url::Url::parse(endpoint) else {
+        return false;
+    };
+    match u.host() {
+        Some(url::Host::Domain(d)) => {
+            let d = d.trim_end_matches('.').to_ascii_lowercase();
+            d.contains('.')
+                && !d.ends_with(".local")
+                && !d.ends_with(".internal")
+                && !d.ends_with(".localhost")
+                && d != "localhost"
+        }
+        _ => false,
+    }
+}
+
 /// Adds or refreshes a push subscription; push subscribers are confirmed right away.
+///
+/// Anyone can subscribe, so the endpoint must look like a push service's (see
+/// [`push_host_ok`]); names that resolve to private addresses are refused by the network
+/// policy when sending.
 ///
 /// # Errors
 /// [`Error::Invalid`] for a malformed subscription, or database errors.
@@ -552,6 +577,7 @@ pub async fn upsert_push<C: Db>(
     now: UnixMs,
 ) -> Result<Subscriber> {
     let ok = keys.endpoint.starts_with("https://")
+        && push_host_ok(&keys.endpoint)
         && keys.endpoint.len() <= 2048
         && (40..=200).contains(&keys.p256dh.len())
         && (8..=64).contains(&keys.auth.len());
@@ -848,7 +874,27 @@ pub async fn find_by_email<C: ConnectionTrait>(db: &C, email: &str) -> Result<Ve
 
 #[cfg(test)]
 mod tests {
-    use super::normalize_email;
+    use super::{normalize_email, push_host_ok};
+
+    #[test]
+    fn push_endpoints_must_be_on_public_names() {
+        assert!(push_host_ok("https://fcm.googleapis.com/fcm/send/abc"));
+        assert!(push_host_ok(
+            "https://updates.push.services.mozilla.com/wpush/v2/x"
+        ));
+        for bad in [
+            "https://169.254.169.254/latest/meta-data",
+            "https://[::1]/x",
+            "https://10.0.0.5/x",
+            "https://localhost/x",
+            "https://printer.local/x",
+            "https://metadata.google.internal/x",
+            "https://intranet/x",
+            "not a url",
+        ] {
+            assert!(!push_host_ok(bad), "{bad}");
+        }
+    }
 
     #[test]
     fn emails_are_normalized_and_checked() {

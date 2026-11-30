@@ -1,4 +1,4 @@
-//! Public status pages (plan §8): server-rendered, fast, and complete without JavaScript.
+//! Public status pages: server-rendered, fast, and complete without JavaScript.
 //!
 //! - `/`: banner, active incidents, upcoming maintenance, components with 90-day bars and
 //!   uptime, and the past 7 days.
@@ -9,7 +9,7 @@
 //!
 //! Responses carry a strong `ETag` and `Cache-Control: public, max-age=15,
 //! stale-while-revalidate=60`. Internal data (monitor names, targets, error messages) never
-//! appears here (plan §1 A7).
+//! appears here.
 
 use askama::Template;
 use axum::Router;
@@ -258,7 +258,7 @@ fn status_word(status: &str) -> String {
         .map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
 }
 
-/// Markdown to sanitised HTML (plan §5: a small allowlist, links get `rel=noopener nofollow`).
+/// Markdown to sanitised HTML (a small allowlist, links get `rel=noopener nofollow`).
 #[must_use]
 /// Markdown as plain text (for calendars).
 pub(crate) fn markdown_text(md: &str) -> String {
@@ -549,6 +549,9 @@ pub(crate) async fn viewer(st: &AppState, headers: &HeaderMap) -> Option<Viewer>
     let user = crate::auth::session::current_user(st, auth, headers)
         .await
         .ok()??;
+    if user.demo {
+        return None; // sees what anonymous visitors see
+    }
     let groups = yasp_db::repo::users::groups(&st.db, user.user_id)
         .await
         .unwrap_or_default();

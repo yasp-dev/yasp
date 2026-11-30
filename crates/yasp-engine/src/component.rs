@@ -1,4 +1,4 @@
-//! Component status evaluation (plan §7.4).
+//! Component status evaluation.
 //!
 //! Precedence, first match wins:
 //! 1. an active manual override;

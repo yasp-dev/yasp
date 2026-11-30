@@ -1,4 +1,4 @@
-//! Delivery workers (plan §4.3): claim due deliveries, send, record the outcome.
+//! Delivery workers: claim due deliveries, send, record the outcome.
 
 use std::sync::Arc;
 use std::time::Duration;

@@ -1,4 +1,4 @@
-//! Notifications (plan §4): outbox events fan out into deliveries, and workers send them.
+//! Notifications: outbox events fan out into deliveries, and workers send them.
 //!
 //! - [`dispatch::fan_out`] turns new events into deliveries, one per (event, target), so it can
 //!   be re-run after a crash without duplicates. Operator alerts for monitors under an

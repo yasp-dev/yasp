@@ -1,4 +1,4 @@
-//! Web Push (plan §4.6): message encryption per RFC 8291 (`aes128gcm`, RFC 8188) and server
+//! Web Push: message encryption per RFC 8291 (`aes128gcm`, RFC 8188) and server
 //! identification per RFC 8292 (VAPID, an ES256 JWT), sent through our own HTTP client so
 //! the network policy applies. Built directly on the RustCrypto crates yasp already uses;
 //! the encryption is checked against the RFC 8291 worked example.
@@ -200,6 +200,11 @@ pub async fn send(
     let Ok(url) = url::Url::parse(&keys.endpoint) else {
         return bad("endpoint is not a URL".into());
     };
+    // older subscriptions predate the check at sign-up: an address literal skips the
+    // resolver's private-address policy, so refuse it here too
+    if !yasp_db::repo::subscribers::push_host_ok(&keys.endpoint) {
+        return bad("endpoint must be on a public domain name".into());
+    }
     let audience = url.origin().ascii_serialization();
     let body = match serde_json::to_vec(msg)
         .map_err(|e| e.to_string())

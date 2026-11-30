@@ -1,4 +1,4 @@
-//! Runs each assigned monitor on its own schedule (plan §7.1).
+//! Runs each assigned monitor on its own schedule.
 //!
 //! - The first run waits a stable per-monitor jitter (`hash(monitor_id) mod interval`, at
 //!   most a minute), so a probe with many checks, or many probes restarting together, don't

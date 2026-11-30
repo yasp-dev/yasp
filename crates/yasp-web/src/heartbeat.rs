@@ -1,4 +1,4 @@
-//! Heartbeat receiver (plan §7.3): `GET|POST|HEAD /hb/{token}` records a ping and
+//! Heartbeat receiver: `GET|POST|HEAD /hb/{token}` records a ping and
 //! `/hb/{token}/fail` records an explicit failure. Each becomes a `check_results` row that the
 //! engine consumes like any probe result. Pings are limited to one per second per token.
 

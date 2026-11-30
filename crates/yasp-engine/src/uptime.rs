@@ -1,4 +1,4 @@
-//! Uptime and bar maths over `component_status_intervals` (plan §7.7).
+//! Uptime and bar maths over `component_status_intervals`.
 //!
 //! `uptime = 1 − (major + w × partial) / (window − maintenance − no_data)`, where `w` is the
 //! partial-outage weight (default 0.3). Degraded counts as up. Percentages are **floored** to
@@ -136,7 +136,7 @@ impl AddAssign for Breakdown {
 pub struct PartialWeight(u16);
 
 impl PartialWeight {
-    /// 0.3, following the Statuspage convention (plan open question 5).
+    /// 0.3, following the Statuspage convention.
     pub const DEFAULT: Self = Self(300);
 
     /// A weight in permille, clamped to 1000.

@@ -1,4 +1,4 @@
-//! Prometheus metrics (plan §10.7). OpenMetrics text at `/metrics`, optionally behind a
+//! Prometheus metrics. OpenMetrics text at `/metrics`, optionally behind a
 //! bearer token.
 
 use std::time::Instant;

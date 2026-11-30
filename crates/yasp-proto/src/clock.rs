@@ -1,4 +1,4 @@
-//! Clock-offset estimation (plan §3.4).
+//! Clock-offset estimation.
 //!
 //! Each exchange gives the probe a sample: it sent at `t0`, the center stamped `t1`, and the
 //! response arrived at `t3`. Treating the center's receive and send times as equal, the probe's

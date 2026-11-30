@@ -1,4 +1,4 @@
-//! Schema snapshot per backend (plan §12). Applying every migration to an empty database
+//! Schema snapshot per backend. Applying every migration to an empty database
 //! must produce exactly the committed snapshot. A diff means a migration changed. That is
 //! fine before release; after release only new migrations may change the schema.
 //!
