@@ -126,11 +126,22 @@ release:
 | `ghcr.io/yasp-dev/yasp-probe` | A remote probe, to run checks from other locations |
 | `ghcr.io/yasp-dev/yasp-saml` | The server with [SAML sign-in](docs/saml.md) added |
 
+To try it, one command:
+
+```sh
+docker run -d --name yasp -p 8080:8080 -v yasp-data:/data -e YASP_EMAIL_LOGIN__ENABLED=true ghcr.io/yasp-dev/yasp
+docker exec yasp yasp admin invite --email you@example.com --role admin   # a one-time sign-in link
+```
+
+It makes its own encryption key on first start, in `yasp.key` in the volume. For anything that
+matters, generate one and pass it explicitly, so it lives somewhere other than the data, and set
+your real address:
+
 ```sh
 docker run --rm ghcr.io/yasp-dev/yasp keys generate   # prints an encryption key; back it up
 
 docker run -d --name yasp -p 8080:8080 -v yasp-data:/data \
-  -e YASP_BASE_URL=http://localhost:8080 \
+  -e YASP_BASE_URL=https://status.example.com \
   -e 'YASP_ENCRYPTION__KEYS=[{id="k1",key="base64:PASTE_YOUR_KEY_HERE"}]' \
   ghcr.io/yasp-dev/yasp
 ```
@@ -173,7 +184,7 @@ The toolchain pinned in `rust-toolchain.toml` installs itself through rustup:
 
 ```sh
 cargo build --release -p yasp              # the binary is target/release/yasp
-cargo build --release -p yasp --features saml   # with SAML (needs libxmlsec1-dev)
+cargo build --release -p yasp --features saml   # with SAML (needs libxmlsec1-dev, libxml2-dev, libclang-dev, pkg-config)
 ```
 
 Or build any of the images: `docker build -f deploy/docker/Dockerfile --target yasp -t yasp .`
@@ -251,7 +262,7 @@ provider.
 cargo test                                                     # SQLite
 docker run -d --name yasp-pg -e POSTGRES_USER=yasp -e POSTGRES_PASSWORD=yasp \
   -p 127.0.0.1:55432:5432 postgres:17-alpine
-YASP_TEST_DB=postgres://yasp:yasp@127.0.0.1:55432/yasp cargo test   # Postgres
+YASP_TEST_DB=postgres://yasp:yasp@127.0.0.1:55432/yasp cargo test -p yasp-db   # the database layer on Postgres
 cargo test -p yasp-web --features saml --test saml             # SAML (needs libxmlsec1-dev)
 ```
 

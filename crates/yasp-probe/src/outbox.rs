@@ -1,4 +1,4 @@
-//! Results waiting for upload. In memory for now (the disk-backed JSONL buffer is v0.2):
+//! Results waiting for upload, kept in memory:
 //! bounded, oldest dropped first with a gap marker so the center knows data is missing.
 
 use std::collections::{HashMap, VecDeque};

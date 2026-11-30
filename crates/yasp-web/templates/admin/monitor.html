@@ -53,6 +53,7 @@
 {% if channels.is_empty() %}<div class="empty"><p>No alert channels yet{% if nav.role == yasp_model::Role::Admin %}. <a href="/admin/notifications">Add one</a>{% endif %}.</p></div>{% else %}
 <div class="checklist">{% for c in channels %}<label class="check"><input type="checkbox" name="channel" value="{{ c.id }}"{% if c.checked %} checked{% endif %}{% if !can_edit %} disabled{% endif %}><span>{{ c.name }}</span></label>{% endfor %}</div>
 <p class="field-note">If none is selected, every enabled channel is alerted.</p>
+<label class="check"><input type="checkbox" role="switch" name="alert_degraded"{% if m.def.alert_degraded %} checked{% endif %}{% if !can_edit %} disabled{% endif %}><span>Also alert when it's degraded (up, but slow)</span></label>
 {% if can_edit %}<div class="actions"><button class="sm">{{ "check"|icon }}Save alerts</button></div>{% endif %}{% endif %}</form>
 {% if !escalate_to.is_empty() %}<form method="post" action="/admin/monitors/{{ m.id }}/escalation" class="escalate"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
 <h3>{{ "megaphone"|icon }}If nobody acknowledges</h3>

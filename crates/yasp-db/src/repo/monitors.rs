@@ -141,10 +141,10 @@ impl MonitorDef {
         } else if self.kind == MonitorKind::Heartbeat {
             // Only the period matters; timeouts and retries don't apply to pings.
             let period = self.schedule.interval_s;
-            if !(Schedule::MIN_INTERVAL_S..=Schedule::MAX_INTERVAL_S).contains(&period) {
+            if !(Schedule::MIN_INTERVAL_S..=Schedule::MAX_HEARTBEAT_S).contains(&period) {
                 return Err(invalid(
                     "interval_s",
-                    "heartbeat period must be 10 s to 1 day",
+                    "heartbeat period must be 10 s to 1 week",
                 ));
             }
         } else {
@@ -622,6 +622,30 @@ pub async fn delete<C: Db>(db: &C, id: MonitorId) -> Result<bool> {
 ///
 /// # Errors
 /// [`Error::NotFound`] if the monitor or a probe doesn't exist, or a database error.
+/// Whether the monitor alerts its channels when it's degraded (up, but slow), not only
+/// when it's down.
+///
+/// # Errors
+/// [`Error::NotFound`] or database errors.
+pub async fn set_alert_degraded<C: ConnectionTrait>(
+    db: &C,
+    id: MonitorId,
+    alert_degraded: bool,
+) -> Result<()> {
+    let res = monitors::Entity::update_many()
+        .col_expr(
+            monitors::Column::AlertDegraded,
+            sea_orm::sea_query::Expr::value(alert_degraded),
+        )
+        .filter(monitors::Column::Id.eq(id.uuid()))
+        .exec(db)
+        .await?;
+    if res.rows_affected == 0 {
+        return Err(Error::NotFound("monitor"));
+    }
+    Ok(())
+}
+
 pub async fn set_probes<C: Db>(db: &C, id: MonitorId, probes: &[ProbeId]) -> Result<()> {
     let txn = crate::migrate::begin_write(db).await?;
     let old: BTreeSet<ProbeId> = probes_of(&txn, id).await?.into_iter().collect();

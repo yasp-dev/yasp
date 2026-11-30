@@ -515,7 +515,9 @@ pub async fn set_customisation<C: ConnectionTrait>(
     if css.as_ref().is_some_and(|v| v.contains('<')) {
         return Err(Error::Invalid {
             field: "custom_css",
-            reason: "CSS can't contain \"<\"".into(),
+            reason: "can't contain \"<\", which could end the page's style element; \
+                     write \\3C instead inside a string"
+                .into(),
         });
     }
     if from

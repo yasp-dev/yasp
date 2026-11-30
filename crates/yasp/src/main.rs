@@ -100,6 +100,9 @@ enum KeysCommand {
         #[arg(long, default_value = "k1")]
         id: String,
     },
+    /// Re-encrypt every stored secret with the first (primary) key in `encryption.keys`,
+    /// so the other keys can be removed. Safe while yasp runs.
+    Rotate,
 }
 
 #[derive(Debug, Subcommand)]
@@ -203,11 +206,26 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
                 keyring.ids().count(),
                 keyring.primary_id()
             );
+            let mut sign_in: Vec<String> = Vec::new();
+            if let Some(o) = &c.oidc {
+                sign_in.push(format!("OIDC ({})", o.issuer));
+            }
+            if c.saml.is_some() {
+                sign_in.push("SAML".into());
+            }
+            if c.email_login.enabled {
+                sign_in.push("email links".into());
+            }
+            if c.demo.enabled {
+                sign_in.push("read-only demo".into());
+            }
             println!(
-                "  oidc:            {}",
-                c.oidc
-                    .as_ref()
-                    .map_or("not configured (dashboard disabled)", |o| o.issuer.as_str())
+                "  sign-in:         {}",
+                if sign_in.is_empty() {
+                    "none (the dashboard is off)".to_owned()
+                } else {
+                    sign_in.join(", ")
+                }
             );
         }
         Command::Migrate { database_url } => {
@@ -235,6 +253,32 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
                 "Store this key safely and separately from your backups: without it, \
                  encrypted settings in the database can't be read."
             );
+        }
+        Command::Keys(KeysCommand::Rotate) => {
+            let c = load()?;
+            let keyring = c.keyring()?;
+            let db = yasp_db::connect(secrecy::ExposeSecret::expose_secret(&c.database.url))
+                .await
+                .context("connecting to the database")?;
+            yasp_db::migrate::run(&db).await?;
+            yasp_db::repo::secrets::ensure_key_check(&db, &keyring)
+                .await
+                .context("the configured keys can't read this database")?;
+            let n =
+                yasp_db::repo::secrets::rotate_all(&db, &keyring, 200, yasp_db::now_ms()).await?;
+            yasp_db::repo::secrets::refresh_key_check(&db, &keyring).await?;
+            db.close().await?;
+            println!(
+                "re-encrypted {n} secret(s) with key {:?}; the database now needs only that key",
+                keyring.primary_id()
+            );
+            if keyring.ids().count() > 1 {
+                println!(
+                    "You can remove the other keys from encryption.keys. Links in emails sent \
+                     before now (manage or unsubscribe) stop working once the key they were \
+                     signed with is gone, so you may want to keep the old keys a while."
+                );
+            }
         }
         Command::Probe(cmd) => {
             let c = load()?;
@@ -570,12 +614,22 @@ async fn backup(url: &str, file: &std::path::Path) -> anyhow::Result<()> {
         db.close().await?;
         Ok(())
     } else if url.starts_with("postgres") {
-        let status = std::process::Command::new("pg_dump")
+        let status = match std::process::Command::new("pg_dump")
             .args(["--format=custom", "--no-owner", "--file"])
             .arg(file)
             .arg(url)
             .status()
-            .context("running pg_dump (install the PostgreSQL client tools)")?;
+        {
+            Ok(s) => s,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => anyhow::bail!(
+                "pg_dump isn't installed here (the yasp image doesn't include it). Run it \
+                 from a machine or container that has it, for example:\n  docker run --rm \
+                 -v \"$PWD\":/backup postgres:17 pg_dump --format=custom --no-owner \
+                 --file /backup/yasp.dump 'postgres://…'\nusing the same address as \
+                 database.url. Keep the encryption key separately; it isn't in the dump."
+            ),
+            Err(e) => return Err(e).context("running pg_dump"),
+        };
         anyhow::ensure!(status.success(), "pg_dump failed");
         Ok(())
     } else {
@@ -607,12 +661,20 @@ async fn restore(url: &str, file: &std::path::Path) -> anyhow::Result<()> {
         std::fs::copy(file, &path).with_context(|| format!("copying over {}", path.display()))?;
         Ok(())
     } else if url.starts_with("postgres") {
-        let status = std::process::Command::new("pg_restore")
+        let status = match std::process::Command::new("pg_restore")
             .args(["--clean", "--if-exists", "--no-owner", "--dbname"])
             .arg(url)
             .arg(file)
             .status()
-            .context("running pg_restore (install the PostgreSQL client tools)")?;
+        {
+            Ok(s) => s,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => anyhow::bail!(
+                "pg_restore isn't installed here (the yasp image doesn't include it). Run it \
+                 from a machine or container that has it, for example the postgres:17 image, \
+                 against the same address as database.url"
+            ),
+            Err(e) => return Err(e).context("running pg_restore"),
+        };
         anyhow::ensure!(status.success(), "pg_restore failed");
         Ok(())
     } else {

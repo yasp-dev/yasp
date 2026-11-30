@@ -97,8 +97,9 @@ async fn login(State(state): State<AppState>, Query(q): Query<LoginQuery>) -> Re
             return page(
                 StatusCode::BAD_GATEWAY,
                 "Identity provider unreachable",
-                "yasp couldn't reach the identity provider. If it is down, post updates with \
-                 the break-glass CLI on the server (`yasp incident …`).",
+                "yasp couldn't reach the identity provider. While it's down, post updates through \
+                 the REST API with an API token, or turn on email sign-in and run \
+                 `yasp admin invite --email … --role admin` on the server for a one-time link.",
             );
         }
     };

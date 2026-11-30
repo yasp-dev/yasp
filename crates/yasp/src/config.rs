@@ -17,7 +17,8 @@ use secrecy::{ExposeSecret, SecretString};
 use serde::Deserialize;
 use yasp_crypto::{Keyring, MasterKey};
 
-/// Top-level keys, for filtering environment variables.
+/// Top-level keys, for filtering environment variables: every field of [`Config`] must be
+/// here, or its `YASP_…` variables are silently ignored (`env_reaches_every_section` checks).
 const KEYS: &[&str] = &[
     "base_url",
     "listen",
@@ -25,6 +26,8 @@ const KEYS: &[&str] = &[
     "encryption",
     "oidc",
     "saml",
+    "email_login",
+    "demo",
     "bootstrap",
     "server",
     "tls",
@@ -37,14 +40,17 @@ const KEYS: &[&str] = &[
 #[serde(deny_unknown_fields)]
 pub struct Config {
     /// Public base URL, e.g. `https://status.example.com`. Used in links, emails, feeds and
-    /// OIDC redirects.
+    /// OIDC redirects. Defaults to `http://localhost:8080`, for trying yasp out.
+    #[serde(default = "default_base_url")]
     pub base_url: String,
     /// Address to listen on.
     #[serde(default = "default_listen")]
     pub listen: SocketAddr,
     /// Database.
     pub database: Database,
-    /// Encryption keys for secrets at rest.
+    /// Encryption keys for secrets at rest. With SQLite and no keys, yasp keeps one in
+    /// `yasp.key` next to the database, made on first start.
+    #[serde(default)]
     pub encryption: Encryption,
     /// OpenID Connect login for the dashboard. Without it the dashboard is unavailable.
     #[serde(default)]
@@ -87,11 +93,99 @@ pub struct Database {
 }
 
 /// `[encryption]`
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Encryption {
     /// Keys, primary first. Generate with `yasp keys generate`.
+    #[serde(default)]
     pub keys: Vec<KeyEntry>,
+}
+
+fn default_base_url() -> String {
+    "http://localhost:8080".to_owned()
+}
+
+/// Where yasp keeps its own key when none is configured: `yasp.key` beside a SQLite
+/// database file. `None` for Postgres and in-memory SQLite, which need a configured key.
+#[must_use]
+pub fn key_file_for(database_url: &str) -> Option<PathBuf> {
+    let rest = database_url
+        .strip_prefix("sqlite://")
+        .or_else(|| database_url.strip_prefix("sqlite:"))?;
+    let path = rest.split('?').next().unwrap_or_default();
+    if path.is_empty() || path == ":memory:" || path.contains("mode=memory") {
+        return None;
+    }
+    let dir = Path::new(path)
+        .parent()
+        .filter(|d| !d.as_os_str().is_empty());
+    Some(dir.map_or_else(|| PathBuf::from("yasp.key"), |d| d.join("yasp.key")))
+}
+
+/// Reads the key file, creating it with a new key if it doesn't exist. Returns the key and
+/// whether it was created now.
+fn load_or_create_key(file: &Path) -> Result<(KeyEntry, bool), ConfigError> {
+    let invalid = |reason: String| ConfigError::Invalid {
+        key: "encryption.keys",
+        reason,
+    };
+    match std::fs::read_to_string(file) {
+        Ok(text) => {
+            let line = text
+                .lines()
+                .map(str::trim)
+                .find(|l| !l.is_empty() && !l.starts_with('#'))
+                .ok_or_else(|| invalid(format!("{} has no key in it", file.display())))?;
+            let (id, key) = line.split_once(char::is_whitespace).ok_or_else(|| {
+                invalid(format!("{}: expected \"<id> base64:…\"", file.display()))
+            })?;
+            Ok((
+                KeyEntry {
+                    id: id.to_owned(),
+                    key: SecretString::from(key.trim().to_owned()),
+                },
+                false,
+            ))
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            let key = MasterKey::generate("k1").map_err(|e| invalid(e.to_string()))?;
+            let text = format!(
+                "# yasp's encryption key, made on first start. Back it up, separately from\n\
+                 # database backups: without it, stored secrets can't be read.\n{} {}\n",
+                key.id(),
+                key.encode().as_str()
+            );
+            write_private(file, &text).map_err(|e| {
+                invalid(format!(
+                    "no encryption.keys configured, and {} can't be written: {e}",
+                    file.display()
+                ))
+            })?;
+            Ok((
+                KeyEntry {
+                    id: key.id().to_owned(),
+                    key: SecretString::from(key.encode().as_str().to_owned()),
+                },
+                true,
+            ))
+        }
+        Err(e) => Err(invalid(format!("reading {}: {e}", file.display()))),
+    }
+}
+
+/// Writes a new file readable only by its owner, failing if it already exists.
+fn write_private(file: &Path, text: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    let mut f = opts.open(file)?;
+    f.write_all(text.as_bytes())?;
+    f.sync_all()
 }
 
 /// One `[[encryption.keys]]` entry.
@@ -120,7 +214,7 @@ pub struct Oidc {
     /// Role → claim values that grant it, e.g. `admin = ["yasp-admins"]`.
     #[serde(default)]
     pub role_map: BTreeMap<String, Vec<String>>,
-    /// Audience for API client-credentials tokens.
+    /// Reserved for API client-credentials tokens; not used yet (a warning is logged).
     #[serde(default)]
     pub api_audience: Option<String>,
 }
@@ -186,7 +280,7 @@ pub struct Bootstrap {
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Server {
-    /// Reverse proxies whose `X-Forwarded-For`/`Forwarded` headers are trusted.
+    /// Reverse proxies whose `X-Forwarded-For` header is trusted.
     #[serde(default)]
     pub trusted_proxies: Vec<IpNet>,
     /// Require this bearer token on `/metrics`.
@@ -319,10 +413,23 @@ impl Config {
                     .any(|t| k == *t || k.strip_prefix(t).is_some_and(|r| r.starts_with("__")))
             })
             .split("__");
-        let config: Self = fig
+        let mut config: Self = fig
             .merge(env)
             .extract()
             .map_err(|e| ConfigError::Parse(e.to_string()))?;
+        if config.encryption.keys.is_empty()
+            && let Some(file) = key_file_for(config.database.url.expose_secret())
+        {
+            let (key, created) = load_or_create_key(&file)?;
+            if created {
+                eprintln!(
+                    "yasp: no encryption.keys configured, so it made one and saved it in {}. \
+                     Back that file up separately from your database backups.",
+                    file.display()
+                );
+            }
+            config.encryption.keys.push(key);
+        }
         config.validate()?;
         Ok(config)
     }
@@ -342,6 +449,17 @@ impl Config {
         }
         yasp_db::Backend::from_url(self.database.url.expose_secret())
             .map_err(|e| invalid("database.url", &e.to_string()))?;
+        if self
+            .vapid
+            .subject
+            .as_deref()
+            .is_some_and(|s| !(s.starts_with("mailto:") || s.starts_with("https://")))
+        {
+            return Err(invalid(
+                "vapid.subject",
+                "must be a mailto: address or an https:// URL",
+            ));
+        }
         self.keyring()
             .map_err(|e| invalid("encryption.keys", &e.to_string()))?;
         if let Some(o) = &self.oidc {
@@ -576,6 +694,63 @@ mod tests {
                 Some("k1")
             );
             assert_eq!(c.bootstrap.admin_emails, vec!["you@example.com"]);
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn sqlite_without_a_key_makes_one_and_keeps_it() {
+        Jail::expect_with(|jail| {
+            std::fs::create_dir("data").map_err(|e| e.to_string())?;
+            jail.set_env("YASP_DATABASE__URL", "sqlite://data/yasp.db?mode=rwc");
+            let first = Config::load(None).map_err(|e| e.to_string())?;
+            assert_eq!(first.base_url(), "http://localhost:8080");
+            let file = Path::new("data/yasp.key");
+            assert!(file.exists());
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let mode = std::fs::metadata(file)
+                    .map_err(|e| e.to_string())?
+                    .permissions()
+                    .mode();
+                assert_eq!(mode & 0o777, 0o600);
+            }
+            let again = Config::load(None).map_err(|e| e.to_string())?;
+            assert_eq!(
+                first.encryption.keys[0].key.expose_secret(),
+                again.encryption.keys[0].key.expose_secret(),
+                "the same key on every start"
+            );
+            assert!(again.keyring().is_ok());
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn postgres_without_a_key_is_refused() {
+        Jail::expect_with(|jail| {
+            jail.set_env("YASP_DATABASE__URL", "postgres://u:p@db/yasp");
+            let err = Config::load(None)
+                .err()
+                .map(|e| e.to_string())
+                .unwrap_or_default();
+            assert!(err.contains("encryption.keys"), "{err}");
+            assert!(!Path::new("yasp.key").exists());
+            Ok(())
+        });
+    }
+
+    #[test]
+    fn env_reaches_every_section() {
+        // the variables README and docs/demo.md tell container users to set
+        Jail::expect_with(|jail| {
+            minimal(jail)?;
+            jail.set_env("YASP_EMAIL_LOGIN__ENABLED", "true");
+            jail.set_env("YASP_DEMO__ENABLED", "true");
+            let c = Config::load(None).map_err(|e| e.to_string())?;
+            assert!(c.email_login.enabled);
+            assert!(c.demo.enabled);
             Ok(())
         });
     }

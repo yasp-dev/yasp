@@ -1,6 +1,6 @@
 [package]
 name = "xtask"
-description = "Repository automation (release builds, size budgets, fixture generation)."
+description = "Development helpers (a local identity provider for trying sign-in)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

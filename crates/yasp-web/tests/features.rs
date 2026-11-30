@@ -1189,3 +1189,138 @@ async fn probes_get_new_credentials_are_deleted_and_install_in_one_line() {
         assert!(st.success(), "install.sh has a syntax error");
     }
 }
+
+#[tokio::test]
+async fn a_resolved_incident_can_be_reopened() {
+    use yasp_db::repo::incidents::{self, NewIncident, NewUpdate, Source};
+    let h = harness().await;
+    let s = session(&h, Role::Editor).await;
+    let inc = incidents::create_incident(
+        &h.db,
+        NewIncident {
+            title: "API errors".into(),
+            impact: Impact::Minor,
+            status: IncidentStatus::Investigating,
+            body_md: "Looking into it.".into(),
+            components: vec![],
+            publish: true,
+            notify: false,
+            started_at: None,
+            created_by: None,
+            source: Source::Manual,
+        },
+        0,
+    )
+    .await
+    .unwrap();
+    incidents::add_update(
+        &h.db,
+        inc.id,
+        NewUpdate {
+            status: "resolved".into(),
+            body_md: "Fixed.".into(),
+            components: vec![],
+            notify: false,
+            created_by: None,
+        },
+        1,
+    )
+    .await
+    .unwrap();
+    let page = get(&h, &format!("/admin/incidents/{}", inc.id), Some(&s.cookie)).await;
+    assert!(page.body.contains("Reopen incident"), "{}", page.body);
+
+    // a message is required
+    let r = post_form(
+        &h,
+        &format!("/admin/incidents/{}/reopen", inc.id),
+        Some(&s.cookie),
+        &[("_csrf", &s.csrf), ("body", "")],
+    )
+    .await;
+    assert_ne!(r.status, StatusCode::SEE_OTHER);
+
+    let r = post_form(
+        &h,
+        &format!("/admin/incidents/{}/reopen", inc.id),
+        Some(&s.cookie),
+        &[("_csrf", &s.csrf), ("body", "It's back.")],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let after = incidents::get(&h.db, inc.id).await.unwrap().unwrap();
+    assert!(after.resolved_at.is_none());
+    let updates = incidents::updates(&h.db, inc.id).await.unwrap();
+    assert!(
+        updates.iter().any(|u| u.body_md == "It's back."),
+        "{updates:?}"
+    );
+
+    // an open incident has nothing to reopen
+    let r = post_form(
+        &h,
+        &format!("/admin/incidents/{}/reopen", inc.id),
+        Some(&s.cookie),
+        &[("_csrf", &s.csrf), ("body", "Again?")],
+    )
+    .await;
+    assert!(r.body.contains("only a resolved incident"), "{}", r.body);
+}
+
+#[tokio::test]
+async fn alerting_on_degraded_is_a_dashboard_setting() {
+    let h = harness().await;
+    let s = session(&h, Role::Editor).await;
+    let m = monitors::create(
+        &h.db,
+        &h.kr,
+        monitors::MonitorDef::new(
+            "web",
+            "Website",
+            CheckSpec::Http(HttpCheck::get("https://example.com")),
+        ),
+        0,
+    )
+    .await
+    .unwrap();
+    yasp_db::repo::channels::create(
+        &h.db,
+        &h.kr,
+        "ops",
+        "Ops email",
+        yasp_db::repo::channels::ChannelConfig::Email {
+            to: vec!["ops@example.com".into()],
+        },
+        0,
+    )
+    .await
+    .unwrap();
+    let page = get(&h, &format!("/admin/monitors/{}", m.id), Some(&s.cookie)).await;
+    assert!(page.body.contains("name=\"alert_degraded\""));
+    let uri = format!("/admin/monitors/{}/channels", m.id);
+    let r = post_form(
+        &h,
+        &uri,
+        Some(&s.cookie),
+        &[("_csrf", &s.csrf), ("alert_degraded", "on")],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    assert!(
+        monitors::get(&h.db, m.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .def
+            .alert_degraded
+    );
+    post_form(&h, &uri, Some(&s.cookie), &[("_csrf", &s.csrf)]).await;
+    assert!(
+        !monitors::get(&h.db, m.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .def
+            .alert_degraded
+    );
+}

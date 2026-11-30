@@ -290,6 +290,28 @@ async fn people_and_push_tokens_stay_hidden() {
         page.body
     );
     assert!(!page.body.contains(&token));
+
+    // nor a webhook's signing secret
+    let ch = yasp_db::repo::channels::create(
+        &h.db,
+        &h.kr,
+        "hook",
+        "Hook",
+        yasp_db::repo::channels::ChannelConfig::Webhook {
+            url: "https://hooks.example.com/x".into(),
+        },
+        0,
+    )
+    .await
+    .unwrap();
+    let secret = yasp_db::repo::channels::webhook_secret(&h.db, &h.kr, ch.id)
+        .await
+        .unwrap();
+    let page = get(&h, "/admin/notifications", Some(&cookie)).await;
+    assert_eq!(page.status, StatusCode::OK);
+    assert!(page.body.contains("Hook"));
+    assert!(!page.body.contains(&secret));
+    assert!(!page.body.contains("whsec_"));
 }
 
 #[tokio::test]

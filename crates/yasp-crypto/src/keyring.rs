@@ -332,8 +332,8 @@ impl Keyring {
             .map_err(|_| Error::Decrypt)
     }
 
-    /// Whether `sealed` was sealed under an older key and should be re-sealed by
-    /// `yasp keys rotate`.
+    /// Whether `sealed` was sealed under an older key and should be re-sealed
+    /// (`yasp keys rotate`).
     #[must_use]
     pub fn needs_rotation(&self, sealed: &Sealed) -> bool {
         sealed.key_id != self.primary().id

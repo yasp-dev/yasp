@@ -65,7 +65,7 @@ key = "/etc/yasp/origin-key.pem"
 Automatic certificates (`[tls] acme_email`) work too, as long as Cloudflare passes
 `http://…/.well-known/acme-challenge/` requests through to yasp on port 80.
 
-List the proxy's addresses in `[server] trusted_proxies` so view counts and rate limits see
+List the proxy's addresses in `[server] trusted_proxies` so rate limits see
 visitors' addresses rather than the proxy's.
 
 ## Deploying every release automatically

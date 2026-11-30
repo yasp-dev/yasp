@@ -385,3 +385,39 @@ async fn statuspage_compatible_read_api() {
         "private pages stay private"
     );
 }
+
+#[tokio::test]
+async fn subscribers_of_any_page() {
+    use yasp_db::repo::subscribers;
+    let h = harness().await;
+    let admin = token(&h, Role::Admin).await;
+    let main = pages::ensure_default(&h.db, 0).await.unwrap();
+    let eu = pages::create(&h.db, "EU", "eu", 0).await.unwrap();
+    subscribers::import_email(&h.db, main.id, "a@example.com", &[], true, "en", 0)
+        .await
+        .unwrap();
+    subscribers::import_email(&h.db, eu.id, "b@example.com", &[], true, "en", 0)
+        .await
+        .unwrap();
+    subscribers::import_email(&h.db, eu.id, "c@example.com", &[], true, "en", 0)
+        .await
+        .unwrap();
+
+    let (s, v, _) = call(&h, "GET", "/api/v1/subscribers", Some(&admin), None).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(v["counts"]["email"], 1);
+    let (s, v, _) = call(&h, "GET", "/api/v1/subscribers?page=eu", Some(&admin), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(v["page"], "eu");
+    assert_eq!(v["counts"]["email"], 2);
+    assert_eq!(v["subscribers"].as_array().unwrap().len(), 2);
+    let (s, _, _) = call(
+        &h,
+        "GET",
+        "/api/v1/subscribers?page=nope",
+        Some(&admin),
+        None,
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+}

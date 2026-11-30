@@ -252,7 +252,7 @@ impl Worker {
                     settings::get::<_, settings::Smtp>(&self.db, settings::SMTP).await?
                 else {
                     return Ok(Sent::Transient {
-                        error: "SMTP is not configured (Settings → Email)".into(),
+                        error: "SMTP is not configured (Notifications → Email delivery)".into(),
                         code: None,
                         retry_after_ms: None,
                     });
@@ -271,7 +271,7 @@ impl Worker {
                     settings::get::<_, settings::Smtp>(&self.db, settings::SMTP).await?
                 else {
                     return Ok(Sent::Transient {
-                        error: "SMTP is not configured (Settings → Email)".into(),
+                        error: "SMTP is not configured (Notifications → Email delivery)".into(),
                         code: None,
                         retry_after_ms: None,
                     });

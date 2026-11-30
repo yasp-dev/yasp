@@ -29,6 +29,7 @@ pub(super) fn routes() -> Router<AppState> {
         .route("/channels", post(create_channel))
         .route("/channels/{id}/test", post(test_channel))
         .route("/channels/{id}/toggle", post(toggle_channel))
+        .route("/channels/{id}/secret", post(channel_secret))
         .route("/channels/{id}/delete", post(delete_channel))
         .route("/deliveries/{id}/retry", post(retry_delivery))
 }
@@ -40,6 +41,8 @@ struct ChannelLine {
     target: String,
     enabled: bool,
     secret: Option<String>,
+    /// The secret it still needs before it can be turned on (after a config import).
+    missing: Option<&'static str>,
 }
 
 struct DeliveryLine {
@@ -128,14 +131,16 @@ async fn build(
     let names: HashMap<Uuid, String> = all.iter().map(|c| (c.id, c.name.clone())).collect();
     let mut lines = Vec::new();
     for c in all {
-        // only webhook signing secrets are shown (users need them to verify requests)
+        // only webhook signing secrets are shown (users need them to verify requests), and
+        // never to demo visitors
         let secret = match c.config {
-            ChannelConfig::Webhook { .. } => {
+            ChannelConfig::Webhook { .. } if !user.demo => {
                 Some(channels::webhook_secret(&st.db, &st.keyring, c.id).await?)
             }
             _ => None,
         };
         lines.push(ChannelLine {
+            missing: c.missing_secret(),
             id: c.id.to_string(),
             kind: c.config.kind(),
             target: c.config.target(),
@@ -455,9 +460,43 @@ async fn toggle_channel(
                     "Channel enabled"
                 },
             ),
+            Err(yasp_db::Error::Invalid { reason, .. }) => {
+                show(&st, &user, None, Some(format!("{}: {reason}.", c.name))).await
+            }
             Err(e) => internal_error(e),
         },
         Err(r) => r,
+    }
+}
+
+/// Adds or replaces the secret of a channel that takes one (bot token, routing key, API
+/// key), e.g. one created by a config import.
+async fn channel_secret(
+    State(st): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<String>,
+    form: FormData,
+) -> Response {
+    if let Err(r) = user.require(Role::Admin) {
+        return r;
+    }
+    let c = match find(&st, &id).await {
+        Ok(c) => c,
+        Err(r) => return r,
+    };
+    let secret = form.text("secret").unwrap_or_default();
+    match channels::set_secret(&st.db, &st.keyring, c.id, &secret, yasp_db::now_ms()).await {
+        Ok(()) => done(
+            "/admin/notifications",
+            &format!(
+                "Saved the {}; turn the channel on when you're ready",
+                c.config.secret_name()
+            ),
+        ),
+        Err(yasp_db::Error::Invalid { reason, .. }) => {
+            show(&st, &user, None, Some(format!("{}: {reason}.", c.name))).await
+        }
+        Err(e) => internal_error(e),
     }
 }
 

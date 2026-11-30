@@ -764,7 +764,25 @@ pub async fn import<C: Db>(
             r.add("channel", &c.slug, "unchanged");
         } else {
             r.add("channel", &c.slug, "create");
-            if !dry_run {
+            if c.config.needs_secret() {
+                // secrets aren't exported: it waits, switched off, for its secret
+                r.warnings.push(format!(
+                    "channel {}: add its {} under Notifications, then turn it on",
+                    c.slug,
+                    c.config.secret_name()
+                ));
+                if !dry_run {
+                    channels::create_awaiting_secret(
+                        db,
+                        keyring,
+                        &c.slug,
+                        &c.name,
+                        c.config.clone(),
+                        now,
+                    )
+                    .await?;
+                }
+            } else if !dry_run {
                 let created =
                     channels::create(db, keyring, &c.slug, &c.name, c.config.clone(), now).await?;
                 if !c.enabled {

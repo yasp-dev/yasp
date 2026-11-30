@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-30
+
+### Added
+- **Try it with one command.** With SQLite and no `encryption.keys`, yasp makes a key on first start and keeps it in `yasp.key` next to the database, readable only by yasp. `base_url` defaults to `http://localhost:8080`. Postgres still needs a configured key.
+- `yasp keys rotate` re-encrypts every stored secret with the primary key and updates the startup check, so old keys can finally be removed.
+- **Reopen** a resolved incident from its page ("Happening again?"), with a new update and optional notifications.
+- **Also alert when it's degraded**: a switch in a monitor's alert settings (before, only a config import could set it).
+- `GET /api/v1/subscribers?page=SLUG` lists any page's subscribers, not just the main page's.
+- New docs: getting started, how it works, configuration reference, building from source, monitors, status pages, incidents and maintenance, notifications, API and Terraform, and operations.
+- `[vapid] subject` is used for browser push (it was accepted but ignored).
+
+### Fixed
+- `YASP_EMAIL_LOGIN__ENABLED` and `YASP_DEMO__ENABLED` were silently ignored: only the file could turn email sign-in and the demo on, although the README told Docker users to use the variable.
+- Config import failed on Telegram, PagerDuty and Opsgenie channels, whose secrets aren't exported. They're now created switched off, with a field to add the secret, and can't be turned on without it.
+- Heartbeat monitors offered a "1 week" period that couldn't be saved; heartbeats now go up to a week.
+- The "identity provider unreachable" page pointed to a `yasp incident` command that doesn't exist.
+- `yasp check-config` reported only OIDC and called the dashboard off when SAML or email sign-in was set up.
+- `yasp backup` and `yasp restore` on Postgres say how to run `pg_dump`/`pg_restore` elsewhere when they aren't installed (the image doesn't include them).
+- The webhook signing secret's copy button overlapped the secret, and demo visitors could see signing secrets.
+- Delivery errors pointed to a "Settings → Email" screen that doesn't exist.
+
 ## [0.1.1] - 2026-11-29
 
 ### Added
@@ -159,6 +180,7 @@ All notable changes to this project are documented here. The format follows
 - The status page uses spacing instead of rules between components and groups, and the colour key moved below the list.
 - Bar and chart tooltips are one shared popover that stays put while the page scrolls and glides between bars.
 
-[Unreleased]: https://github.com/yasp-dev/yasp/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/yasp-dev/yasp/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/yasp-dev/yasp/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/yasp-dev/yasp/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/yasp-dev/yasp/releases/tag/v0.1.0

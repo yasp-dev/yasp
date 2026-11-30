@@ -989,15 +989,37 @@ async fn create_maintenance(State(st): State<AppState>, c: Caller, b: Bytes) -> 
 
 // ------------------------------------------------------------- subscribers, audit ---
 
-async fn list_subscribers(State(st): State<AppState>, c: Caller) -> Response {
+#[derive(Deserialize)]
+struct SubscribersQuery {
+    /// A status page's slug; the main page if left out.
+    page: Option<String>,
+}
+
+async fn list_subscribers(
+    State(st): State<AppState>,
+    c: Caller,
+    Query(q): Query<SubscribersQuery>,
+) -> Response {
     if let Err(r) = c.require(Role::Admin) {
         return r;
     }
+    let page = match q.page.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        None => pages::ensure_default(&st.db, yasp_db::now_ms()).await,
+        Some(slug) => match pages::by_slug(&st.db, slug).await {
+            Ok(Some(p)) => Ok(p),
+            Ok(None) => return error(StatusCode::NOT_FOUND, "not_found", "no such page"),
+            Err(e) => Err(e),
+        },
+    };
+    let page = match page {
+        Ok(p) => p,
+        Err(e) => return db_error(e),
+    };
     let result = async {
-        let page = pages::ensure_default(&st.db, yasp_db::now_ms()).await?;
         let counts = subscribers::counts(&st.db, page.id).await?;
         let all = subscribers::list(&st.db, page.id, None, 100_000, 0).await?;
         Ok::<_, yasp_db::Error>(json!({
+            "page": page.slug,
             "counts": { "email": counts.email, "push": counts.push, "pending": counts.pending, "suppressed": counts.suppressed },
             "subscribers": all.iter().map(|s| json!({
                 "id": s.id,

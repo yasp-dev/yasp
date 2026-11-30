@@ -199,7 +199,15 @@ pub async fn start(config: Config, opts: Options) -> anyhow::Result<Running> {
     });
     let worker =
         yasp_notify::worker::Worker::new(db.clone(), keyring.clone(), outbound, config.base_url())
-            .map_err(|e| anyhow::anyhow!("setting up notifications: {e}"))?;
+            .map_err(|e| anyhow::anyhow!("setting up notifications: {e}"))?
+            .with_vapid_subject(config.vapid.subject.as_deref().unwrap_or_default());
+    if config
+        .oidc
+        .as_ref()
+        .is_some_and(|o| o.api_audience.is_some())
+    {
+        tracing::warn!("oidc.api_audience is set but not used yet; it is ignored");
+    }
     let notifier = tokio::spawn(crate::notify_task::run(
         db.clone(),
         worker.clone(),

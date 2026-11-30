@@ -109,7 +109,7 @@ pub(super) async fn spec(State(st): State<AppState>) -> Response {
     );
     add(
         "/subscribers",
-        json!({ "get": op("Subscriber counts and list", "admin", None, "200") }),
+        json!({ "get": op("Subscriber counts and list", "admin", None, "200"), "parameters": [{ "name": "page", "in": "query", "description": "A status page's slug; the main page if left out", "schema": { "type": "string" } }] }),
     );
     add(
         "/subscribers/{id}",

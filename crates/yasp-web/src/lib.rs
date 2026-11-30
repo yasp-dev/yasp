@@ -1,6 +1,5 @@
-//! yasp HTTP layer: public status pages, dashboard, REST and Statuspage-compatible APIs, and
-//! the probe API. So far: `/healthz`, `/readyz`, `/metrics`, and dashboard sign-in under
-//! `/admin`.
+//! yasp HTTP layer: public status pages, the dashboard under `/admin`, the REST and
+//! Statuspage-compatible APIs, the probe API, health checks and metrics.
 
 // Handlers return early responses as `Result<_, Response>`, the usual axum idiom.
 #![allow(clippy::result_large_err)]

@@ -171,3 +171,76 @@ async fn round_trip_is_stable_and_secret_free() {
     a.cleanup().await;
     b.cleanup().await;
 }
+
+#[tokio::test]
+async fn channels_that_need_a_secret_wait_for_it() {
+    use yasp_db::repo::channels::{self, ChannelConfig};
+    let kr = Keyring::new(vec![MasterKey::generate("k1").unwrap()]).unwrap();
+    let a = TestDb::new().await;
+    migrate::run(&a.db).await.unwrap();
+    channels::create_with_secret(
+        &a.db,
+        &kr,
+        "ops-telegram",
+        "Ops Telegram",
+        ChannelConfig::Telegram {
+            chat_id: "-1001234".into(),
+        },
+        Some("123:bot-token"),
+        0,
+    )
+    .await
+    .unwrap();
+    let exported = config::export(&a.db, 1).await.unwrap();
+    assert!(
+        !serde_json::to_string(&exported)
+            .unwrap()
+            .contains("bot-token")
+    );
+
+    // the import used to fail here: the bot token isn't in the file
+    let b = TestDb::new().await;
+    migrate::run(&b.db).await.unwrap();
+    let report = config::import(&b.db, &kr, &exported, false, 2)
+        .await
+        .unwrap();
+    assert!(
+        report
+            .warnings
+            .iter()
+            .any(|w| w.contains("ops-telegram") && w.contains("bot token")),
+        "{:?}",
+        report.warnings
+    );
+    let c = channels::list(&b.db).await.unwrap().remove(0);
+    assert!(!c.enabled);
+    assert_eq!(c.missing_secret(), Some("bot token"));
+
+    // it can't be turned on until it has the token
+    assert!(matches!(
+        channels::set_enabled(&b.db, c.id, true).await,
+        Err(yasp_db::Error::Invalid { .. })
+    ));
+    assert!(matches!(
+        channels::set_secret(&b.db, &kr, c.id, "  ", 3).await,
+        Err(yasp_db::Error::Invalid { .. })
+    ));
+    channels::set_secret(&b.db, &kr, c.id, "123:bot-token", 3)
+        .await
+        .unwrap();
+    channels::set_enabled(&b.db, c.id, true).await.unwrap();
+    assert_eq!(
+        channels::secret(&b.db, &kr, c.id).await.unwrap().as_deref(),
+        Some("123:bot-token")
+    );
+    // replacing it keeps one secret
+    channels::set_secret(&b.db, &kr, c.id, "456:new-token", 4)
+        .await
+        .unwrap();
+    assert_eq!(
+        channels::secret(&b.db, &kr, c.id).await.unwrap().as_deref(),
+        Some("456:new-token")
+    );
+    a.cleanup().await;
+    b.cleanup().await;
+}

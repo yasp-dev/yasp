@@ -7,8 +7,8 @@ Thanks for your interest! yasp aims to stay **small**: a passive status grid, so
 - **Both databases are first-class.** Every change that touches persistence must pass the suite on SQLite **and** Postgres (see the README). Never write raw SQL outside a tested `match backend` block in `yasp-db`.
 - **Migrations are forward-only.** Never edit a migration that has been released; add a new one.
 - **The engine stays pure.** `yasp-engine` takes no IO, no tokio and no clock reads. Time is passed in.
-- **The probe stays tiny.** `yasp-probe` must never depend on `yasp-db`, `yasp-web` or templating; CI enforces this.
-- **No user-facing string literals** in templates. Use the translation files. (This applies once i18n lands.)
+- **The probe stays tiny.** `yasp-probe` must never depend on `yasp-db`, `yasp-web`, `yasp-notify`, a database or mail library, or templating; CI enforces this.
+- **Public strings are translated.** Text on public pages goes through the `t` filter, with an entry in every `crates/yasp-web/locales/*.txt`; a test fails on missing or unused keys.
 - **Secrets never reach logs, API responses or exports in clear text.**
 
 ## Workflow

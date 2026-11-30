@@ -24,6 +24,9 @@
 <label class="check"><input type="checkbox" role="switch" name="notify" checked><span>Notify subscribers</span></label>
 <div class="actions"><button class="primary">{{ "send"|icon }}Post update</button></div></form>
 </section>{% endif %}
+{% if over && kind == "incident" && !draft && can_edit %}<form method="post" action="/admin/incidents/{{ id }}/reopen" class="card reopen"><div class="card-head">{{ "undo"|icon }}<h3>Happening again?</h3></div><p>Reopen it as Investigating, with an update saying what you see now.</p><input type="hidden" name="_csrf" value="{{ nav.csrf }}">
+<label for="reopen-body">Message</label><textarea id="reopen-body" name="body" rows="3" required placeholder="We're seeing the problem again and are investigating."></textarea>
+<label class="check"><input type="checkbox" role="switch" name="notify" checked><span>Notify subscribers</span></label><div class="actions"><button>{{ "undo"|icon }}Reopen incident</button></div></form>{% endif %}
 {% if pm_open && can_edit %}<section class="sticky">
 <h2>{{ "file"|icon }}Postmortem</h2>
 <form method="post" action="/admin/incidents/{{ id }}/postmortem" class="card wide-fields"><input type="hidden" name="_csrf" value="{{ nav.csrf }}">

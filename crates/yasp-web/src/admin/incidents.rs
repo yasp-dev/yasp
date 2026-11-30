@@ -24,6 +24,7 @@ pub(super) fn routes() -> Router<AppState> {
         .route("/incidents/{id}", get(detail))
         .route("/incidents/{id}/updates", post(post_update))
         .route("/incidents/{id}/publish", post(publish))
+        .route("/incidents/{id}/reopen", post(reopen))
         .route("/incidents/{id}/postmortem", post(save_postmortem))
         .route("/incidents/{id}/cancel-sends", post(cancel_sends))
         .route("/incidents/{id}/delete", post(delete_draft))
@@ -449,6 +450,57 @@ async fn detail(
     match detail_tpl(&st, &user, id, n.ok, None).await {
         Ok(Some(t)) => render(&t),
         Ok(None) => crate::public_not_found(),
+        Err(e) => internal_error(e),
+    }
+}
+
+/// Reopens a resolved incident as Investigating, with a new update.
+async fn reopen(
+    State(st): State<AppState>,
+    user: CurrentUser,
+    Path(id): Path<String>,
+    form: FormData,
+) -> Response {
+    if let Err(r) = user.require(Role::Editor) {
+        return r;
+    }
+    let Ok(id) = id.parse::<IncidentId>() else {
+        return crate::public_not_found();
+    };
+    let Some(body) = form.text("body") else {
+        return match detail_tpl(
+            &st,
+            &user,
+            id,
+            None,
+            Some("Write a message: it is what visitors and subscribers read.".to_owned()),
+        )
+        .await
+        {
+            Ok(Some(t)) => render_invalid(&t),
+            Ok(None) => crate::public_not_found(),
+            Err(e) => internal_error(e),
+        };
+    };
+    let notify = form.get("notify").is_some();
+    match incidents::reopen(&st.db, id, &body, notify, yasp_db::now_ms()).await {
+        Ok(()) => done(&format!("/admin/incidents/{id}"), "Incident reopened"),
+        Err(yasp_db::Error::Invalid { reason, .. }) => {
+            match detail_tpl(
+                &st,
+                &user,
+                id,
+                None,
+                Some(format!("Can't reopen: {reason}.")),
+            )
+            .await
+            {
+                Ok(Some(t)) => render_invalid(&t),
+                Ok(None) => crate::public_not_found(),
+                Err(e) => internal_error(e),
+            }
+        }
+        Err(yasp_db::Error::NotFound(_)) => crate::public_not_found(),
         Err(e) => internal_error(e),
     }
 }

@@ -79,6 +79,8 @@ impl Schedule {
     pub const MIN_INTERVAL_S: u32 = 10;
     /// Longest allowed interval (one day).
     pub const MAX_INTERVAL_S: u32 = 86_400;
+    /// Longest heartbeat period: a week, for weekly jobs such as backups.
+    pub const MAX_HEARTBEAT_S: u32 = 7 * 86_400;
     /// Longest allowed attempt timeout.
     pub const MAX_TIMEOUT_MS: u32 = 60_000;
 

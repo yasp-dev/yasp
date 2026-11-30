@@ -31,7 +31,7 @@ Back up before upgrading (below). There are no down-migrations: rolling back mea
 
 | | Command | Notes |
 |---|---|---|
-| Postgres | `yasp backup yasp.dump` (wraps `pg_dump -Fc`), or your provider's snapshots and point-in-time recovery | PITR gives the best recovery point |
+| Postgres | `yasp backup yasp.dump` (wraps `pg_dump -Fc`, so it needs the PostgreSQL client tools, which the image doesn't include), or your provider's snapshots and point-in-time recovery | PITR gives the best recovery point |
 | SQLite | `yasp backup yasp-backup.db` (online `VACUUM INTO`), or Litestream for continuous replication | Copying the file while yasp runs isn't safe |
 | Either | `yasp config export > config.json` | Monitors, components, pages, templates and channels as reviewable JSON, without secrets |
 

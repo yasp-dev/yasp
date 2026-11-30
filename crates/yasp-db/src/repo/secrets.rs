@@ -145,9 +145,8 @@ pub async fn delete<C: ConnectionTrait>(db: &C, ids: &[Uuid]) -> Result<()> {
     Ok(())
 }
 
-/// Re-encrypts every secret not sealed under the primary key, in batches of `batch`.
-/// After it returns, older keys can be removed from config (`yasp keys rotate`).
-/// Returns how many secrets were re-encrypted.
+/// Re-encrypts every secret not sealed under the primary key, in batches of `batch`
+/// (`yasp keys rotate`). Returns how many secrets were re-encrypted.
 ///
 /// # Errors
 /// Crypto (a secret under a key that's no longer configured) or database errors.

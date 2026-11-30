@@ -512,3 +512,6 @@ table.oc-next{margin-bottom:.5rem}.oc-ovr{list-style:none;margin:.5rem 0;padding
 .testout:empty{display:none}.testout{margin-top:.75rem}.testout.running{color:var(--mute);font-style:italic}.testout.running::before{content:"";display:inline-block;width:.7rem;height:.7rem;margin-right:.5rem;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-1px}
 @keyframes spin{to{transform:rotate(360deg)}}
 .testres{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}.testres.warn{padding:.6rem .8rem;background:color-mix(in srgb,var(--d) 25%,transparent);border-left:4px solid var(--d)}.testmsg{margin:.4rem 0 0;font:500 .85rem/1.5 var(--mono);word-break:break-word;color:var(--ink)}
+.secret-add{margin-top:.65rem;max-width:26rem}.secret-add label{display:block;margin-bottom:.3rem}
+.reopen textarea{width:100%}
+.secret pre{margin:.4rem 0 0;font-size:.82rem;max-width:34rem;overflow-x:auto}

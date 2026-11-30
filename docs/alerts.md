@@ -7,7 +7,7 @@ any automatic incident) follow, exactly as with a failing check.
 
 ## Set one up
 
-1. In the dashboard: **Monitors → New → Alerts from your monitoring**. Name it after what the
+1. In the dashboard: **Monitors → Add monitor → Alerts from your monitoring**. Name it after what the
    alerts are about, e.g. "Payments alerts", and choose the component it shows as.
 2. Open the monitor and copy its **alert URL** (`https://status.example.com/hooks/alerts/al_…`).
    Anyone with the URL can post alerts. If it leaks, click **New URL**.

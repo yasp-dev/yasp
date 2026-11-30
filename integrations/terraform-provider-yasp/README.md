@@ -25,7 +25,7 @@ More in [examples/main.tf](examples/main.tf).
 
 | Resource | What it manages |
 |---|---|
-| `yasp_monitor` | A check (`http`, `tcp`, `dns`, `icmp`, `tls`, `statuspage`, `domain`, or `kind = "heartbeat"`), its schedule, thresholds, quorum and probes. `check` is JSON with the same fields as the API; defaults the server fills in don't show up as changes. |
+| `yasp_monitor` | A check (`http`, `tcp`, `dns`, `icmp`, `tls`, `statuspage`, `domain`, `process`, `smtp`, `database`, or `kind = "heartbeat"`), its schedule, thresholds, quorum and probes. `check` is JSON with the same fields as the API; defaults the server fills in don't show up as changes. |
 | `yasp_component` | A status-page row: name, description, the monitors that decide its status, how they combine, auto-incidents, uptime and response-time display, and an SLA target. |
 
 Both import by id: `tofu import yasp_monitor.api 01a2…`.

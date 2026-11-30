@@ -1332,7 +1332,12 @@ async fn set_channels(
         .into_iter()
         .filter_map(|c| c.parse().ok())
         .collect();
-    match yasp_db::repo::channels::set_for_monitor(&st.db, id, &chosen).await {
+    let degraded = form.get("alert_degraded").is_some();
+    let saved = async {
+        yasp_db::repo::channels::set_for_monitor(&st.db, id, &chosen).await?;
+        monitors::set_alert_degraded(&st.db, id, degraded).await
+    };
+    match saved.await {
         Ok(()) => done(&format!("/admin/monitors/{id}"), "Alerts updated"),
         Err(e) => match user_error(e) {
             Ok(msg) => done(&format!("/admin/monitors/{id}"), &msg),

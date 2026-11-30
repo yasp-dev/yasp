@@ -99,6 +99,16 @@ impl ChannelConfig {
         )
     }
 
+    /// What the user-supplied secret is called, for prompts.
+    #[must_use]
+    pub const fn secret_name(&self) -> &'static str {
+        match self {
+            Self::Telegram { .. } => "bot token",
+            Self::PagerDuty {} => "routing key",
+            _ => "API key",
+        }
+    }
+
     /// Where it sends, for display (no secrets).
     #[must_use]
     pub fn target(&self) -> String {
@@ -191,8 +201,18 @@ pub struct Channel {
     pub config: ChannelConfig,
     /// Disabled channels receive nothing.
     pub enabled: bool,
+    /// Whether a secret is stored (webhook signing secret, bot token, key).
+    pub has_secret: bool,
     /// Created.
     pub created_at: UnixMs,
+}
+
+impl Channel {
+    /// The secret this channel still needs before it can be turned on, e.g. "bot token".
+    #[must_use]
+    pub fn missing_secret(&self) -> Option<&'static str> {
+        (self.config.needs_secret() && !self.has_secret).then(|| self.config.secret_name())
+    }
 }
 
 fn decode(m: alert_channels::Model) -> Result<Channel> {
@@ -202,6 +222,7 @@ fn decode(m: alert_channels::Model) -> Result<Channel> {
         slug: m.slug,
         name: m.name,
         enabled: m.enabled,
+        has_secret: m.secret_id.is_some(),
         created_at: m.created_at,
     })
 }
@@ -241,16 +262,44 @@ pub async fn create_with_secret<C: Db>(
     config.validate()?;
     let secret = secret.map(str::trim).filter(|s| !s.is_empty());
     if config.needs_secret() && secret.is_none() {
-        let what = match config {
-            ChannelConfig::Telegram { .. } => "the bot token",
-            ChannelConfig::PagerDuty {} => "the integration's routing key",
-            _ => "the API key",
-        };
         return Err(Error::Invalid {
             field: "secret",
-            reason: format!("enter {what}"),
+            reason: format!("enter the {}", config.secret_name()),
         });
     }
+    insert(db, keyring, slug, name, config, secret, true, now).await
+}
+
+/// Creates a channel whose secret isn't known yet (a config import: secrets aren't
+/// exported). It starts off and can't be turned on until [`set_secret`] gives it one.
+///
+/// # Errors
+/// [`Error::Invalid`], [`Error::Conflict`] or database errors.
+pub async fn create_awaiting_secret<C: Db>(
+    db: &C,
+    keyring: &Keyring,
+    slug: &str,
+    name: &str,
+    config: ChannelConfig,
+    now: UnixMs,
+) -> Result<Channel> {
+    validate_slug(slug)?;
+    validate_name(name)?;
+    config.validate()?;
+    insert(db, keyring, slug, name, config, None, false, now).await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn insert<C: Db>(
+    db: &C,
+    keyring: &Keyring,
+    slug: &str,
+    name: &str,
+    config: ChannelConfig,
+    secret: Option<&str>,
+    enabled: bool,
+    now: UnixMs,
+) -> Result<Channel> {
     let txn = crate::migrate::begin_write(db).await?;
     let secret_id = match (&config, secret) {
         (ChannelConfig::Webhook { .. }, _) => {
@@ -269,7 +318,7 @@ pub async fn create_with_secret<C: Db>(
         kind: Set(config.kind().to_owned()),
         config: Set(to_json("config", &config)?),
         secret_id: Set(secret_id),
-        enabled: Set(true),
+        enabled: Set(enabled),
         created_at: Set(now),
     }
     .insert(&txn)
@@ -277,6 +326,56 @@ pub async fn create_with_secret<C: Db>(
     .map_err(conflict(&format!("channel {slug:?}")))?;
     txn.commit().await?;
     decode(row)
+}
+
+/// Stores or replaces the user-supplied secret of a channel that takes one (bot token,
+/// routing key, API key).
+///
+/// # Errors
+/// [`Error::Invalid`] (empty, or a channel kind without such a secret), [`Error::NotFound`]
+/// or database errors.
+pub async fn set_secret<C: Db>(
+    db: &C,
+    keyring: &Keyring,
+    id: Uuid,
+    secret: &str,
+    now: UnixMs,
+) -> Result<()> {
+    let secret = secret.trim();
+    let row = alert_channels::Entity::find_by_id(id)
+        .one(db)
+        .await?
+        .ok_or(Error::NotFound("channel"))?;
+    let channel = decode(row.clone())?;
+    if !channel.config.needs_secret() {
+        return Err(Error::Invalid {
+            field: "secret",
+            reason: "this kind of channel has no secret to set".into(),
+        });
+    }
+    if secret.is_empty() {
+        return Err(Error::Invalid {
+            field: "secret",
+            reason: format!("enter the {}", channel.config.secret_name()),
+        });
+    }
+    let txn = crate::migrate::begin_write(db).await?;
+    match row.secret_id {
+        Some(sid) => secrets::replace(&txn, keyring, sid, secret.as_bytes(), now).await?,
+        None => {
+            let sid = secrets::put(&txn, keyring, "channel.secret", secret.as_bytes(), now).await?;
+            alert_channels::Entity::update_many()
+                .col_expr(
+                    alert_channels::Column::SecretId,
+                    sea_orm::sea_query::Expr::value(sid),
+                )
+                .filter(alert_channels::Column::Id.eq(id))
+                .exec(&txn)
+                .await?;
+        }
+    }
+    txn.commit().await?;
+    Ok(())
 }
 
 /// One channel.
@@ -348,6 +447,12 @@ pub async fn webhook_secret<C: ConnectionTrait>(
 /// # Errors
 /// [`Error::NotFound`] or database errors.
 pub async fn set_enabled<C: ConnectionTrait>(db: &C, id: Uuid, enabled: bool) -> Result<()> {
+    if enabled && let Some(missing) = get(db, id).await?.and_then(|c| c.missing_secret()) {
+        return Err(Error::Invalid {
+            field: "secret",
+            reason: format!("add the {missing} first"),
+        });
+    }
     let res = alert_channels::Entity::update_many()
         .col_expr(
             alert_channels::Column::Enabled,
