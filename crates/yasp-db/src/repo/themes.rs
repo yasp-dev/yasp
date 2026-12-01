@@ -38,6 +38,8 @@ pub struct Installed {
     pub installed_at: UnixMs,
     /// Why it may no longer be used, if it was revoked.
     pub revoked: Option<String>,
+    /// A warning from the gallery that doesn't stop it being used.
+    pub notice: Option<String>,
 }
 
 /// A theme to store.
@@ -73,6 +75,7 @@ fn decode(m: themes::Model) -> Installed {
         installed_by: m.installed_by.map(Into::into),
         installed_at: m.installed_at,
         revoked: m.revoked,
+        notice: m.notice,
     }
 }
 
@@ -118,6 +121,7 @@ pub async fn install<C: Db>(db: &C, t: NewTheme, now: UnixMs) -> Result<Installe
         installed_by: Set(t.installed_by.map(UserId::uuid)),
         installed_at: Set(now),
         revoked: Set(None),
+        notice: Set(None),
     }
     .insert(&txn)
     .await?;
@@ -208,4 +212,40 @@ pub async fn usable<C: ConnectionTrait>(db: &C, id: &str) -> Result<bool> {
         return Ok(true);
     }
     Ok(get(db, id).await?.is_some_and(|t| t.revoked.is_none()))
+}
+
+/// Revokes an installed theme: it can't be picked again, and pages using it go back to the
+/// default theme. Returns the pages switched.
+///
+/// # Errors
+/// Database errors.
+pub async fn revoke<C: Db>(db: &C, id: &str, reason: &str, now: UnixMs) -> Result<u64> {
+    let txn = crate::migrate::begin_write(db).await?;
+    let moved = pages::Entity::update_many()
+        .col_expr(pages::Column::Theme, Expr::value(THEMES[0]))
+        .col_expr(pages::Column::UpdatedAt, Expr::value(now))
+        .filter(pages::Column::Theme.eq(id))
+        .exec(&txn)
+        .await?
+        .rows_affected;
+    themes::Entity::update_many()
+        .col_expr(themes::Column::Revoked, Expr::value(reason))
+        .filter(themes::Column::Id.eq(id))
+        .exec(&txn)
+        .await?;
+    txn.commit().await?;
+    Ok(moved)
+}
+
+/// Sets (or clears) the gallery's warning about an installed theme.
+///
+/// # Errors
+/// Database errors.
+pub async fn set_notice<C: ConnectionTrait>(db: &C, id: &str, notice: Option<&str>) -> Result<()> {
+    themes::Entity::update_many()
+        .col_expr(themes::Column::Notice, Expr::value(notice))
+        .filter(themes::Column::Id.eq(id))
+        .exec(db)
+        .await?;
+    Ok(())
 }

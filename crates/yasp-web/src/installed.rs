@@ -196,11 +196,13 @@ pub(crate) fn unpack(bytes: &[u8], fallback: &str) -> Result<yasp_theme::Source,
     Ok(yasp_theme::Source { id, files })
 }
 
-/// Validates and stores an uploaded theme. `Err` lists every problem, as sentences.
+/// Validates and stores a zipped theme, uploaded (`source` `file`) or from the gallery. `Err`
+/// lists every problem, as sentences.
 pub(crate) async fn install(
     st: &AppState,
     bytes: &[u8],
     file_name: &str,
+    source: &'static str,
     by: Option<UserId>,
 ) -> Result<Installed, Vec<String>> {
     let stem = file_name
@@ -252,7 +254,7 @@ pub(crate) async fn install(
             version: m.version.clone(),
             name: m.name.clone(),
             description: m.description.clone(),
-            source: "file",
+            source,
             sha256: yasp_crypto::token::sha256_hex(bytes),
             manifest,
             layout: layout_json(&m.layout),

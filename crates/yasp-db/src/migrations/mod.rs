@@ -22,6 +22,7 @@ mod m20261129_000015_access_metrics;
 mod m20261129_000016_probe_tests;
 mod m20261130_000017_used_once;
 mod m20261201_000018_themes;
+mod m20261201_000019_theme_notices;
 
 pub(crate) use m20261128_000001_meta::LeaderLease;
 pub use m20261128_000002_core::TABLES as CORE_TABLES;
@@ -70,6 +71,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261129_000016_probe_tests::Migration),
             Box::new(m20261130_000017_used_once::Migration),
             Box::new(m20261201_000018_themes::Migration),
+            Box::new(m20261201_000019_theme_notices::Migration),
         ]
     }
 

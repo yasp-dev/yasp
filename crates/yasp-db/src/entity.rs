@@ -641,6 +641,7 @@ entity!(themes, "themes", {
     pub installed_by: Option<Uuid>,
     pub installed_at: i64,
     pub revoked: Option<String>,
+    pub notice: Option<String>,
 });
 
 entity!(theme_files, "theme_files", {

@@ -168,6 +168,35 @@ pub fn render(kind: &str, payload: &Value, dashboard: &str) -> Alert {
                 dedup: (!id.is_empty()).then(|| format!("yasp-monitor-{id}")),
             }
         }
+        "theme.revoked" => {
+            let name = s(payload, "name");
+            let moved = payload
+                .get("pages_moved")
+                .and_then(Value::as_u64)
+                .unwrap_or(0);
+            let link = format!("{base}/admin/themes");
+            let pages = match moved {
+                0 => "No page was using it.".to_owned(),
+                1 => "The page using it is back on the default theme.".to_owned(),
+                n => format!("The {n} pages using it are back on the default theme."),
+            };
+            Alert {
+                subject: format!("[yasp] Theme withdrawn: {name}"),
+                headline: format!("The {name} theme was withdrawn from the gallery"),
+                text: format!(
+                    "The {name} theme ({}) was withdrawn from the theme gallery: {}\n\n{pages} \
+                     It can't be picked again until a fixed version is installed.\n\n\
+                     Details: {link}\n\n-- \nSent by yasp.",
+                    s(payload, "version"),
+                    s(payload, "reason"),
+                ),
+                json: serde_json::json!({"event": kind, "theme": payload, "url": link}),
+                link: Some(link),
+                ack_link: None,
+                severity: Severity::Warning,
+                dedup: None,
+            }
+        }
         "test" => Alert {
             subject: "[yasp] Test notification".into(),
             headline: "Test notification from yasp".into(),

@@ -420,6 +420,7 @@ themes | css_file | text | NO | NULL
 themes | installed_by | uuid | YES | NULL
 themes | installed_at | bigint | NO | NULL
 themes | revoked | text | YES | NULL
+themes | notice | text | YES | NULL
 used_once | key | text | NO | NULL
 used_once | expires_at | bigint | NO | NULL
 users | id | uuid | NO | NULL

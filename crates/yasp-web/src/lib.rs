@@ -14,6 +14,9 @@ mod client;
 mod embed;
 mod feeds;
 pub(crate) mod filters;
+// the dashboard screen and daily check that use it come next; off until signing keys exist
+#[allow(dead_code)]
+pub mod gallery;
 mod health;
 mod heartbeat;
 pub mod i18n;

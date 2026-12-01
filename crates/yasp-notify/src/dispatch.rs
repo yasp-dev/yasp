@@ -69,6 +69,18 @@ pub async fn fan_out(db: &DatabaseConnection, now: UnixMs) -> Result<usize> {
                 }
             }
         }
+        // about the install itself (a theme withdrawn from the gallery): every enabled channel
+        if e.event.kind.starts_with("theme.") {
+            for c in channels::list(db).await?.into_iter().filter(|c| c.enabled) {
+                items.push(NewDelivery {
+                    event_id: e.id,
+                    target_kind: "channel",
+                    target_id: c.id,
+                    transport: c.config.kind().to_owned(),
+                    run_at: now,
+                });
+            }
+        }
         if let Some(sub) = e.event.kind.strip_prefix("subscriber.") {
             // confirmation and "already subscribed" mails go to one subscriber, right away
             if let Some(id) = e

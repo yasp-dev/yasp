@@ -123,7 +123,7 @@ async fn install(
         };
         return failed(String::new(), vec![why]).await;
     };
-    match crate::installed::install(&st, &bytes, &name, Some(user.user_id)).await {
+    match crate::installed::install(&st, &bytes, &name, "file", Some(user.user_id)).await {
         Ok(t) => done(
             "/admin/themes",
             &format!(
