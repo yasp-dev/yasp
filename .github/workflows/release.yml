@@ -1,7 +1,8 @@
 # Release on a version tag (v1.2.3, or v1.2.3-rc.1 for a pre-release):
 # - images on GHCR for linux/amd64 and linux/arm64: yasp, yasp-probe and yasp-saml, each
 #   with SBOM and provenance attestations, signed keylessly with cosign (Sigstore);
-# - static musl binaries of yasp and yasp-probe for both architectures, CycloneDX SBOMs,
+# - static musl binaries of yasp, yasp-probe and yasp-theme (the theme validator) for both
+#   architectures, CycloneDX SBOMs,
 #   SHA256SUMS signed with cosign, and SLSA build provenance for every file, attached to a
 #   GitHub release.
 # Everything is built from deploy/docker/Dockerfile, each architecture on its own native
@@ -97,6 +98,7 @@ jobs:
           mkdir -p dist digests
           cp out/yasp "dist/yasp-${{ matrix.triple }}"
           cp out/yasp-probe "dist/yasp-probe-${{ matrix.triple }}"
+          cp out/yasp-theme "dist/yasp-theme-${{ matrix.triple }}"
           chmod +x dist/*
           echo "${{ steps.yasp.outputs.digest }}" > digests/yasp
           echo "${{ steps.probe.outputs.digest }}" > digests/yasp-probe

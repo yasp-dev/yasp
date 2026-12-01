@@ -2,7 +2,7 @@
    square corners, and colour that only ever means status. Paper (light) by default; Ink (dark)
    follows the system unless <html data-theme> overrides it. */
 :root{color-scheme:light;--bg:#F6F5F0;--ink:#161616;--mute:#55554F;--rule:#161616;--cell:#FFFFFF;--field:#FFFFFF;--hover:#ECEBE4;--sunk:#ECEBE4;--shadow:#161616;--side:#161616;--sidefg:#F6F5F0;--sidemute:#A6A69E;--brand:#161616;--brandfg:#F6F5F0;--n:#C9C8C0;--sl:block;--sd:none;--chk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 12l5 5L20 6' fill='none' stroke='%23F6F5F0' stroke-width='3.5' stroke-linecap='square'/%3E%3C/svg%3E");
---o:#18C964;--d:#FFC400;--p:#FF3B1F;--m:#FF3B1F;--w:#2F6BFF;--onst:#161616;
+--o:#18C964;--d:#FFC400;--p:#FF3B1F;--m:#FF3B1F;--w:#3D76FF;--onst:#161616;
 /* partial outage: the outage hue, hatched, so it differs from a major outage without a fifth colour */
 --pfill:repeating-linear-gradient(-45deg,#FF3B1F 0 5px,#161616 5px 7px);
 --display:"Chakra Petch","Arial Narrow",sans-serif;--sans:"IBM Plex Sans",system-ui,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;

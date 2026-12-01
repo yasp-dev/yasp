@@ -34,17 +34,18 @@ use crate::i18n;
 
 const CSS: &str = include_str!("../templates/public/style.css");
 
-/// Each theme's stylesheet, layered over [`CSS`] (the brutalist default has none).
+/// Each theme's stylesheet, layered over [`CSS`] (the brutalist default has none). Built from
+/// `themes/<id>` by the theme validator in `build.rs`.
 pub(crate) fn theme_css(theme: &str) -> &'static str {
     match theme {
-        "minimal" => include_str!("../templates/public/themes/minimal.css"),
-        "constructivism" => include_str!("../templates/public/themes/constructivism.css"),
-        "glass" => include_str!("../templates/public/themes/glass.css"),
-        "neumorphism" => include_str!("../templates/public/themes/neumorphism.css"),
-        "clay" => include_str!("../templates/public/themes/clay.css"),
-        "skeuomorphism" => include_str!("../templates/public/themes/skeuomorphism.css"),
-        "material" => include_str!("../templates/public/themes/material.css"),
-        "bento" => include_str!("../templates/public/themes/bento.css"),
+        "minimal" => include_str!(concat!(env!("OUT_DIR"), "/theme-minimal.css")),
+        "constructivism" => include_str!(concat!(env!("OUT_DIR"), "/theme-constructivism.css")),
+        "glass" => include_str!(concat!(env!("OUT_DIR"), "/theme-glass.css")),
+        "neumorphism" => include_str!(concat!(env!("OUT_DIR"), "/theme-neumorphism.css")),
+        "clay" => include_str!(concat!(env!("OUT_DIR"), "/theme-clay.css")),
+        "skeuomorphism" => include_str!(concat!(env!("OUT_DIR"), "/theme-skeuomorphism.css")),
+        "material" => include_str!(concat!(env!("OUT_DIR"), "/theme-material.css")),
+        "bento" => include_str!(concat!(env!("OUT_DIR"), "/theme-bento.css")),
         _ => "",
     }
 }

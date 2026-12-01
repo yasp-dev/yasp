@@ -21,6 +21,7 @@ yasp-db = { path = "crates/yasp-db" }
 yasp-crypto = { path = "crates/yasp-crypto" }
 yasp-notify = { path = "crates/yasp-notify" }
 yasp-web = { path = "crates/yasp-web" }
+yasp-theme = { path = "crates/yasp-theme" }
 
 # external
 ammonia = "4.2"
@@ -70,6 +71,11 @@ secrecy = { version = "0.10", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
+semver = "1"
+toml = "0.8"
+png = "0.18"
+image-webp = "0.2"
+cssparser = { version = "0.38", default-features = false }
 subtle = "2.6"
 thiserror = "2"
 surge-ping = "0.9.1"

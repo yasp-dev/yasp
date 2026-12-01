@@ -1,0 +1,47 @@
+engine = "1.0"
+name = "Material"
+version = "1.0.0"
+description = "Tonal surfaces and elevation."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["built-in"]
+
+[tokens]
+paper = "#FEF7FF"
+surface = "#F7F2FA"
+surface-sunk = "#F3EDF7"
+ink = "#1D1B20"
+ink-muted = "#49454F"
+status-none = "#E6E0E9"
+border-width = "0px"
+shadow = "none"
+shadow-small = "none"
+shadow-large = "none"
+font-body = '"IBM Plex Sans",system-ui,sans-serif'
+
+[tokens.dark]
+paper = "#141218"
+surface = "#211F26"
+surface-sunk = "#1D1B20"
+ink = "#E6E0E9"
+ink-muted = "#CAC4D0"
+status-none = "#36343B"
+
+[vars]
+outline = "#79747E"
+primary = "#6750A4"
+on-primary = "#FFFFFF"
+tonal = "#E8DEF8"
+on-tonal = "#1D192B"
+e1 = "0 1px 2px rgba(0,0,0,.3),0 1px 3px 1px rgba(0,0,0,.15)"
+e2 = "0 1px 2px rgba(0,0,0,.3),0 2px 6px 2px rgba(0,0,0,.15)"
+
+[vars.dark]
+outline = "#938F99"
+primary = "#D0BCFF"
+on-primary = "#381E72"
+tonal = "#4A4458"
+on-tonal = "#E8DEF8"
+e1 = "0 1px 2px rgba(0,0,0,.5),0 1px 3px 1px rgba(0,0,0,.3)"
+e2 = "0 1px 2px rgba(0,0,0,.5),0 2px 6px 2px rgba(0,0,0,.3)"

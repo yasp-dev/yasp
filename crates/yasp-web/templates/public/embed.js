@@ -41,7 +41,7 @@
       :host{all:initial}
       .n{position:fixed;${pos};z-index:2147483000;width:min(22rem,calc(100vw - 2rem));background:#fff;color:#161616;border:3px solid #161616;font:400 14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;box-sizing:border-box}
       .h{display:flex;align-items:flex-start;gap:.6rem;padding:.7rem .8rem;background:#FFC400}
-      .h.m{background:#FF3B1F}.h.w{background:#2F6BFF}
+      .h.m{background:#FF3B1F}.h.w{background:#3D76FF}
       .h::before{content:"";flex:none;width:.85rem;height:.85rem;margin-top:.2rem;background:#161616}
       .t{flex:1;min-width:0;font-weight:700}
       .k{display:block;font:600 11px/1.3 ui-monospace,Menlo,monospace;text-transform:uppercase;letter-spacing:.05em}

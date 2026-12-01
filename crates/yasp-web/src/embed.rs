@@ -78,7 +78,7 @@ impl Fill {
             Self::Operational => "#18C964",
             Self::Degraded => "#FFC400",
             Self::Partial | Self::Major => "#FF3B1F",
-            Self::Maintenance => "#2F6BFF",
+            Self::Maintenance => "#3D76FF",
             Self::NoData => "#C9C8C0",
         }
     }

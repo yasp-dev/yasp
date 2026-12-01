@@ -1,0 +1,41 @@
+engine = "1.0"
+name = "Neumorphism"
+version = "1.0.0"
+description = "Soft surfaces pressed out of the page."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["built-in"]
+
+[tokens]
+paper = "#E4E6EE"
+surface = "#E4E6EE"
+surface-sunk = "#E4E6EE"
+ink = "#2A2D3E"
+ink-muted = "#545870"
+status-none = "#C9CCD8"
+border-width = "0px"
+shadow = "none"
+shadow-small = "none"
+shadow-large = "none"
+
+[tokens.dark]
+paper = "#262832"
+surface = "#262832"
+surface-sunk = "#262832"
+ink = "#E4E6EF"
+ink-muted = "#A7AABB"
+status-none = "#3A3D4A"
+
+[vars]
+hi = "#FFFFFF"
+lo = "#BEC1CC"
+edge = "rgba(42,45,62,.08)"
+out = "7px 7px 16px var(--lo),-7px -7px 16px var(--hi)"
+out-sm = "4px 4px 9px var(--lo),-4px -4px 9px var(--hi)"
+in = "inset 4px 4px 9px var(--lo),inset -4px -4px 9px var(--hi)"
+
+[vars.dark]
+hi = "#323543"
+lo = "#1A1B22"
+edge = "rgba(255,255,255,.05)"

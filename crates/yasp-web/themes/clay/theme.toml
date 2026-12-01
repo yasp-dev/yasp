@@ -1,0 +1,38 @@
+engine = "1.0"
+name = "Claymorphism"
+version = "1.0.0"
+description = "Puffy, rounded, pastel."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["built-in"]
+
+[tokens]
+paper = "#EFEAFB"
+surface = "#FFFFFF"
+surface-sunk = "#F7F3FF"
+ink = "#231C3A"
+ink-muted = "#5B5375"
+status-none = "#DDD5F0"
+border-width = "0px"
+shadow = "none"
+shadow-small = "none"
+shadow-large = "none"
+
+[tokens.dark]
+paper = "#1B1729"
+surface = "#2A2440"
+surface-sunk = "#231E36"
+ink = "#F1EDFF"
+ink-muted = "#B4ABD3"
+status-none = "#3B3456"
+
+[vars]
+accent = "#6E4BEA"
+clay = "0 18px 30px -14px rgba(76,52,150,.35),inset -6px -8px 14px rgba(140,112,210,.16),inset 6px 6px 14px rgba(255,255,255,.95)"
+clay-sm = "0 10px 18px -10px rgba(76,52,150,.35),inset -4px -5px 9px rgba(140,112,210,.16),inset 4px 4px 9px rgba(255,255,255,.9)"
+
+[vars.dark]
+accent = "#9C82FF"
+clay = "0 18px 30px -14px rgba(0,0,0,.6),inset -6px -8px 14px rgba(0,0,0,.28),inset 6px 6px 14px rgba(255,255,255,.07)"
+clay-sm = "0 10px 18px -10px rgba(0,0,0,.6),inset -4px -5px 9px rgba(0,0,0,.28),inset 4px 4px 9px rgba(255,255,255,.07)"

@@ -1,0 +1,42 @@
+engine = "1.0"
+name = "Glassmorphism"
+version = "1.0.0"
+description = "Frosted cards over soft colour."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["built-in"]
+
+[tokens]
+paper = "#EEEAF7"
+surface = "rgba(255,255,255,.62)"
+surface-sunk = "rgba(255,255,255,.4)"
+ink = "#15131F"
+ink-muted = "#4A4660"
+status-none = "rgba(60,50,100,.16)"
+border-width = "1px"
+shadow = "none"
+shadow-small = "none"
+shadow-large = "none"
+
+[tokens.dark]
+paper = "#0D0B17"
+surface = "rgba(32,28,52,.58)"
+surface-sunk = "rgba(32,28,52,.4)"
+ink = "#F2F0FA"
+ink-muted = "#ABA6C4"
+status-none = "rgba(255,255,255,.12)"
+
+[vars]
+edge = "rgba(255,255,255,.75)"
+glow = "rgba(70,40,140,.14)"
+blob1 = "#B79CFF"
+blob2 = "#FFA3D1"
+blob3 = "#9EC1FF"
+
+[vars.dark]
+edge = "rgba(255,255,255,.14)"
+glow = "rgba(0,0,0,.45)"
+blob1 = "#4B2E9E"
+blob2 = "#7A2558"
+blob3 = "#22357A"

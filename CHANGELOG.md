@@ -6,8 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `yasp-theme`, the theme validator, as a library and a command (`yasp-theme check`, `build`, `new`), shipped with each release. It implements the [theme specification](https://github.com/yasp-dev/themes/blob/main/SPEC.md): it parses a theme's `theme.toml`, stylesheet, fonts and images, rejects anything the specification doesn't allow, checks contrast, and writes the theme back out from the parsed form. The eight built-in themes are now theme packages in `crates/yasp-web/themes/` and go through it when yasp is built.
+
 ### Changed
 - Status pages use two typefaces instead of three: Chakra Petch for headings and IBM Plex Sans for everything else, including the navigation, labels, badges, the legend and the footer, which were in IBM Plex Mono. Figures line up with tabular numbers.
+- The maintenance blue is a shade lighter (#3D76FF, was #2F6BFF) so black text on it meets the 4.5:1 contrast minimum.
 - Status pages have stable class names (`y-banner`, `y-component`, `y-badge`, `y-footer`…) with status as words (`data-status="partial"`, `data-impact="major"`), and their CSS variables are renamed to `--y-` names (`--paper` is now `--y-paper`, `--mute` is `--y-ink-muted`, `--o` is `--y-status-operational`…). Custom CSS that set the old variable names needs updating. This is the first step towards installable themes; see the [theme specification](https://github.com/yasp-dev/themes/blob/main/SPEC.md).
 
 ### Fixed

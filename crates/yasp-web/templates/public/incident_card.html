@@ -1,5 +1,5 @@
-<article class="entry y-incident" data-impact="{{ i.class|impact_word }}">
-<header class="y-incident-head"><h3 class="y-incident-title"><a href="{{ l.root }}/incidents/{{ i.id }}">{{ i.title }}</a></h3>{% if !i.tag_text.is_empty() %}<span class="tag y-badge {{ i.class }}" data-impact="{{ i.class|impact_word }}">{{ i.tag_text }}</span>{% endif %}</header>
-<div class="eb"><div class="when y-incident-time"><strong>{{ i.status_text }}</strong><time datetime="{{ i.when_iso }}">{{ i.when_text }}</time></div>
+<article class="entry y-incident y-card" data-impact="{{ i.class|impact_word }}">
+<header class="y-incident-head"><h3 class="y-incident-title"><a href="{{ l.root }}/incidents/{{ i.id }}">{{ i.title }}</a></h3>{% if !i.tag_text.is_empty() %}<span class="tag y-badge y-impact {{ i.class }}" data-impact="{{ i.class|impact_word }}">{{ i.tag_text }}</span>{% endif %}</header>
+<div class="eb"><div class="when y-when"><strong>{{ i.status_text }}</strong><time datetime="{{ i.when_iso }}">{{ i.when_text }}</time></div>
 <div>{% if !i.components.is_empty() %}<p class="aff y-incident-affects">{{ "Affects {0}"|tf(i.components) }}</p>{% endif %}{% if let Some(b) = i.latest_html %}<div class="body y-incident-body">{{ b|safe }}</div>{% endif %}</div></div>
 </article>

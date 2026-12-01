@@ -1,0 +1,50 @@
+:root{background:radial-gradient(40rem 30rem at 12% 8%,var(--blob1),transparent 70%),radial-gradient(36rem 28rem at 88% 22%,var(--blob2),transparent 70%),radial-gradient(44rem 34rem at 50% 95%,var(--blob3),transparent 70%),var(--y-paper);background-attachment:fixed;min-height:100%}
+.y-header,.y-component,.y-group,.y-legend,.y-card,.y-updates,.y-tooltip,.y-panel,.y-banner,:where(.y-page) footer{-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%)}
+.y-header{background:var(--y-surface-sunk);border-bottom:1px solid var(--edge);border-top-color:var(--brand,transparent)}
+.y-brand{font:600 1.15rem var(--y-font-body);text-transform:none}
+.y-header nav a:not(.y-subscribe){font:500 .875rem var(--y-font-body);text-transform:none;letter-spacing:0;text-decoration:none}
+.y-button,.y-subscribe{border:1px solid var(--edge);border-radius:999px;background:var(--y-ink);color:var(--y-paper);box-shadow:0 6px 18px var(--glow);font:500 .875rem var(--y-font-body);text-transform:none;letter-spacing:0;padding:.55rem 1.1rem}
+.y-button:hover,.y-subscribe:hover,.y-button[data-variant=secondary]:hover{transform:translateY(-1px);box-shadow:0 10px 24px var(--glow)}
+.y-button:active,.y-subscribe:active,.y-mode-switch:active{transform:none}
+.y-mode-switch{border:1px solid var(--edge);border-radius:999px;background:var(--y-surface);box-shadow:none}
+.y-mode-switch:hover{transform:none;box-shadow:none}
+.y-hero{padding:clamp(1.25rem,4vw,2.25rem) clamp(1rem,3vw,1.5rem) 0}
+.y-banner{max-width:60rem;margin:0 auto;border:1px solid var(--edge);border-radius:24px;overflow:hidden;background:color-mix(in srgb,var(--y-status-operational) 78%,transparent);box-shadow:0 18px 50px var(--glow)}
+.y-banner[data-status=degraded]{background:color-mix(in srgb,var(--y-status-degraded) 80%,transparent)}
+.y-banner[data-status=major],.y-banner[data-status=partial]{background:color-mix(in srgb,var(--y-status-major) 80%,transparent)}
+.y-banner[data-status=maintenance]{background:color-mix(in srgb,var(--y-status-maintenance) 80%,transparent)}
+.y-banner[data-status=partial]::after{border:0;height:.75rem}
+.y-banner .y-wrap{padding:clamp(1.75rem,5vw,2.75rem) clamp(1.25rem,4vw,2.25rem)}
+.y-banner h1{font:600 clamp(2rem,6vw,3.4rem)/1.05 var(--y-font-body);text-transform:none;letter-spacing:-.03em}
+.y-banner .y-meta{font:500 .875rem var(--y-font-body)}
+:where(.y-page) h2{display:block;margin:0 0 1rem;padding:0;background:none;color:var(--y-ink-muted);font:600 .8125rem/1 var(--y-font-body);letter-spacing:.08em}
+.y-component{border:1px solid var(--edge);border-radius:20px;background:var(--y-surface);box-shadow:0 10px 30px var(--glow)}
+.y-component-text h3{font:600 1.1rem/1.3 var(--y-font-body)}
+.y-status{border:1px solid var(--edge);border-radius:999px;box-shadow:none;font:500 .75rem var(--y-font-body);text-transform:none;letter-spacing:0}
+.y-status::before{border-radius:50%}
+.y-bars a{border-radius:3px}
+.y-axis{color:var(--y-ink-muted);font-family:var(--y-font-body)}
+.y-axis .y-uptime{border-radius:999px;padding:0 .5rem;background:var(--y-ink);color:var(--y-paper)}
+.y-tooltip{border:1px solid var(--edge);border-radius:14px;background:var(--y-surface);box-shadow:0 14px 40px var(--glow)}
+.y-group{border:1px solid var(--edge);border-radius:24px;background:var(--y-surface-sunk);box-shadow:0 10px 30px var(--glow);overflow:hidden}
+.y-group[open] summary{border-bottom:1px solid var(--edge)}
+.y-group summary h3{font:600 1.15rem var(--y-font-body)}
+.y-group summary small{font-family:var(--y-font-body)}
+.y-group .y-component{box-shadow:none}
+.y-legend{border:1px solid var(--edge);border-radius:999px;background:var(--y-surface);box-shadow:none;font:500 .75rem var(--y-font-body)}
+.y-legend i{border:0;border-radius:3px}
+.y-card,.y-updates{border:1px solid var(--edge);border-radius:20px;background:var(--y-surface);box-shadow:0 10px 30px var(--glow);overflow:hidden}
+.y-card>header{border-bottom:1px solid var(--edge)}
+.y-card h3{font:600 1.15rem/1.3 var(--y-font-body)}
+.y-update{border-top:1px solid var(--edge)}
+.y-impact{border:1px solid var(--edge);border-radius:999px;box-shadow:none;font:500 .75rem var(--y-font-body);text-transform:none;letter-spacing:0}
+.y-impact::before{border-radius:50%}
+.y-page-title{font:600 clamp(1.9rem,4.5vw,2.8rem)/1.1 var(--y-font-body);letter-spacing:-.02em}
+:where(.y-page) footer{margin-top:3rem;background:var(--y-surface-sunk);border-top:1px solid var(--edge)}
+footer .y-wrap{font:500 .8125rem var(--y-font-body);color:var(--y-ink-muted)}
+.y-panel{border:1px solid var(--edge);border-radius:20px;background:var(--y-surface);box-shadow:0 10px 30px var(--glow)}
+.y-panel h2{font:600 1.15rem var(--y-font-body)}
+.y-input{border:1px solid var(--edge);border-radius:12px;background:var(--y-surface-sunk)}
+.y-input:focus{box-shadow:0 0 0 3px var(--glow)}
+.y-options{border:1px solid var(--edge);border-radius:12px;background:var(--y-surface-sunk);overflow:hidden}
+.y-notice{border:1px solid var(--edge);border-radius:12px}

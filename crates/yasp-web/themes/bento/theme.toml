@@ -1,0 +1,31 @@
+engine = "1.0"
+name = "Bento grid"
+version = "1.0.0"
+description = "Rounded tiles of different sizes."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["built-in"]
+
+[tokens]
+paper = "#EFEFEB"
+surface = "#FFFFFF"
+surface-sunk = "#F7F7F4"
+ink = "#141414"
+ink-muted = "#5E5E58"
+status-none = "#DEDED8"
+line = "#E3E3DD"
+border-width = "1px"
+shadow = "none"
+shadow-small = "none"
+shadow-large = "none"
+radius = "22px"
+
+[tokens.dark]
+paper = "#0E0E0F"
+surface = "#19191B"
+surface-sunk = "#141416"
+ink = "#ECECE8"
+ink-muted = "#9A9A93"
+status-none = "#2B2B2E"
+line = "#262628"

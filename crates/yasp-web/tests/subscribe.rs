@@ -272,7 +272,7 @@ async fn groups_collect_components_and_open_on_trouble() {
     .await
     .unwrap();
     let (_, body, _) = send(&h, get("/")).await;
-    assert!(body.contains("<details class=\"grp y-group\" open><summary class=\"y-group-head\"><h3>Europe</h3><span class=\"st y-badge m\" data-status=\"major\">Major outage</span>"));
+    assert!(body.contains("<details class=\"grp y-group\" open><summary class=\"y-group-head\"><h3>Europe</h3><span class=\"st y-badge y-status m\" data-status=\"major\">Major outage</span>"));
     let _ = api;
 }
 

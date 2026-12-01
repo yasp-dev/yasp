@@ -1,0 +1,69 @@
+.y-wrap{max-width:68rem}
+.y-header{background:transparent;border-bottom:0;border-top-color:var(--brand,transparent)}
+.y-brand{font:600 1.15rem var(--y-font-body);text-transform:none}
+.y-header nav a:not(.y-subscribe){font:500 .875rem var(--y-font-body);text-transform:none;letter-spacing:0;text-decoration:none}
+.y-button,.y-subscribe{border:1px solid var(--y-ink);border-radius:999px;box-shadow:none;font:600 .875rem var(--y-font-body);text-transform:none;letter-spacing:0;padding:.55rem 1.1rem}
+.y-button:hover,.y-subscribe:hover,.y-mode-switch:hover,.y-button[data-variant=secondary]:hover{transform:none;box-shadow:none;opacity:.85}
+.y-button:active,.y-subscribe:active,.y-mode-switch:active{transform:none}
+.y-mode-switch{border:1px solid var(--y-line);border-radius:12px;box-shadow:none;background:var(--y-surface)}
+.y-banner,.y-banner.y-banner{background:transparent;border:0;color:var(--y-ink)}
+.y-banner[data-status=partial]::after{content:none}
+.y-banner .y-wrap{display:grid;grid-template-columns:2fr 1fr;grid-template-rows:repeat(3,auto);gap:.75rem;padding-top:1rem;padding-bottom:0}
+.y-banner h1{grid-row:1/4;display:flex;align-items:flex-end;min-height:13rem;margin:0;padding:1.75rem;border-radius:var(--y-radius);background:var(--y-status-operational);color:var(--y-on-status);font:700 clamp(2rem,5vw,3.6rem)/1 var(--y-font-body);text-transform:none;letter-spacing:-.035em}
+.y-banner[data-status=degraded] h1{background:var(--y-status-degraded)}
+.y-banner[data-status=major] h1{background:var(--y-status-major)}
+.y-banner[data-status=maintenance] h1{background:var(--y-status-maintenance)}
+.y-banner[data-status=partial] h1{background:linear-gradient(var(--y-status-major),var(--y-status-major)) 0 0/100% calc(100% - .9rem) no-repeat,var(--pfill)}
+.y-banner .y-meta{display:contents}
+.y-banner .y-meta li{display:flex;align-items:center;flex-wrap:wrap;gap:.3em;padding:1rem 1.2rem;border:1px solid var(--y-line);border-radius:var(--y-radius);background:var(--y-surface);font:600 .875rem/1.35 var(--y-font-body)}
+.y-banner .y-meta>*+*::before{content:none}
+.y-hero .y-description{margin:.75rem 0 0}
+:where(.y-page) h2{display:block;margin:0 0 .75rem;padding:0 .25rem;background:none;color:var(--y-ink-muted);font:600 .8125rem/1 var(--y-font-body);letter-spacing:.06em}
+main.y-wrap>section{margin-top:2.25rem}
+.y-components{display:grid;grid-template-columns:repeat(6,1fr);gap:.75rem}
+.y-component{grid-column:span 3;border:1px solid var(--y-line);border-radius:var(--y-radius);background:var(--y-surface);box-shadow:none;padding:1.15rem 1.25rem 1.2rem}
+.y-components .y-component:nth-child(6n+1),.y-components .y-component:nth-child(6n+2):last-child,.y-components .y-component:nth-child(6n+4):last-child{grid-column:span 6}
+.y-components .y-component:nth-child(6n+4),.y-components .y-component:nth-child(6n+5),.y-components .y-component:nth-child(6n){grid-column:span 2}
+.y-components .y-component:nth-child(6n+4):nth-last-child(2),.y-components .y-component:nth-child(6n+5):last-child{grid-column:span 3}
+.y-components .y-component:is(:nth-child(6n+4),:nth-child(6n+5),:nth-child(6n)):not(:nth-child(6n+4):last-child,:nth-child(6n+4):nth-last-child(2),:nth-child(6n+5):last-child) :is(.y-bars li:nth-child(-n+60),.y-axis .y-axis-90){display:none}
+.y-components .y-component:is(:nth-child(6n+4),:nth-child(6n+5),:nth-child(6n)):not(:nth-child(6n+4):last-child,:nth-child(6n+4):nth-last-child(2),:nth-child(6n+5):last-child) .y-axis .y-axis-30{display:inline}
+.y-component-text h3{font:600 1.05rem/1.3 var(--y-font-body)}
+.y-status{border:0;border-radius:999px;box-shadow:none;padding:.25rem .65rem;font:600 .75rem var(--y-font-body);text-transform:none;letter-spacing:0}
+.y-status::before{border-radius:50%}
+.y-bars{height:2.75rem}
+.y-bars a{border-radius:3px}
+.y-axis{color:var(--y-ink-muted);font-family:var(--y-font-body)}
+.y-axis .y-uptime{padding:.05rem .5rem;border-radius:999px;background:var(--y-ink);color:var(--y-paper)}
+.y-tooltip{border:1px solid var(--y-line);border-radius:14px;box-shadow:0 12px 30px rgba(0,0,0,.12)}
+.y-group{grid-column:1/-1;border:1px solid var(--y-line);border-radius:calc(var(--y-radius) + 6px);background:var(--y-surface-sunk);box-shadow:none}
+.y-group summary{border-bottom:0;padding:1rem 1.25rem}
+.y-group[open] summary{border-bottom:0}
+.y-group summary h3{font:600 1.1rem var(--y-font-body)}
+.y-group summary small{font-family:var(--y-font-body)}
+.y-group .y-components{padding:0 .75rem .75rem}
+.y-group .y-component{box-shadow:none}
+.y-legend{border:1px solid var(--y-line);border-radius:var(--y-radius);background:var(--y-surface);box-shadow:none;font:500 .75rem var(--y-font-body);color:var(--y-ink-muted)}
+.y-legend i{border:0;border-radius:3px}
+.y-cards{grid-template-columns:repeat(auto-fit,minmax(22rem,1fr));gap:.75rem}
+.y-card,.y-updates{border:1px solid var(--y-line);border-radius:var(--y-radius);background:var(--y-surface);box-shadow:none;overflow:hidden}
+.y-card>header{border-bottom:1px solid var(--y-line)}
+.y-card h3{font:600 1.1rem/1.3 var(--y-font-body)}
+.y-update{border-top:1px solid var(--y-line)}
+.y-impact{border:0;border-radius:999px;box-shadow:none;font:600 .75rem var(--y-font-body);text-transform:none;letter-spacing:0}
+.y-impact::before{border-radius:50%}
+.y-page-title{font:700 clamp(1.9rem,4.5vw,2.8rem)/1.1 var(--y-font-body);letter-spacing:-.03em}
+:where(.y-page) footer{background:transparent;border-top:0;padding-inline:clamp(1rem,3vw,1.5rem)}
+footer .y-wrap{max-width:calc(68rem - 2 * clamp(1rem,3vw,1.5rem));margin-top:1rem;margin-bottom:1rem;padding:1rem 1.25rem;border:1px solid var(--y-line);border-radius:var(--y-radius);background:var(--y-surface);font:500 .8125rem var(--y-font-body);color:var(--y-ink-muted)}
+.y-panel{border:1px solid var(--y-line);border-radius:var(--y-radius);box-shadow:none}
+.y-panel h2{font:600 1.15rem var(--y-font-body)}
+.y-input{border:1px solid var(--y-line);border-radius:12px}
+.y-input:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--y-ink) 14%,transparent)}
+.y-options{border:1px solid var(--y-line);border-radius:12px;overflow:hidden}
+.y-notice{border:1px solid var(--y-line);border-radius:14px}
+@media(max-width:820px){.y-banner .y-wrap{grid-template-columns:1fr 1fr;gap:.5rem}
+.y-banner h1{grid-row:auto;grid-column:1/-1;min-height:8rem;padding:1.25rem}
+.y-banner .y-meta li{padding:.7rem .9rem;font-size:.8125rem}
+.y-banner .y-meta li:first-child{grid-column:1/-1}
+.y-components .y-component,.y-components .y-component:nth-child(n){grid-column:1/-1}
+.y-cards{grid-template-columns:1fr}
+}

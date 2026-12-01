@@ -1,0 +1,34 @@
+engine = "1.0"
+name = "Constructivism"
+version = "1.0.0"
+description = "Cream, black and crimson, diagonal wedges."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["built-in"]
+
+[tokens]
+paper = "#EEE5CF"
+surface = "#F7F0DF"
+surface-sunk = "#E3D8BD"
+ink = "#141210"
+ink-muted = "#4D4639"
+status-none = "#CFC3A4"
+border-width = "3px"
+shadow = "none"
+shadow-small = "none"
+shadow-large = "none"
+
+[tokens.dark]
+paper = "#181512"
+surface = "#221E19"
+surface-sunk = "#2B2620"
+ink = "#EEE5CF"
+ink-muted = "#B5AA92"
+status-none = "#3A342B"
+
+[vars]
+red = "#A8101E"
+
+[vars.dark]
+red = "#C21A2A"

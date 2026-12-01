@@ -39,6 +39,7 @@
       const sub = await reg.pushManager.getSubscription();
       btn.textContent = sub ? t.tOff : t.tOn;
       btn.classList.toggle("alt", Boolean(sub));
+      if (sub) btn.dataset.variant = "secondary"; else delete btn.dataset.variant;
       state.textContent = Notification.permission === "denied"
         ? t.tBlocked
         : sub ? t.tActive : "";

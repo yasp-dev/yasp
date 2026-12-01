@@ -172,8 +172,10 @@ async fn the_page_renders_status_bars_and_incidents() {
     assert_eq!(status, StatusCode::OK);
     assert!(html.contains("Partial outage"), "banner");
     assert!(
-        html.contains("class=\"st y-badge p\" data-status=\"partial\">Partial outage")
-            && html.contains("class=\"st y-badge o\" data-status=\"operational\">Operational"),
+        html.contains("class=\"st y-badge y-status p\" data-status=\"partial\">Partial outage")
+            && html.contains(
+                "class=\"st y-badge y-status o\" data-status=\"operational\">Operational"
+            ),
         "status is a coloured square plus words, not colour alone"
     );
     assert_eq!(

@@ -2,12 +2,12 @@
 {% block title %}{{ title }} · {{ l.page_name }}{% endblock %}
 {% block main %}
 <a class="back" href="{{ l.root }}/">{{ "Back to {0}"|tf(l.page_name) }}</a>
-<h1 class="page-title">{{ title }}</h1>
-{% if !tag_text.is_empty() %}<p><span class="tag y-badge {{ class }}" data-impact="{{ class|impact_word }}">{{ tag_text }}</span></p>{% endif %}
-<ul class="meta"><li>{{ kind_text }}</li><li>{{ status_text }}</li>{% if !components.is_empty() %}<li>{{ "Affects {0}"|tf(components) }}</li>{% endif %}{% if let Some(s) = schedule %}<li>{{ "Scheduled {0}"|tf(s) }}</li>{% endif %}</ul>
+<h1 class="page-title y-page-title">{{ title }}</h1>
+{% if !tag_text.is_empty() %}<p><span class="tag y-badge y-impact {{ class }}" data-impact="{{ class|impact_word }}">{{ tag_text }}</span></p>{% endif %}
+<ul class="meta y-meta"><li>{{ kind_text }}</li><li>{{ status_text }}</li>{% if !components.is_empty() %}<li>{{ "Affects {0}"|tf(components) }}</li>{% endif %}{% if let Some(s) = schedule %}<li>{{ "Scheduled {0}"|tf(s) }}</li>{% endif %}</ul>
 {% if let Some((html, when_text, when_iso)) = postmortem %}<section class="pm y-section" aria-labelledby="h-pm"><h2 class="y-section-title" id="h-pm">{{ "Postmortem"|t }}</h2>
-<article class="entry"><header><time datetime="{{ when_iso }}">{{ "Published {0}"|tf(when_text) }}</time></header><div class="pmbody body">{{ html|safe }}</div></article></section>{% endif %}
+<article class="entry y-card"><header><time datetime="{{ when_iso }}">{{ "Published {0}"|tf(when_text) }}</time></header><div class="pmbody body">{{ html|safe }}</div></article></section>{% endif %}
 <section class="y-section"><h2 class="y-section-title">{{ "Updates"|t }}</h2>
-<div class="upds y-incident" data-impact="{{ class|impact_word }}">{% for u in updates %}<div class="upd"><div class="when y-incident-time"><strong>{{ u.status_text }}</strong><time datetime="{{ u.when_iso }}">{{ u.when_text }}</time>{% if u.edited %}<br>{{ "edited"|t }}{% endif %}</div><div class="body y-incident-body">{{ u.html|safe }}</div></div>{% endfor %}</div>
+<div class="upds y-updates">{% for u in updates %}<div class="upd y-update"><div class="when y-when"><strong>{{ u.status_text }}</strong><time datetime="{{ u.when_iso }}">{{ u.when_text }}</time>{% if u.edited %}<br>{{ "edited"|t }}{% endif %}</div><div class="body y-incident-body">{{ u.html|safe }}</div></div>{% endfor %}</div>
 </section>
 {% endblock %}

@@ -1,0 +1,47 @@
+engine = "1.0"
+name = "Skeuomorphism"
+version = "1.0.0"
+description = "Metal, linen and a backlit display."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["built-in"]
+
+[tokens]
+font-numeric = '"IBM Plex Mono",ui-monospace,Menlo,monospace'
+paper = "#D8D2C2"
+surface = "#F4F1E8"
+surface-sunk = "#E7E2D4"
+ink = "#24211B"
+ink-muted = "#5A5446"
+status-none = "#BDB6A3"
+border-width = "1px"
+shadow = "none"
+shadow-small = "none"
+shadow-large = "none"
+font-body = '"Helvetica Neue",Helvetica,Arial,"IBM Plex Sans",sans-serif'
+
+[tokens.dark]
+paper = "#24221F"
+surface = "#34312C"
+surface-sunk = "#2C2A26"
+ink = "#ECE7DB"
+ink-muted = "#AAA392"
+status-none = "#4A463E"
+
+[vars]
+bevel = "#FFFFFF"
+shade = "#9C947F"
+metal1 = "#F2F2F0"
+metal2 = "#C4C4C0"
+screen = "#1B2620"
+screen-ink = "#D8F5E2"
+emboss = "0 1px 0 rgba(255,255,255,.75)"
+
+[vars.dark]
+bevel = "rgba(255,255,255,.12)"
+shade = "#0E0D0B"
+metal1 = "#55534F"
+metal2 = "#2F2E2B"
+screen = "#0F1612"
+emboss = "0 -1px 0 rgba(0,0,0,.7)"

@@ -1,0 +1,31 @@
+engine = "1.0"
+name = "Minimalist"
+version = "1.0.0"
+description = "White space and hairlines, no boxes."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["built-in"]
+
+[tokens]
+paper = "#FFFFFF"
+surface = "#FFFFFF"
+surface-sunk = "#F5F5F3"
+ink = "#121212"
+ink-muted = "#6B6B66"
+status-none = "#E4E4E0"
+line = "#E9E9E5"
+border-width = "1px"
+shadow = "none"
+shadow-small = "none"
+shadow-large = "none"
+font-display = '"IBM Plex Sans",system-ui,sans-serif'
+
+[tokens.dark]
+paper = "#0E0E0E"
+surface = "#0E0E0E"
+surface-sunk = "#171717"
+ink = "#EDEDEA"
+ink-muted = "#8E8E88"
+status-none = "#2A2A28"
+line = "#222220"
