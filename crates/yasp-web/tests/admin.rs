@@ -1521,3 +1521,148 @@ async fn browsers_get_a_page_for_a_malformed_address() {
     assert_eq!(as_script.status, StatusCode::BAD_REQUEST);
     assert!(!as_script.body.contains("<html"), "{}", as_script.body);
 }
+
+/// A zipped theme folder: the Plain theme, renamed.
+fn theme_zip(id: &str, extra_css: &str) -> Vec<u8> {
+    use std::io::Write;
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../themes/plain");
+    let mut out = std::io::Cursor::new(Vec::new());
+    let mut z = zip::ZipWriter::new(&mut out);
+    for name in ["theme.toml", "theme.css"] {
+        let mut data = std::fs::read(dir.join(name)).unwrap();
+        if name == "theme.toml" {
+            data = String::from_utf8(data)
+                .unwrap()
+                .replace("name = \"Plain\"", "name = \"Aurora\"")
+                .into_bytes();
+        }
+        if name == "theme.css" {
+            data.extend_from_slice(extra_css.as_bytes());
+        }
+        z.start_file(
+            format!("{id}/{name}"),
+            zip::write::SimpleFileOptions::default(),
+        )
+        .unwrap();
+        z.write_all(&data).unwrap();
+    }
+    z.finish().unwrap();
+    out.into_inner()
+}
+
+async fn upload_theme(h: &H, s: &Session, zip: Vec<u8>) -> Res {
+    let boundary = "yaspboundary";
+    let mut body = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"theme\"; filename=\"t.zip\"\r\nContent-Type: application/zip\r\n\r\n"
+    )
+    .into_bytes();
+    body.extend_from_slice(&zip);
+    body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+    send(
+        h,
+        Request::post(format!("/admin/themes/install?_csrf={}", s.csrf))
+            .header(header::COOKIE, &s.cookie)
+            .header(
+                header::CONTENT_TYPE,
+                format!("multipart/form-data; boundary={boundary}"),
+            )
+            .header("sec-fetch-site", "same-origin")
+            .body(Body::from(body))
+            .unwrap(),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn admins_install_a_theme_from_a_file() {
+    let h = harness().await;
+    let a = session(&h, Role::Admin).await;
+    let ed = session(&h, Role::Editor).await;
+
+    // editors can't
+    assert_eq!(
+        get(&h, &ed, "/admin/themes").await.status,
+        StatusCode::FORBIDDEN
+    );
+    assert_eq!(
+        upload_theme(&h, &ed, theme_zip("aurora", "")).await.status,
+        StatusCode::FORBIDDEN
+    );
+
+    // a theme that breaks the specification is refused, with the reason
+    let bad = upload_theme(
+        &h,
+        &a,
+        theme_zip(
+            "aurora",
+            "\n.y-card{background:url(https://evil.example/x.png)}",
+        ),
+    )
+    .await;
+    assert_eq!(bad.status, StatusCode::UNPROCESSABLE_ENTITY, "{}", bad.body);
+    assert!(bad.body.contains("t.zip wasn't installed"), "{}", bad.body);
+    assert!(bad.body.contains("theme.css"), "{}", bad.body);
+
+    // a good one is installed and offered for pages
+    let ok = upload_theme(&h, &a, theme_zip("aurora", "")).await;
+    assert_eq!(ok.status, StatusCode::SEE_OTHER, "{}", ok.body);
+    let list = get(&h, &a, "/admin/themes").await.body;
+    assert!(
+        list.contains("Aurora") && list.contains("Not from the gallery"),
+        "{list}"
+    );
+    let settings = get(&h, &a, "/admin/page").await.body;
+    assert!(
+        settings.contains("name=\"theme\" value=\"aurora\""),
+        "{settings}"
+    );
+
+    // picked for the page, it's linked as a file served from this server
+    let r = post(
+        &h,
+        &a,
+        "/admin/page",
+        &[("name", "Status"), ("timezone", "UTC"), ("theme", "aurora")],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    let page = anon_res(&h, "/").await.body;
+    assert!(page.contains("data-skin=\"aurora\""), "{page}");
+    let href = page
+        .split("<link rel=\"stylesheet\" href=\"")
+        .nth(1)
+        .and_then(|s| s.split('"').next())
+        .unwrap()
+        .to_owned();
+    assert!(href.starts_with("/themes/aurora/1.0.0/theme-"), "{href}");
+    let css = send(&h, Request::get(&href).body(Body::empty()).unwrap()).await;
+    assert_eq!(css.status, StatusCode::OK);
+    assert!(
+        css.cache
+            .as_deref()
+            .unwrap_or_default()
+            .contains("immutable")
+    );
+    assert!(css.body.contains("--y-"), "{}", css.body);
+    assert_eq!(
+        send(
+            &h,
+            Request::get("/themes/aurora/9.9.9/x.css")
+                .body(Body::empty())
+                .unwrap()
+        )
+        .await
+        .status,
+        StatusCode::NOT_FOUND
+    );
+
+    // removing it puts the page back on the default
+    let r = post(&h, &a, "/admin/themes/aurora/delete", &[]).await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER, "{}", r.body);
+    assert!(
+        anon_res(&h, "/")
+            .await
+            .body
+            .contains("data-skin=\"brutalist\"")
+    );
+}

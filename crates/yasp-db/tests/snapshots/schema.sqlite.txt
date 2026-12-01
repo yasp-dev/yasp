@@ -95,6 +95,8 @@ table | subscribers | CREATE TABLE "subscribers" ( "id" uuid_text NOT NULL PRIMA
 index | idx_subscribers_confirmed_at | CREATE INDEX "idx_subscribers_confirmed_at" ON "subscribers" ("confirmed_at")
 index | uq_subscribers_page_id_email | CREATE UNIQUE INDEX "uq_subscribers_page_id_email" ON "subscribers" ("page_id", "email")
 index | uq_subscribers_push_endpoint | CREATE UNIQUE INDEX "uq_subscribers_push_endpoint" ON "subscribers" ("push_endpoint")
+table | theme_files | CREATE TABLE "theme_files" ( "theme_id" text NOT NULL, "name" text NOT NULL, "content_type" text NOT NULL, "bytes" blob NOT NULL, PRIMARY KEY ("theme_id", "name"), FOREIGN KEY ("theme_id") REFERENCES "themes" ("id") ON DELETE CASCADE )
+table | themes | CREATE TABLE "themes" ( "id" text NOT NULL PRIMARY KEY, "version" text NOT NULL, "name" text NOT NULL, "description" text NOT NULL, "source" text NOT NULL, "sha256" text NOT NULL, "manifest" text NOT NULL, "layout" jsonb_text NOT NULL, "css_file" text NOT NULL, "installed_by" uuid_text NULL, "installed_at" integer NOT NULL, "revoked" text NULL )
 table | used_once | CREATE TABLE "used_once" ( "key" text NOT NULL PRIMARY KEY, "expires_at" integer NOT NULL )
 index | idx_used_once_expires_at | CREATE INDEX "idx_used_once_expires_at" ON "used_once" ("expires_at")
 table | users | CREATE TABLE "users" ( "id" uuid_text NOT NULL PRIMARY KEY, "oidc_issuer" text NOT NULL, "oidc_subject" text NOT NULL, "email" text NULL, "name" text NULL, "claim_role" text NULL, "local_role" text NULL, "disabled" boolean NOT NULL DEFAULT FALSE, "last_login_at" integer NULL, "created_at" integer NOT NULL , "idp_groups" jsonb_text NULL, "external_id" text NULL, "scim_managed" boolean NOT NULL DEFAULT FALSE)

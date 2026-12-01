@@ -89,6 +89,8 @@ pub(crate) struct Layout {
     /// The page's theme id, and its stylesheet (empty for the default).
     pub(crate) skin: String,
     pub(crate) skin_css: &'static str,
+    /// An installed theme's stylesheet, served as a file (`None` for built-in themes).
+    pub(crate) skin_href: Option<String>,
     /// The theme's layout options.
     pub(crate) y: ThemeLayout,
     /// `--brand:#rrggbb` (validated) or empty.
@@ -182,6 +184,16 @@ pub(crate) fn layout(page: &Page, now: UnixMs) -> Layout {
     // Minute precision, like the visible text: within a minute an unchanged page renders
     // byte-identically, so ETags (and 304s) actually work.
     let now = now - now.rem_euclid(60_000);
+    // a built-in theme, an installed one, or (when it's gone) the default
+    let builtin = yasp_db::repo::pages::THEMES.contains(&page.theme.as_str());
+    let installed = (!builtin)
+        .then(|| crate::installed::cached(&page.theme))
+        .flatten();
+    let skin = if builtin || installed.is_some() {
+        page.theme.clone()
+    } else {
+        yasp_db::repo::pages::THEMES[0].to_owned()
+    };
     Layout {
         v: crate::assets::VERSION.as_str(),
         allow_subscribe: page.allow_subscribe && !page.private,
@@ -211,9 +223,10 @@ pub(crate) fn layout(page: &Page, now: UnixMs) -> Layout {
         updated_iso: iso(now),
         updated_text: text(now, &tz),
         css: CSS,
-        skin: page.theme.clone(),
-        skin_css: theme_css(&page.theme),
-        y: theme_layout(&page.theme),
+        skin: skin.clone(),
+        skin_css: theme_css(&skin),
+        skin_href: installed.as_ref().map(|i| i.href.clone()),
+        y: installed.map_or_else(|| theme_layout(&skin), |i| i.y),
         brand_css: page
             .accent
             .as_deref()
@@ -438,6 +451,9 @@ pub(crate) async fn with_page(
         Ok(c) => c,
         Err(r) => return r,
     };
+    if !yasp_db::repo::pages::THEMES.contains(&ctx.page.theme.as_str()) {
+        crate::installed::load(&st, &ctx.page.theme).await;
+    }
     if st.auth.as_ref().is_some_and(|a| a.demo) {
         // visitors could otherwise make the demo email or call any address they like
         ctx.demo = true;
@@ -1390,9 +1406,13 @@ pub(crate) async fn index(
         Ok(p) => p,
         Err(r) => return r,
     };
-    let preview = q
-        .look
-        .filter(|l| yasp_db::repo::pages::THEMES.contains(&l.as_str()));
+    let mut preview = q.look;
+    if let Some(l) = preview.clone()
+        && !yasp_db::repo::pages::THEMES.contains(&l.as_str())
+        && crate::installed::load(&state, &l).await.is_none()
+    {
+        preview = None;
+    }
     if let Some(l) = &preview {
         page.theme.clone_from(l);
     }
@@ -2092,6 +2112,7 @@ mod layout_tests {
             css: "",
             skin: "brutalist".into(),
             skin_css: "",
+            skin_href: None,
             y,
             brand_css: String::new(),
             logo: None,

@@ -120,9 +120,10 @@ struct PageTpl {
     snippets: Vec<(&'static str, &'static str, String)>,
     /// A component slug to show in the per-component badge examples.
     example_slug: String,
-    /// The page's theme, and every theme: (id, name, what it looks like).
+    /// The page's theme, and every theme it can use: (id, name, what it looks like, installed
+    /// from a file).
     theme: String,
-    themes: &'static [(&'static str, &'static str, &'static str)],
+    themes: Vec<(String, String, String, bool)>,
     /// The static copy's settings (default when never set up).
     stat: yasp_db::repo::static_copy::Target,
     /// How the last publish went, in words, and whether it failed.
@@ -251,7 +252,27 @@ async fn tpl(
         .collect();
     Ok(PageTpl {
         theme: p.theme.clone(),
-        themes: THEMES,
+        themes: THEMES
+            .iter()
+            .map(|(id, name, blurb)| {
+                (
+                    (*id).to_owned(),
+                    (*name).to_owned(),
+                    (*blurb).to_owned(),
+                    false,
+                )
+            })
+            .chain(
+                yasp_db::repo::themes::list(&st.db)
+                    .await?
+                    .into_iter()
+                    .filter(|t| t.revoked.is_none())
+                    .map(|t| {
+                        let blurb = t.description.trim_end_matches('.').to_owned();
+                        (t.id, t.name, blurb, true)
+                    }),
+            )
+            .collect(),
         stat,
         stat_last,
         cert,

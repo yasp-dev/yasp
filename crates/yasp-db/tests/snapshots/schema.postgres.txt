@@ -404,6 +404,22 @@ subscribers | suppressed_at | bigint | YES | NULL
 subscribers | last_success_at | bigint | YES | NULL
 subscribers | created_at | bigint | NO | NULL
 subscribers | hook_url | text | YES | NULL
+theme_files | theme_id | text | NO | NULL
+theme_files | name | text | NO | NULL
+theme_files | content_type | text | NO | NULL
+theme_files | bytes | bytea | NO | NULL
+themes | id | text | NO | NULL
+themes | version | text | NO | NULL
+themes | name | text | NO | NULL
+themes | description | text | NO | NULL
+themes | source | text | NO | NULL
+themes | sha256 | text | NO | NULL
+themes | manifest | text | NO | NULL
+themes | layout | jsonb | NO | NULL
+themes | css_file | text | NO | NULL
+themes | installed_by | uuid | YES | NULL
+themes | installed_at | bigint | NO | NULL
+themes | revoked | text | YES | NULL
 used_once | key | text | NO | NULL
 used_once | expires_at | bigint | NO | NULL
 users | id | uuid | NO | NULL
@@ -535,6 +551,9 @@ subscriber_components | fk_subscriber_components_subscriber_id | FOREIGN KEY (su
 subscriber_components | subscriber_components_pkey | PRIMARY KEY (subscriber_id, component_id)
 subscribers | fk_subscribers_page_id | FOREIGN KEY (page_id) REFERENCES pages(id) ON DELETE CASCADE
 subscribers | subscribers_pkey | PRIMARY KEY (id)
+theme_files | fk_theme_files_theme_id | FOREIGN KEY (theme_id) REFERENCES themes(id) ON DELETE CASCADE
+theme_files | theme_files_pkey | PRIMARY KEY (theme_id, name)
+themes | themes_pkey | PRIMARY KEY (id)
 used_once | used_once_pkey | PRIMARY KEY (key)
 users | users_pkey | PRIMARY KEY (id)
 yasp_migrations | yasp_migrations_pkey | PRIMARY KEY (version)
@@ -636,6 +655,8 @@ subscribers | idx_subscribers_confirmed_at | CREATE INDEX idx_subscribers_confir
 subscribers | subscribers_pkey | CREATE UNIQUE INDEX subscribers_pkey ON <schema>.subscribers USING btree (id)
 subscribers | uq_subscribers_page_id_email | CREATE UNIQUE INDEX uq_subscribers_page_id_email ON <schema>.subscribers USING btree (page_id, email)
 subscribers | uq_subscribers_push_endpoint | CREATE UNIQUE INDEX uq_subscribers_push_endpoint ON <schema>.subscribers USING btree (push_endpoint)
+theme_files | theme_files_pkey | CREATE UNIQUE INDEX theme_files_pkey ON <schema>.theme_files USING btree (theme_id, name)
+themes | themes_pkey | CREATE UNIQUE INDEX themes_pkey ON <schema>.themes USING btree (id)
 used_once | idx_used_once_expires_at | CREATE INDEX idx_used_once_expires_at ON <schema>.used_once USING btree (expires_at)
 used_once | used_once_pkey | CREATE UNIQUE INDEX used_once_pkey ON <schema>.used_once USING btree (key)
 users | uq_users_oidc_issuer_oidc_subject | CREATE UNIQUE INDEX uq_users_oidc_issuer_oidc_subject ON <schema>.users USING btree (oidc_issuer, oidc_subject)

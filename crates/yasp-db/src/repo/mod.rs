@@ -34,6 +34,7 @@ pub mod state;
 pub mod static_copy;
 pub mod subscribers;
 pub mod templates;
+pub mod themes;
 pub mod tokens;
 pub mod used_once;
 pub mod users;

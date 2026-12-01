@@ -84,6 +84,23 @@ Themes are made in [yasp-dev/themes](https://github.com/yasp-dev/themes), where 
 propose one; the [theme specification](https://github.com/yasp-dev/themes/blob/main/SPEC.md)
 says what a theme can change.
 
+### Installing a theme from a file
+
+Admins can add a theme that isn't built in, such as your own, under **Status pages → Themes**:
+upload the theme's folder as a `.zip` (up to 1000 KB). yasp runs the full validator on it
+first and lists every problem if it finds any; nothing is installed until it passes. A theme
+can only change how a page looks: it can't load anything from another server, run scripts,
+or hide the banner, incidents or statuses.
+
+Installing doesn't change any page. The theme then appears in each page's theme picker,
+marked *Not from the gallery*. Uploading a theme with the same ID again replaces it, and pages
+using it get the new version. Removing it puts those pages back on the default theme.
+
+Installed themes are stored in the database, so backups and the static copy include them.
+A [configuration import](api.md#config-export-and-import) that names a theme this server doesn't have keeps
+the page's current theme and says so. To make a theme, start with `yasp-theme new <id>` and
+the [contributor guide](https://github.com/yasp-dev/themes/blob/main/CONTRIBUTING.md).
+
 ## Branding
 
 - **Brand colour**: links, focus outlines and the stripe across the top.

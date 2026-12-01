@@ -1,0 +1,17 @@
+{% extends "admin/base.html" %}
+{% block title %}Themes{% endblock %}
+{% block main %}
+<p class="crumb"><a href="/admin/pages">Status pages</a>{{ "right"|icon }}<span>Themes</span></p>
+<div class="pagehead"><h1>Themes</h1></div>
+<p class="lead">yasp ships with its own themes. Here you can add one from a file: a theme folder, zipped. yasp checks every part of it against the <a href="https://github.com/yasp-dev/themes/blob/main/SPEC.md">theme specification</a> before storing it, and a theme can only change how a page looks.</p>
+{% if let Some((file, list)) = problems %}<div class="error" role="alert">{{ "alert"|icon }}<div><strong>{% if file.is_empty() %}Nothing was installed{% else %}{{ file }} wasn't installed{% endif %}</strong><ul>{% for p in list %}<li>{{ p }}</li>{% endfor %}</ul></div></div>{% endif %}
+{% if can_install %}<section class="fset"><header><h3>{{ "upload"|icon }}Install from a file</h3><p>A zipped theme folder with a <code>theme.toml</code>, up to {{ max_kb }} KB. Installing doesn't change any page: pick the theme under a page's settings. A theme with the same ID is replaced, and pages using it get the new version.</p></header><div>
+<form method="post" action="/admin/themes/install?_csrf={{ nav.csrf }}" enctype="multipart/form-data"><div class="drop">{{ "upload"|icon }}<span>Drop a theme or choose one</span><small>my-theme.zip</small><input name="theme" type="file" accept=".zip,application/zip" required aria-label="Theme file"></div><div class="actions"><button class="primary">{{ "check"|icon }}Check and install</button></div></form>
+</div></section>{% endif %}
+<h2>{{ "sliders"|icon }}Installed themes <span class="count">{{ lines.len() }}</span></h2>
+{% if lines.is_empty() %}<div class="empty">{{ "sliders"|icon }}<strong>No themes installed</strong><p>Pages use yasp's own themes. Make one with <code>yasp-theme new</code>; the <a href="https://github.com/yasp-dev/themes/blob/main/CONTRIBUTING.md">guide</a> shows how.</p></div>{% else %}
+<table><thead><tr><th>Theme</th><th>Version</th><th>Used by</th><th>Installed</th><th></th></tr></thead><tbody>
+{% for t in lines %}<tr><td><strong>{{ t.name }}</strong> <span class="tag">Not from the gallery</span>{% if let Some(r) = t.revoked %} <span class="tag red">Revoked: {{ r }}</span>{% endif %}<br><small class="hint">{{ t.description }}</small></td><td class="mono">{{ t.version }}</td><td>{% if t.used_by.is_empty() %}<span class="hint">No page</span>{% else %}{{ t.used_by.join(", ") }}{% endif %}</td><td class="mono">{{ t.installed }}</td>
+<td class="end">{% if can_install %}<form method="post" action="/admin/themes/{{ t.id }}/delete" class="inline" data-confirm="Remove {{ t.name }}?" data-confirm-detail="{% if t.used_by.is_empty() %}No page uses it.{% else %}{{ t.used_by.join(", ") }} go back to the default theme.{% endif %}" data-confirm-label="Remove"><input type="hidden" name="_csrf" value="{{ nav.csrf }}"><button class="icon-btn" aria-label="Remove {{ t.name }}" title="Remove">{{ "trash"|icon }}</button></form>{% endif %}</td></tr>{% endfor %}
+</tbody></table>{% endif %}
+{% endblock %}

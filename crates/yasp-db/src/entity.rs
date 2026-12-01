@@ -626,3 +626,28 @@ entity!(oncall_overrides, "oncall_overrides", {
     pub starts_at: i64,
     pub ends_at: i64,
 });
+
+entity!(themes, "themes", {
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub id: String,
+    pub version: String,
+    pub name: String,
+    pub description: String,
+    pub source: String,
+    pub sha256: String,
+    pub manifest: String,
+    pub layout: Json,
+    pub css_file: String,
+    pub installed_by: Option<Uuid>,
+    pub installed_at: i64,
+    pub revoked: Option<String>,
+});
+
+entity!(theme_files, "theme_files", {
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub theme_id: String,
+    #[sea_orm(primary_key, auto_increment = false)]
+    pub name: String,
+    pub content_type: String,
+    pub bytes: Vec<u8>,
+});

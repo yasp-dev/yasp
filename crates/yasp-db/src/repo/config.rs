@@ -98,7 +98,7 @@ pub struct PageConfig {
     /// Language of the public page (`auto`: each visitor's).
     #[serde(default = "en")]
     pub language: String,
-    /// The public page's theme (one of [`pages::THEMES`]).
+    /// The public page's theme: one of [`pages::THEMES`] or an installed theme.
     #[serde(default = "brutalist")]
     pub theme: String,
     /// Its own host name.
@@ -142,7 +142,18 @@ async fn apply_page<C: Db>(
     p: &PageConfig,
     dry_run: bool,
     now: UnixMs,
+    warnings: &mut Vec<String>,
 ) -> Result<bool> {
+    // a theme installed on the other server but not this one: keep the page's own
+    let mut p = p.clone();
+    if !super::themes::usable(db, &p.theme).await? {
+        warnings.push(format!(
+            "page {}: theme {} isn't installed here, so the page keeps {}; install it under Status pages → Themes",
+            p.name, p.theme, page.theme
+        ));
+        p.theme.clone_from(&page.theme);
+    }
+    let p = &p;
     let current = page_config(page);
     let same = serde_json::to_value(&current).ok() == serde_json::to_value(p).ok();
     if !same && !dry_run {
@@ -552,7 +563,7 @@ pub async fn import<C: Db>(
     let page = pages::ensure_default(db, now).await?;
 
     if let Some(p) = &cfg.page {
-        let changed = apply_page(db, &page, p, dry_run, now).await?;
+        let changed = apply_page(db, &page, p, dry_run, now, &mut r.warnings).await?;
         r.add(
             "page",
             &p.name,
@@ -800,7 +811,8 @@ pub async fn import<C: Db>(
             .collect();
         match pages::by_slug(db, &x.slug).await? {
             Some(existing) => {
-                let mut changed = apply_page(db, &existing, &x.settings, dry_run, now).await?;
+                let mut changed =
+                    apply_page(db, &existing, &x.settings, dry_run, now, &mut r.warnings).await?;
                 let mut have = pages::component_ids(db, &existing).await?;
                 let mut want = comps.clone();
                 have.sort();
@@ -821,7 +833,7 @@ pub async fn import<C: Db>(
                 r.add("page", &x.slug, "create");
                 if !dry_run {
                     let created = pages::create(db, &x.settings.name, &x.slug, now).await?;
-                    apply_page(db, &created, &x.settings, false, now).await?;
+                    apply_page(db, &created, &x.settings, false, now, &mut r.warnings).await?;
                     pages::set_components(db, created.id, &comps).await?;
                 }
             }

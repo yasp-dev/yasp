@@ -17,6 +17,7 @@ pub(crate) mod filters;
 mod health;
 mod heartbeat;
 pub mod i18n;
+mod installed;
 mod metrics;
 pub mod pages;
 mod params;
@@ -206,6 +207,7 @@ pub fn router(state: AppState) -> Router {
         .merge(auth::saml_routes())
         .merge(auth::email_routes())
         .merge(assets::router())
+        .merge(installed::router())
         .merge(page_routes(&state))
         .nest("/p/{page}", page_routes(&state))
         .merge(page_home(&state))

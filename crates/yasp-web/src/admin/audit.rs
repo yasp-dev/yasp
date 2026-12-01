@@ -44,6 +44,7 @@ const PLURALS: &[(&str, &str)] = &[
     ("tokens", "token"),
     ("reports", "report"),
     ("pages", "page"),
+    ("themes", "theme"),
 ];
 
 fn looks_like_id(s: &str) -> bool {

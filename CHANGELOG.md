@@ -6,6 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Install a theme from a file: admins upload a zipped theme folder under Status pages → Themes. yasp validates it in full, lists every problem when it fails, stores it in the database (new `themes` and `theme_files` tables) and serves its files from `/themes/<id>/<version>/`, cached for a year. Installed themes appear in each page's theme picker marked "Not from the gallery"; removing one puts its pages back on the default theme. Uploads and removals are in the audit log, backups and the static copy include installed themes, and a configuration import naming a theme this server doesn't have keeps the page's theme with a warning.
+
 ## [0.1.4] - 2026-12-01
 
 ### Added

@@ -225,11 +225,9 @@ fn decode(m: pages::Model) -> Page {
         description: m.description,
         timezone: m.timezone,
         language: m.language,
-        theme: if THEMES.contains(&m.theme.as_str()) {
-            m.theme.clone()
-        } else {
-            THEMES[0].to_owned()
-        },
+        // a built-in or installed theme; the page falls back to the default when it renders
+        // one that's gone
+        theme: m.theme.clone(),
         hold_seconds: u32::try_from(m.hold_seconds).unwrap_or(30),
         access: m
             .access
@@ -606,7 +604,7 @@ pub async fn set_theme<C: ConnectionTrait>(
     theme: &str,
     now: UnixMs,
 ) -> Result<()> {
-    if !THEMES.contains(&theme) {
+    if !super::themes::usable(db, theme).await? {
         return Err(Error::Invalid {
             field: "theme",
             reason: "pick one of the themes".into(),

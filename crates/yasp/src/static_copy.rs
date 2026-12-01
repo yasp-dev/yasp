@@ -283,8 +283,19 @@ async fn render(
             content_type: ct,
         });
     }
-    for a in assets {
+    // a worklist: an installed theme's stylesheet names its own fonts and images
+    let mut i = 0;
+    while i < assets.len() {
+        let a = assets[i].clone();
+        i += 1;
         if let Some((body, ct)) = fetch(app, &host, &a).await {
+            if ct.starts_with("text/css") {
+                for more in asset_paths(&String::from_utf8_lossy(&body)) {
+                    if !assets.contains(&more) {
+                        assets.push(more);
+                    }
+                }
+            }
             files.push(File {
                 key: a.trim_start_matches('/').to_owned(),
                 body,
@@ -295,10 +306,11 @@ async fn render(
     Ok(files)
 }
 
-/// Root-relative `/static/…` and `/assets/…` paths an HTML page uses (query strings dropped).
+/// Root-relative `/static/…`, `/assets/…` and `/themes/…` (installed themes) paths an HTML
+/// page or a stylesheet uses (query strings dropped).
 fn asset_paths(html: &str) -> Vec<String> {
     let mut out = Vec::new();
-    for marker in ["/static/", "/assets/"] {
+    for marker in ["/static/", "/assets/", "/themes/"] {
         for (i, _) in html.match_indices(marker) {
             let before = html[..i].chars().last();
             if !matches!(before, Some('"' | '(' | '\'' | '=')) {

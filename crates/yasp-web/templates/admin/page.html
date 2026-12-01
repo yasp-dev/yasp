@@ -15,9 +15,9 @@
 <label for="accent">Colour</label><div class="affix" style="max-width:14rem"><input id="accent" name="accent" type="color" value="{{ accent }}"><span>{{ accent }}</span></div>
 </div></section>
 <section class="fset" id="theme"><header><h3>{{ "sliders"|icon }}Theme</h3><p>How the public page looks. Status colours keep their meaning in every theme, and each has light and dark versions.</p></header><div>
-<div class="tiles themes" role="radiogroup" aria-label="Theme" style="margin-top:0">{% for (id, tname, blurb) in themes %}<label class="tile"><input type="radio" name="theme" value="{{ id }}"{% if theme == *id %} checked{% endif %}><b>{{ tname }}</b><span>{{ blurb }}</span></label>{% endfor %}</div>
+<div class="tiles themes" role="radiogroup" aria-label="Theme" style="margin-top:0">{% for (id, tname, blurb, file) in themes %}<label class="tile"><input type="radio" name="theme" value="{{ id }}"{% if theme == *id %} checked{% endif %}><b>{{ tname }}</b><span>{{ blurb }}</span>{% if *file %}<small class="tag">Not from the gallery</small>{% endif %}</label>{% endfor %}</div>
 <div class="themeprev"><iframe src="{{ local_root }}/?look={{ theme }}" data-theme-preview="{{ local_root }}/?look=" title="Preview of the selected theme" loading="lazy" tabindex="-1"></iframe></div>
-<p class="field-note">The preview updates as you pick. Save changes to apply the theme.</p>
+<p class="field-note">The preview updates as you pick. Save changes to apply the theme. <a href="/admin/themes">Install a theme from a file</a></p>
 </div></section>
 <div class="actions" style="margin-bottom:1.5rem"><button class="primary">{{ "check"|icon }}Save changes</button></div>
 </form>

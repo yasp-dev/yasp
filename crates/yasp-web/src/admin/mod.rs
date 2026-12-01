@@ -21,6 +21,7 @@ mod regions;
 mod reports;
 mod subscribers;
 mod templates;
+mod themes;
 mod tokens;
 mod users;
 
@@ -58,6 +59,7 @@ pub(crate) fn router(state: AppState) -> Router<AppState> {
         .merge(page::routes())
         .merge(subscribers::routes())
         .merge(templates::routes())
+        .merge(themes::routes())
         .merge(alerts::routes())
         .merge(reports::routes())
         .merge(insights::routes())

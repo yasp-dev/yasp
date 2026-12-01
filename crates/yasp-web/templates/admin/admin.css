@@ -461,6 +461,8 @@ dialog.modal{background:var(--bg);border:3px solid var(--rule);box-shadow:var(--
 .tiles .tile:has(input:checked) span,.tiles .tile[aria-current] span{color:color-mix(in srgb,var(--bg) 78%,var(--ink));opacity:1}
 .tiles .tile:has(input:focus-visible){outline:3px dashed var(--ink);outline-offset:-7px;z-index:1}
 .tiles .tile:has(input:checked:focus-visible),.tiles .tile[aria-current]:has(input:focus-visible){outline-color:var(--bg)}
+.tiles .tile .tag{align-self:flex-start;margin-top:.45rem}
+.tiles .tile:has(input:checked) .tag{background:transparent;color:var(--bg);border-color:var(--bg)}
 /* monitor types: the most common one spans two columns, which fills the grid at 4, 3 and 2 columns */
 
 /* regions: probes as places */
