@@ -1479,3 +1479,45 @@ async fn oncall_rotations_show_who_is_on_and_take_overrides() {
             .any(|c| c.config.kind() == "oncall")
     );
 }
+
+#[tokio::test]
+async fn a_page_that_does_not_exist_is_not_found() {
+    let h = harness().await;
+    let a = session(&h, Role::Admin).await;
+    for uri in [
+        "/admin/pages/not-an-id",
+        "/admin/pages/01900000-0000-7000-8000-000000000000",
+    ] {
+        let r = get(&h, &a, uri).await;
+        assert_eq!(r.status, StatusCode::NOT_FOUND, "{uri}: {}", r.body);
+    }
+}
+
+#[tokio::test]
+async fn browsers_get_a_page_for_a_malformed_address() {
+    let h = harness().await;
+    let a = session(&h, Role::Admin).await;
+    let uri = "/admin/insights?days=abc";
+    let as_browser = send(
+        &h,
+        Request::get(uri)
+            .header(header::COOKIE, &a.cookie)
+            .header(header::ACCEPT, "text/html,application/xhtml+xml,*/*;q=0.8")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(as_browser.status, StatusCode::BAD_REQUEST);
+    assert!(
+        as_browser
+            .body
+            .contains("<h1>That address isn&#39;t right</h1>"),
+        "{}",
+        as_browser.body
+    );
+    assert!(as_browser.body.contains("href=\"/\""));
+    // scripts keep the plain text
+    let as_script = get(&h, &a, uri).await;
+    assert_eq!(as_script.status, StatusCode::BAD_REQUEST);
+    assert!(!as_script.body.contains("<html"), "{}", as_script.body);
+}

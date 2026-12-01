@@ -147,6 +147,48 @@ fn page_layers(state: &AppState, r: Router<AppState>) -> Router<AppState> {
     ))
 }
 
+/// A browser that gets one of the framework's plain-text client errors (a malformed query,
+/// an ID that isn't one) sees an error page with a way back instead. Other clients keep the
+/// text.
+async fn friendly_errors(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    use axum::http::header;
+    let browser = req
+        .headers()
+        .get(header::ACCEPT)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|a| a.contains("text/html"));
+    let res = next.run(req).await;
+    let status = res.status();
+    let plain = res
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|c| c.starts_with("text/plain"));
+    if !browser || !plain || !matches!(status.as_u16(), 400 | 404 | 405 | 413 | 415 | 422) {
+        return res;
+    }
+    let text = axum::body::to_bytes(res.into_body(), 4096)
+        .await
+        .map(|b| String::from_utf8_lossy(&b).trim().to_owned())
+        .unwrap_or_default();
+    let title = if status == StatusCode::NOT_FOUND {
+        "Not found"
+    } else {
+        "That address isn't right"
+    };
+    pages::page(
+        status,
+        title,
+        &format!(
+            "{}<br><br><a href=\"/\">Go to the status page</a>",
+            pages::esc(&text)
+        ),
+    )
+}
+
 /// The full router with middleware applied.
 pub fn router(state: AppState) -> Router {
     public::set_public_base(&state.probe_api.base_url);
@@ -167,6 +209,7 @@ pub fn router(state: AppState) -> Router {
         .merge(page_routes(&state))
         .nest("/p/{page}", page_routes(&state))
         .merge(page_home(&state))
+        .layer(axum::middleware::from_fn(friendly_errors))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             metrics::track,

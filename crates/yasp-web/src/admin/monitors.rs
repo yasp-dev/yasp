@@ -1171,7 +1171,7 @@ async fn load_detail(
         nav: Nav::new(user, "monitors", notice),
         channels,
         state: s,
-        since: ago(Some(since), now),
+        since: super::lasting(since, now),
         heartbeat_url,
         alerts_url,
         firing,

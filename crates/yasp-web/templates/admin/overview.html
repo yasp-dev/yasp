@@ -11,7 +11,7 @@
 <div{% if !incidents.is_empty() %} class="warn"{% endif %}><b>{{ incidents.len() }}</b><span>open incidents and drafts</span></div>
 <div{% if probes_online < probes.len() %} class="warn"{% endif %}><b>{{ probes_online }}/{{ probes.len() }}</b><span>probes reporting</span></div>
 </div>
-{% if !incidents.is_empty() %}<h2>{{ "alert"|icon }}Open incidents and drafts <span class="count">{{ incidents.len() }}</span></h2>
+{% if !incidents.is_empty() %}<h2>{{ "alert"|icon }}Open incidents and drafts <span class="count">{{ incidents.len() }}</span><a class="end" href="/admin/incidents">All incidents</a></h2>
 <table class="hover"><tbody>
 {% for i in incidents %}<tr><td><a href="/admin/incidents/{{ i.id }}">{{ i.title }}</a></td><td>{% if i.draft %}<span class="tag draft">Draft</span> review and publish{% else %}<span class="s {{ i.status }}">{{ i.status|human }}</span>{% endif %}</td><td class="end"><a class="btn sm" href="/admin/incidents/{{ i.id }}">{% if i.draft %}Review{% else %}Post update{% endif %}{{ "right"|icon }}</a></td></tr>{% endfor %}</tbody></table>{% endif %}
 <h2>{{ "pulse"|icon }}Monitors <span class="count">{{ monitors.len() }}</span><a class="end" href="/admin/monitors">All monitors</a></h2>

@@ -1,7 +1,7 @@
 {% extends "admin/base.html" %}
 {% block title %}Configuration{% endblock %}
 {% block main %}
-<div class="pagehead"><h1>Configuration</h1><div class="actions"><a class="btn primary" href="/admin/config.json">{{ "download"|icon }}Download configuration</a></div></div>
+<div class="pagehead"><h1>Configuration</h1>{% if !nav.demo %}<div class="actions"><a class="btn primary" href="/admin/config.json">{{ "download"|icon }}Download configuration</a></div>{% endif %}</div>
 <p class="lead">Your setup as one JSON file: {{ counts.0 }} monitors, {{ counts.1 }} components, {{ counts.2 }} templates and {{ counts.3 }} alert channels, plus groups and page settings. Keep it in git, copy it to another yasp, or move between SQLite and Postgres. Secrets are never included.</p>
 {% if let Some(e) = error %}<p class="error" role="alert">{{ "alert"|icon }}<span>{{ e }}</span></p>{% endif %}
 {% if let Some((changes, warnings, text)) = plan %}

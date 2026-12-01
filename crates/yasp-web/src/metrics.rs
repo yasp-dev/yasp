@@ -108,6 +108,10 @@ pub(crate) async fn handler(
     State(state): State<AppState>,
     headers: axum::http::HeaderMap,
 ) -> Response {
+    // a public demo without a token keeps its internals to itself
+    if state.metrics_token_sha256.is_none() && state.auth.as_ref().is_some_and(|a| a.demo) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     if let Some(want) = &state.metrics_token_sha256 {
         let presented = headers
             .get(header::AUTHORIZATION)

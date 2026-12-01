@@ -9,7 +9,7 @@
 
 ## Metrics
 
-`GET /metrics` serves Prometheus/OpenMetrics text: request latency per route, check results, engine transitions, notification queue depth and lag, probe last-seen and clock offset, and `yasp_leader`. Set `server.metrics_token` to require `Authorization: Bearer <token>`.
+`GET /metrics` serves Prometheus/OpenMetrics text: request latency per route, check results, engine transitions, notification queue depth and lag, probe last-seen and clock offset, and `yasp_leader`. Set `server.metrics_token` to require `Authorization: Bearer <token>`. With the [read-only demo](demo.md) on and no token set, `/metrics` is off.
 
 To send metrics to an OpenTelemetry pipeline, scrape `/metrics` with the Collector's `prometheus` receiver.
 

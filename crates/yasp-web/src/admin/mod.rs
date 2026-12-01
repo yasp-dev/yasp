@@ -227,15 +227,18 @@ pub(crate) fn when(ms: UnixMs) -> String {
 pub(crate) fn ago(ms: Option<UnixMs>, now: UnixMs) -> String {
     match ms {
         None => "never".into(),
-        Some(t) => {
-            let s = (now - t).max(0) / 1000;
-            match s {
-                0..=59 => format!("{s} s ago"),
-                60..=3_599 => format!("{} min ago", s / 60),
-                3_600..=86_399 => format!("{} h ago", s / 3_600),
-                _ => format!("{} d ago", s / 86_400),
-            }
-        }
+        Some(t) => format!("{} ago", lasting(t, now)),
+    }
+}
+
+/// How long since `t`, for "Up for 23 h".
+pub(crate) fn lasting(t: UnixMs, now: UnixMs) -> String {
+    let s = (now - t).max(0) / 1000;
+    match s {
+        0..=59 => format!("{s} s"),
+        60..=3_599 => format!("{} min", s / 60),
+        3_600..=86_399 => format!("{} h", s / 3_600),
+        _ => format!("{} d", s / 86_400),
     }
 }
 
@@ -392,7 +395,7 @@ async fn overview(
                 name: m.def.name,
                 kind_icon: kind_icon(m.def.kind),
                 state: s,
-                since: ago(Some(since), now),
+                since: lasting(since, now),
                 spark: crate::stats::spark_svg(
                     &cells
                         .iter()

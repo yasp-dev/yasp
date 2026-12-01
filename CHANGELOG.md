@@ -6,8 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-01
+
 ### Added
-- `yasp-theme`, the theme validator, as a library and a command (`yasp-theme check`, `build`, `new`), shipped with each release. It implements the [theme specification](https://github.com/yasp-dev/themes/blob/main/SPEC.md): it parses a theme's `theme.toml`, stylesheet, fonts and images, rejects anything the specification doesn't allow, checks contrast, and writes the theme back out from the parsed form. The eight built-in themes are now theme packages in `crates/yasp-web/themes/` and go through it when yasp is built.
+- `yasp-theme`, the theme validator, as a library and a command (`yasp-theme check`, `build`, `new`), shipped with each release. It implements the [theme specification](https://github.com/yasp-dev/themes/blob/main/SPEC.md): it parses a theme's `theme.toml`, stylesheet, fonts and images, rejects anything the specification doesn't allow, checks contrast, and writes the theme back out from the parsed form. Every built-in theme is a theme package and goes through it when yasp is built.
 - Ten new themes: Plain, Swiss, Broadsheet, Arctic, High contrast, Midnight, Blueprint, Sunrise, Grove and Phosphor, each in light and dark and each using the layout options.
 - Themes now come from [yasp-dev/themes](https://github.com/yasp-dev/themes): `themes/` holds a copy, `themes/catalogue.toml` lists the built-in ones in picker order, and `cargo xtask sync-themes <checkout>` updates the copy. The dashboard's theme picker and the list of valid themes are generated from it.
 - Visitors who ask their system for reduced motion get no theme animations or transitions.
@@ -20,6 +22,11 @@ All notable changes to this project are documented here. The format follows
 - Status pages have stable class names (`y-banner`, `y-component`, `y-badge`, `y-footer`…) with status as words (`data-status="partial"`, `data-impact="major"`), and their CSS variables are renamed to `--y-` names (`--paper` is now `--y-paper`, `--mute` is `--y-ink-muted`, `--o` is `--y-status-operational`…). Custom CSS that set the old variable names needs updating. This is the first step towards installable themes; see the [theme specification](https://github.com/yasp-dev/themes/blob/main/SPEC.md).
 
 ### Fixed
+- A dashboard address for a status page (or anything else) that doesn't exist, such as `/admin/pages/nope`, showed "Something went wrong" (500). It's now "Not found" (404).
+- A browser that opens a malformed address (`/admin/insights?days=abc`) gets an error page with a way back instead of one line of plain text. Scripts still get the text.
+- The dashboard said "Up for 23 h ago"; it now says "Up for 23 h". Firing alerts say "started 5 min ago".
+- The overview's "Open incidents and drafts" heading has an "All incidents" link, like the other sections.
+- In the read-only demo, the Configuration screen no longer offers a download that the demo refuses, and `/metrics` is off unless `server.metrics_token` is set.
 - On any page but the main one, incident pages, component day pages, component badges and feeds, subscription confirm and manage links and private-page sign-in links answered with an error (500) instead of the page. Addresses under `/p/<page>/` now work like the main page's. In the request metrics, those routes' label is now `/p/{page}/…` (was `/p/{slug}/…`).
 - A word too long for the line, such as a long German compound or a URL in a page name, component name, incident title or update, made the page scroll sideways on phones. It now breaks.
 - "Major" incident badges and "Partial outage" status badges were black text on red and black stripes and hard to read. They're now solid red, with the stripes only in the small square.
@@ -213,7 +220,8 @@ All notable changes to this project are documented here. The format follows
 - The status page uses spacing instead of rules between components and groups, and the colour key moved below the list.
 - Bar and chart tooltips are one shared popover that stays put while the page scrolls and glides between bars.
 
-[Unreleased]: https://github.com/yasp-dev/yasp/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/yasp-dev/yasp/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/yasp-dev/yasp/compare/v0.1.3...v0.1.4
 [0.1.3]: https://github.com/yasp-dev/yasp/compare/v0.1.2...v0.1.3
 [0.1.2]: https://github.com/yasp-dev/yasp/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/yasp-dev/yasp/compare/v0.1.0...v0.1.1

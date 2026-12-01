@@ -6218,7 +6218,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "axum",
  "chrono",
@@ -6248,7 +6248,7 @@ dependencies = [
 
 [[package]]
 name = "yasp"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "axum",
@@ -6294,7 +6294,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-checks"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "axum",
  "hickory-resolver",
@@ -6315,7 +6315,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-crypto"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -6332,7 +6332,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-db"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "data-encoding",
@@ -6357,7 +6357,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-engine"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "proptest",
  "uuid",
@@ -6366,7 +6366,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-model"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -6377,7 +6377,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-notify"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "aes-gcm",
  "ammonia",
@@ -6407,7 +6407,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-probe"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "anyhow",
  "clap",
@@ -6429,7 +6429,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-proto"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -6439,7 +6439,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-theme"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "brotli",
  "clap",
@@ -6455,7 +6455,7 @@ dependencies = [
 
 [[package]]
 name = "yasp-web"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "ammonia",
  "askama",

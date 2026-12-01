@@ -146,7 +146,17 @@ pub(crate) async fn current_user(
     }))
 }
 
-pub(crate) fn internal(e: impl std::fmt::Display) -> Response {
+pub(crate) fn internal<E: std::fmt::Display + 'static>(e: E) -> Response {
+    // a record that doesn't exist (a stale link, an edited ID) is the visitor's 404, not ours
+    if let Some(yasp_db::Error::NotFound(what)) =
+        (&e as &dyn std::any::Any).downcast_ref::<yasp_db::Error>()
+    {
+        return page(
+            StatusCode::NOT_FOUND,
+            "Not found",
+            &format!("There's no such {what}. It may have been deleted."),
+        );
+    }
     tracing::error!(error = %e, "request failed");
     page(
         StatusCode::INTERNAL_SERVER_ERROR,
