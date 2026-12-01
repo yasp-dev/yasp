@@ -1,0 +1,48 @@
+.y-header{background:var(--y-surface);border-bottom:1px solid var(--y-line);border-top-color:var(--brand,transparent)}
+.y-brand{font:600 1.15rem var(--y-font-display);text-transform:none}
+.y-header nav a:not(.y-subscribe){font:500 .875rem var(--y-font-body);text-transform:none;letter-spacing:0;text-decoration:none;color:var(--y-ink-muted)}
+.y-header nav a:not(.y-subscribe):hover{color:var(--y-ink)}
+.y-button,.y-subscribe{border:1px solid var(--y-ink);border-radius:999px;box-shadow:none;font:600 .875rem var(--y-font-body);text-transform:none;letter-spacing:0}
+.y-mode-switch{border:1px solid var(--y-line);border-radius:999px;box-shadow:none;background:transparent}
+.y-button:hover,.y-subscribe:hover,.y-mode-switch:hover,.y-button[data-variant=secondary]:hover{transform:none;box-shadow:none;opacity:.85}
+.y-button:active,.y-subscribe:active,.y-mode-switch:active{transform:none}
+.y-status,.y-impact{border:0;border-radius:999px;box-shadow:none;font:600 .75rem var(--y-font-body);letter-spacing:.02em;text-transform:none}
+.y-status::before,.y-impact::before{border-radius:50%}
+.y-component,.y-group,.y-legend,.y-card,.y-updates,.y-tooltip,.y-panel{border:1px solid var(--y-line);border-radius:14px;box-shadow:var(--y-shadow)}
+.y-group .y-component{box-shadow:none}
+.y-group{background:var(--y-surface-sunk);overflow:hidden}
+.y-group[open] summary{border-bottom:1px solid var(--y-line)}
+.y-group summary small{color:var(--y-ink-muted);font:500 .8125rem var(--y-font-body)}
+.y-card{overflow:hidden}
+.y-card>header{border-bottom:1px solid var(--y-line)}
+.y-update{border-top:1px solid var(--y-line)}
+.y-legend{color:var(--y-ink-muted);font:500 .75rem var(--y-font-body)}
+.y-legend i{border:0;border-radius:2px}
+.y-axis{color:var(--y-ink-muted);font-family:var(--y-font-body)}
+.y-axis .y-uptime{padding:0 .4rem;border-radius:999px;background:var(--y-surface-sunk);color:var(--y-ink)}
+:where(.y-page) h2{display:block;margin:0 0 1rem;padding:0;background:none;color:var(--y-ink-muted);font:600 .8125rem/1 var(--y-font-body);letter-spacing:.06em}
+.y-banner .y-meta{font-family:var(--y-font-body)}
+.y-when strong{font-family:var(--y-font-body)}
+:where(.y-page) footer{background:transparent;border-top:1px solid var(--y-line)}
+footer .y-wrap{color:var(--y-ink-muted);font:500 .8125rem var(--y-font-body)}
+.y-panel h2{font:600 1.15rem var(--y-font-display);color:var(--y-ink)}
+.y-input{border:1px solid var(--y-line);border-radius:10px}
+.y-input:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--y-ink) 16%,transparent)}
+.y-options{border:1px solid var(--y-line);border-radius:10px;overflow:hidden}
+.y-option input{border-width:1px}
+.y-notice{border:1px solid var(--y-line);border-radius:10px}
+
+.y-header{background:color-mix(in srgb,var(--y-surface) 80%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.y-subscribe{background:var(--frost);border-color:var(--frost);color:#FFFFFF}
+.y-banner,.y-banner.y-banner{border:0;box-shadow:var(--y-shadow-large)}
+.y-banner h1{font:600 clamp(2rem,5.5vw,3.2rem)/1.05 var(--y-font-display);letter-spacing:-.03em;text-transform:none}
+.y-banner .y-meta{font-weight:500}
+.y-component-text h3{font:600 1.05rem/1.35 var(--y-font-body)}
+.y-status{padding:.2rem .65rem}
+.y-bars a{border-radius:3px}
+.y-group summary h3{font:600 1.05rem var(--y-font-body)}
+.y-group .y-components{padding:1rem}
+.y-card h3{font:600 1.15rem/1.3 var(--y-font-body)}
+.y-impact{padding:.2rem .65rem}
+.y-page-title{font:600 clamp(1.8rem,4vw,2.6rem)/1.15 var(--y-font-display);letter-spacing:-.02em}
+.y-tooltip{box-shadow:var(--y-shadow-large)}

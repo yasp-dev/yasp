@@ -185,18 +185,7 @@ fn valid_domain(d: &str) -> bool {
 /// Longest custom CSS, header or footer HTML accepted.
 pub const MAX_CUSTOM: usize = 64 * 1024;
 
-/// The themes a page can use, by id. The first is the default.
-pub const THEMES: &[&str] = &[
-    "brutalist",
-    "minimal",
-    "constructivism",
-    "glass",
-    "neumorphism",
-    "clay",
-    "skeuomorphism",
-    "material",
-    "bento",
-];
+include!(concat!(env!("OUT_DIR"), "/themes.rs"));
 
 /// Accepts `#rgb`/`#rrggbb` only, so the value is safe to put in CSS.
 #[must_use]

@@ -2147,10 +2147,33 @@ mod layout_tests {
     }
 
     #[test]
-    fn built_in_themes_use_the_default_layout() {
+    fn built_in_themes_have_a_layout_for_every_section() {
+        let original = [
+            "brutalist",
+            "minimal",
+            "constructivism",
+            "glass",
+            "neumorphism",
+            "clay",
+            "skeuomorphism",
+            "material",
+            "bento",
+        ];
         for id in yasp_db::repo::pages::THEMES {
-            assert_eq!(theme_layout(id), ThemeLayout::DEFAULT, "{id}");
+            let l = theme_layout(id);
+            let mut s = l.sections;
+            s.sort_unstable();
+            assert_eq!(
+                s,
+                ["components", "maintenance", "metrics", "recent"],
+                "{id}"
+            );
+            // the themes from before layout options keep the layout they were designed for
+            if original.contains(id) {
+                assert_eq!(l, ThemeLayout::DEFAULT, "{id}");
+            }
         }
+        assert!(yasp_db::repo::pages::THEMES.len() >= 19);
     }
 
     #[test]

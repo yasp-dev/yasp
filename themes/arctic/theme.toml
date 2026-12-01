@@ -1,0 +1,44 @@
+engine = "1.0"
+name = "Arctic"
+version = "1.0.0"
+description = "Cool blue-greys, rounded cards and soft shadows."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["cool", "rounded"]
+
+[layout]
+banner = "card"
+components = "grid"
+
+[tokens]
+paper = "#ECEFF4"
+surface = "#FFFFFF"
+surface-sunk = "#E5E9F0"
+ink = "#2E3440"
+ink-muted = "#4C566A"
+line = "#D8DEE9"
+status-none = "#D8DEE9"
+shadow-colour = "rgba(46,52,64,.08)"
+font-display = '"IBM Plex Sans",system-ui,sans-serif'
+border-width = "1px"
+radius = "14px"
+shadow = "0 1px 2px var(--y-shadow-colour),0 8px 24px var(--y-shadow-colour)"
+shadow-small = "0 1px 2px var(--y-shadow-colour)"
+shadow-large = "0 2px 4px var(--y-shadow-colour),0 16px 40px var(--y-shadow-colour)"
+
+[tokens.dark]
+paper = "#242933"
+surface = "#2E3440"
+surface-sunk = "#3B4252"
+ink = "#ECEFF4"
+ink-muted = "#B4BCCB"
+line = "#3B4252"
+status-none = "#434C5E"
+shadow-colour = "rgba(0,0,0,.35)"
+
+[vars]
+frost = "#5E81AC"
+
+[vars.dark]
+frost = "#5E81AC"

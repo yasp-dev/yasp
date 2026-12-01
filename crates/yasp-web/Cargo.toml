@@ -61,6 +61,7 @@ tower.workspace = true
 uuid.workspace = true
 
 [build-dependencies]
+toml.workspace = true
 yasp-theme.workspace = true
 
 [lints]

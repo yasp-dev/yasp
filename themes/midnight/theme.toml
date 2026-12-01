@@ -1,0 +1,48 @@
+engine = "1.0"
+name = "Midnight"
+version = "1.0.0"
+description = "Deep navy with glowing status lights; made for the dark."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["dark", "glow"]
+
+[layout]
+banner = "card"
+
+[tokens]
+paper = "#F4F5FB"
+surface = "#FFFFFF"
+surface-sunk = "#EBEDF7"
+ink = "#12152B"
+ink-muted = "#4E5375"
+line = "#DCDFEE"
+status-none = "#DCDFEE"
+shadow-colour = "rgba(18,21,43,.08)"
+font-display = '"Chakra Petch","Arial Narrow",sans-serif'
+border-width = "1px"
+radius = "12px"
+shadow = "0 1px 3px var(--y-shadow-colour)"
+shadow-small = "none"
+shadow-large = "0 20px 50px var(--y-shadow-colour)"
+
+[tokens.dark]
+paper = "#0A0D1C"
+surface = "#12162B"
+surface-sunk = "#1A1F38"
+ink = "#E9EBFA"
+ink-muted = "#A2A7CC"
+line = "#262C4A"
+status-none = "#262C4A"
+shadow-colour = "rgba(0,0,0,.5)"
+
+[vars]
+lamp = "var(--y-status-operational)"
+glow = "0px"
+halo = "rgba(110,90,255,.10)"
+violet = "#5B4BDB"
+
+[vars.dark]
+glow = "24px"
+halo = "rgba(110,90,255,.22)"
+violet = "#6E5BFF"

@@ -1075,19 +1075,34 @@ fn declarations(p: &mut Parser<'_>, cx: &mut Cx<'_, '_>, sel: &Sel, out: &mut St
         }
         let mut v = Val::default();
         let _ = p.parse_until_before(Delimiter::Semicolon, |p| -> Res {
-            v = values(p, cx, &name);
+            v = values(
+                p,
+                cx,
+                if name.starts_with("--") {
+                    "--var"
+                } else {
+                    &name
+                },
+            );
             drain(p);
             Ok(())
         });
         let _ = p.next();
-        if name.starts_with("--") {
-            cx.err(
-                p,
-                "3",
-                format!(
-                    "`{name}`: set variables in theme.toml ([tokens] or [vars]), not in theme.css"
-                ),
-            );
+        if let Some(var) = name.strip_prefix("--") {
+            // a theme may set its own declared variables on any element (a per-state colour,
+            // say); tokens and unknown names stay off limits
+            if var.starts_with("y-") || !cx.env.vars.contains(var) {
+                cx.err(
+                    p,
+                    "3",
+                    format!("`{name}`: declare it in theme.toml [vars] first (tokens, --y-…, are set in [tokens])"),
+                );
+            } else if v.ok && !v.css.is_empty() {
+                out.push_str(&name);
+                out.push(':');
+                out.push_str(&v.css);
+                out.push(';');
+            }
             continue;
         }
         if !PROPERTIES.contains(&name.as_str()) {
@@ -1823,7 +1838,9 @@ mod tests {
         bad("@import url(x.css);", "@import");
         bad("@font-face{font-family:x}", "@font-face");
         bad(".y-card{color:red!important}", "!important");
-        bad(".y-card{--x:1}", "theme.toml");
+        bad(".y-card{--x:1}", "[vars]");
+        bad(".y-card{--y-ink:red}", "[vars]");
+        ok(".y-card{--glow:4px}");
         bad(".y-card{behavior:url(x.htc)}", "isn't allowed");
         bad(".y-card{-moz-binding:url(x)}", "isn't allowed");
         bad(".y-card{width:expression(alert(1))}", "expression");

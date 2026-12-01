@@ -1,0 +1,42 @@
+engine = "1.0"
+name = "Blueprint"
+version = "1.0.0"
+description = "A drafting sheet: grid lines, dashed frames and technical labels."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["technical", "grid-paper"]
+
+[tokens]
+paper = "#F7FAFF"
+surface = "#FFFFFF"
+surface-sunk = "#EEF3FB"
+ink = "#12305E"
+ink-muted = "#3D5A86"
+line = "#B9CCE8"
+status-none = "#D3DEEF"
+font-display = '"IBM Plex Mono",ui-monospace,Menlo,monospace'
+font-label = '"IBM Plex Mono",ui-monospace,Menlo,monospace'
+border-width = "1px"
+radius = "0"
+shadow = "none"
+shadow-small = "none"
+shadow-large = "none"
+
+[tokens.dark]
+paper = "#123A73"
+surface = "#164382"
+surface-sunk = "#1B4C91"
+ink = "#F2F6FF"
+ink-muted = "#C9D7F2"
+line = "#5A82BE"
+status-none = "#2C5A9E"
+status-maintenance = "#8DB8FF"
+
+[vars]
+grid = "rgba(18,48,94,.10)"
+grid-fine = "rgba(18,48,94,.05)"
+
+[vars.dark]
+grid = "rgba(255,255,255,.14)"
+grid-fine = "rgba(255,255,255,.06)"

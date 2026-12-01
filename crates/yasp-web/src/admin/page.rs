@@ -129,39 +129,9 @@ struct PageTpl {
     stat_last: Option<(String, bool)>,
 }
 
-/// The public page's themes, in the order the picker shows them. Ids match
-/// [`pages::THEMES`].
-const THEMES: &[(&str, &str, &str)] = &[
-    (
-        "brutalist",
-        "Neo-brutalist",
-        "Thick outlines, hard shadows, loud status band",
-    ),
-    (
-        "minimal",
-        "Minimalist",
-        "White space and hairlines, no boxes",
-    ),
-    (
-        "constructivism",
-        "Constructivism",
-        "Cream, black and crimson, diagonal wedges",
-    ),
-    ("glass", "Glassmorphism", "Frosted cards over soft colour"),
-    (
-        "neumorphism",
-        "Neumorphism",
-        "Soft surfaces pressed out of the page",
-    ),
-    ("clay", "Claymorphism", "Puffy, rounded, pastel"),
-    (
-        "skeuomorphism",
-        "Skeuomorphism",
-        "Metal, linen and a backlit display",
-    ),
-    ("material", "Material", "Tonal surfaces and elevation"),
-    ("bento", "Bento grid", "Rounded tiles of different sizes"),
-];
+/// The public page's themes, in the order the picker shows them: generated from the theme
+/// packages by `build.rs`.
+use crate::public::THEME_INFO as THEMES;
 
 /// Badge and embed snippets for a page at `address`.
 fn snippets(address: &str, name: &str) -> Vec<(&'static str, &'static str, String)> {

@@ -1,26 +1,32 @@
-//! Builds the built-in status page themes in `themes/` through the theme validator, the same
-//! way an installed theme is built. Writes each rewritten stylesheet to `OUT_DIR`, plus
-//! `themes.rs`, which maps a theme id to its stylesheet and layout. A built-in theme that
-//! breaks the specification fails the build.
+//! Builds the built-in status page themes listed in `themes/catalogue.toml` (at the repository
+//! root) through the theme validator, the same way an installed theme is built. Writes each
+//! rewritten stylesheet to `OUT_DIR`, plus `themes.rs`, which maps a theme id to its stylesheet,
+//! layout, name and description. A built-in theme that breaks the specification fails the build.
 
 use std::fmt::Write as _;
 use std::path::Path;
 
 fn main() {
-    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("themes");
-    println!("cargo:rerun-if-changed={}", src.display());
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../themes");
+    let catalogue = src.join("catalogue.toml");
+    println!("cargo:rerun-if-changed={}", catalogue.display());
+    let table: toml::Table = std::fs::read_to_string(&catalogue)
+        .expect("themes/catalogue.toml")
+        .parse()
+        .expect("catalogue.toml is valid TOML");
+    let ids: Vec<&str> = table["builtin"]
+        .as_array()
+        .expect("builtin = [...]")
+        .iter()
+        .map(|v| v.as_str().expect("theme ids are strings"))
+        .collect();
     let out = std::env::var("OUT_DIR").expect("OUT_DIR");
     let mut failed = Vec::new();
-    let mut dirs: Vec<_> = std::fs::read_dir(&src)
-        .expect("themes/")
-        .filter_map(Result::ok)
-        .map(|e| e.path())
-        .filter(|p| p.is_dir())
-        .collect();
-    dirs.sort();
     let mut css_arms = String::new();
     let mut layout_arms = String::new();
-    for dir in dirs {
+    let mut info = String::new();
+    for id in ids {
+        let dir = src.join(id);
         println!("cargo:rerun-if-changed={}", dir.display());
         for f in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
             println!("cargo:rerun-if-changed={}", f.path().display());
@@ -39,6 +45,13 @@ fn main() {
                     css_arms,
                     "        {:?} => include_str!(concat!(env!(\"OUT_DIR\"), \"/{file}\")),",
                     built.id
+                );
+                let _ = writeln!(
+                    info,
+                    "    ({:?}, {:?}, {:?}),",
+                    built.id,
+                    built.manifest.name,
+                    built.manifest.description.trim_end_matches('.')
                 );
                 let l = &built.manifest.layout;
                 let sections = l.sections.as_ref().map_or_else(
@@ -81,7 +94,9 @@ fn main() {
         "/// Each built-in theme's stylesheet, layered over the base stylesheet.\n\
          pub(crate) fn theme_css(theme: &str) -> &'static str {{\n    match theme {{\n{css_arms}        _ => \"\",\n    }}\n}}\n\n\
          /// Each built-in theme's layout options (specification section 5).\n\
-         pub(crate) fn theme_layout(theme: &str) -> ThemeLayout {{\n    match theme {{\n{layout_arms}        _ => ThemeLayout::DEFAULT,\n    }}\n}}\n"
+         pub(crate) fn theme_layout(theme: &str) -> ThemeLayout {{\n    match theme {{\n{layout_arms}        _ => ThemeLayout::DEFAULT,\n    }}\n}}\n\n\
+         /// The built-in themes as (id, name, description), in the picker's order.\n\
+         pub(crate) const THEME_INFO: &[(&str, &str, &str)] = &[\n{info}];\n"
     );
     std::fs::write(Path::new(&out).join("themes.rs"), code).expect("write themes.rs");
 }

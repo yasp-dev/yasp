@@ -33,7 +33,7 @@ One binary on SQLite or Postgres, from a homelab to a company with hundreds of s
   built in), branding, language (English, German, Spanish, French, Japanese, Brazilian
   Portuguese) and subscribers. Pages can be private to identity-provider groups, and single
   components can be limited to an audience.
-- Server-rendered, complete without JavaScript, nine themes in light and dark, plus your own
+- Server-rendered, complete without JavaScript, nineteen themes in light and dark, plus your own
   CSS, header and footer. No cookies or third-party tracking; only anonymous view counts.
 - Private pages for customers and partners: viewers sign in with an emailed link, or use a
   shared password, or visit from an allowed network.

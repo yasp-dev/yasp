@@ -1,0 +1,45 @@
+engine = "1.0"
+name = "Grove"
+version = "1.0.0"
+description = "Earthy cream and moss, serif headings, quiet and calm."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["earthy", "serif"]
+
+[layout]
+width = "narrow"
+banner = "card"
+footer = "centered"
+
+[tokens]
+paper = "#F2EFE4"
+surface = "#FAF8F1"
+surface-sunk = "#E9E5D6"
+ink = "#1E2A1F"
+ink-muted = "#4F5D4E"
+line = "#D3CDB8"
+status-none = "#D8D2BE"
+shadow-colour = "rgba(30,42,31,.07)"
+font-display = "system-serif"
+border-width = "1px"
+radius = "10px"
+shadow = "0 1px 2px var(--y-shadow-colour)"
+shadow-small = "none"
+shadow-large = "0 12px 32px var(--y-shadow-colour)"
+
+[tokens.dark]
+paper = "#121712"
+surface = "#192019"
+surface-sunk = "#202920"
+ink = "#E7EBDD"
+ink-muted = "#A7B19C"
+line = "#2C362B"
+status-none = "#2C362B"
+shadow-colour = "rgba(0,0,0,.4)"
+
+[vars]
+moss = "#4C6B3C"
+
+[vars.dark]
+moss = "#6E8F5A"

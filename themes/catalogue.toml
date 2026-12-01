@@ -1,0 +1,23 @@
+# Themes yasp compiles in (copies them with `cargo xtask sync-themes`), in the order its
+# theme picker shows them. The first is the default. See SPEC.md section 10.
+builtin = [
+    "brutalist",
+    "minimal",
+    "constructivism",
+    "glass",
+    "neumorphism",
+    "clay",
+    "skeuomorphism",
+    "material",
+    "bento",
+    "plain",
+    "swiss",
+    "broadsheet",
+    "arctic",
+    "high-contrast",
+    "midnight",
+    "blueprint",
+    "sunrise",
+    "grove",
+    "phosphor",
+]

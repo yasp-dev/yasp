@@ -1,0 +1,35 @@
+engine = "1.0"
+name = "High contrast"
+version = "1.0.0"
+description = "Black and white, thick lines and larger text, for readability first."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["accessible", "contrast"]
+
+[layout]
+legend = "top"
+
+[tokens]
+paper = "#FFFFFF"
+surface = "#FFFFFF"
+surface-sunk = "#FFFFFF"
+ink = "#000000"
+ink-muted = "#2B2B2B"
+line = "#000000"
+status-none = "#BDBDBD"
+font-display = '"IBM Plex Sans",system-ui,sans-serif'
+border-width = "3px"
+radius = "0"
+shadow = "none"
+shadow-small = "none"
+shadow-large = "none"
+
+[tokens.dark]
+paper = "#000000"
+surface = "#000000"
+surface-sunk = "#000000"
+ink = "#FFFFFF"
+ink-muted = "#E0E0E0"
+line = "#FFFFFF"
+status-none = "#4A4A4A"

@@ -1,0 +1,49 @@
+engine = "1.0"
+name = "Sunrise"
+version = "1.0.0"
+description = "Warm gradients behind soft, rounded white cards."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["warm", "rounded"]
+
+[layout]
+banner = "card"
+header = "centered"
+footer = "centered"
+
+[tokens]
+paper = "#FFF4EC"
+surface = "#FFFFFF"
+surface-sunk = "#FFF0E6"
+ink = "#2B1B17"
+ink-muted = "#6E4F45"
+line = "#F3DCCD"
+status-none = "#F1DDD0"
+shadow-colour = "rgba(180,90,60,.12)"
+font-display = '"IBM Plex Sans",system-ui,sans-serif'
+border-width = "0"
+radius = "20px"
+shadow = "0 10px 30px var(--y-shadow-colour)"
+shadow-small = "0 2px 8px var(--y-shadow-colour)"
+shadow-large = "0 24px 60px var(--y-shadow-colour)"
+
+[tokens.dark]
+paper = "#1C1220"
+surface = "#26182B"
+surface-sunk = "#2E1E34"
+ink = "#F8ECEF"
+ink-muted = "#C7AFBC"
+line = "#3A2741"
+status-none = "#3A2741"
+shadow-colour = "rgba(0,0,0,.4)"
+
+[vars]
+peach = "rgba(255,170,120,.45)"
+rose = "rgba(255,120,150,.30)"
+coral = "#C2412D"
+
+[vars.dark]
+peach = "rgba(255,120,80,.16)"
+rose = "rgba(200,70,140,.18)"
+coral = "#E0553F"

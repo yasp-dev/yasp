@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 - `yasp-theme`, the theme validator, as a library and a command (`yasp-theme check`, `build`, `new`), shipped with each release. It implements the [theme specification](https://github.com/yasp-dev/themes/blob/main/SPEC.md): it parses a theme's `theme.toml`, stylesheet, fonts and images, rejects anything the specification doesn't allow, checks contrast, and writes the theme back out from the parsed form. The eight built-in themes are now theme packages in `crates/yasp-web/themes/` and go through it when yasp is built.
+- Ten new themes: Plain, Swiss, Broadsheet, Arctic, High contrast, Midnight, Blueprint, Sunrise, Grove and Phosphor, each in light and dark and each using the layout options.
+- Themes now come from [yasp-dev/themes](https://github.com/yasp-dev/themes): `themes/` holds a copy, `themes/catalogue.toml` lists the built-in ones in picker order, and `cargo xtask sync-themes <checkout>` updates the copy. The dashboard's theme picker and the list of valid themes are generated from it.
+- Visitors who ask their system for reduced motion get no theme animations or transitions.
 - Layout options for themes (`[layout]` in `theme.toml`): content width, a centred or logo-only header, a block, card or strip banner, the order of the sections, components in rows, a two-column grid or compact rows, the legend above or below them, and a row, centred or stacked footer. They reach the page as `data-y-*` attributes on the root element. The built-in themes keep their current layout.
 
 ### Changed

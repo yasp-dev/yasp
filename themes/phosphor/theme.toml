@@ -1,0 +1,46 @@
+engine = "1.0"
+name = "Phosphor"
+version = "1.0.0"
+description = "A green-screen terminal: monospace, scanlines and a blinking cursor."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["terminal", "monospace"]
+
+[layout]
+banner = "strip"
+components = "compact"
+legend = "top"
+
+[tokens]
+paper = "#EEF2EA"
+surface = "#F7F9F4"
+surface-sunk = "#E3E9DD"
+ink = "#0F2A14"
+ink-muted = "#3C5E43"
+line = "#B9C9B4"
+status-none = "#CCD8C7"
+font-display = '"IBM Plex Mono",ui-monospace,Menlo,monospace'
+font-body = '"IBM Plex Mono",ui-monospace,Menlo,monospace'
+border-width = "1px"
+radius = "0"
+shadow = "none"
+shadow-small = "none"
+shadow-large = "none"
+
+[tokens.dark]
+paper = "#050805"
+surface = "#0A100A"
+surface-sunk = "#0F180F"
+ink = "#7CFF9B"
+ink-muted = "#4FB86A"
+line = "#1E3A24"
+status-none = "#1A2E1E"
+
+[vars]
+scan = "transparent"
+phosphor = "none"
+
+[vars.dark]
+scan = "rgba(124,255,155,.035)"
+phosphor = "0 0 10px rgba(124,255,155,.55)"

@@ -1,0 +1,58 @@
+.y-header{background:var(--y-surface);border-bottom:1px solid var(--y-line);border-top-color:var(--brand,transparent)}
+.y-brand{font:600 1.15rem var(--y-font-display);text-transform:none}
+.y-header nav a:not(.y-subscribe){font:500 .875rem var(--y-font-body);text-transform:none;letter-spacing:0;text-decoration:none;color:var(--y-ink-muted)}
+.y-header nav a:not(.y-subscribe):hover{color:var(--y-ink)}
+.y-button,.y-subscribe{border:1px solid var(--y-ink);border-radius:0;box-shadow:none;font:600 .875rem var(--y-font-body);text-transform:none;letter-spacing:0}
+.y-mode-switch{border:1px solid var(--y-line);border-radius:0;box-shadow:none;background:transparent}
+.y-button:hover,.y-subscribe:hover,.y-mode-switch:hover,.y-button[data-variant=secondary]:hover{transform:none;box-shadow:none;opacity:.85}
+.y-button:active,.y-subscribe:active,.y-mode-switch:active{transform:none}
+.y-status,.y-impact{border:0;border-radius:0;box-shadow:none;font:600 .75rem var(--y-font-body);letter-spacing:.02em;text-transform:none}
+.y-status::before,.y-impact::before{border-radius:50%}
+.y-component,.y-group,.y-legend,.y-card,.y-updates,.y-tooltip,.y-panel{border:1px solid var(--y-line);border-radius:0;box-shadow:var(--y-shadow)}
+.y-group .y-component{box-shadow:none}
+.y-group{background:var(--y-surface-sunk);overflow:hidden}
+.y-group[open] summary{border-bottom:1px solid var(--y-line)}
+.y-group summary small{color:var(--y-ink-muted);font:500 .8125rem var(--y-font-body)}
+.y-card{overflow:hidden}
+.y-card>header{border-bottom:1px solid var(--y-line)}
+.y-update{border-top:1px solid var(--y-line)}
+.y-legend{color:var(--y-ink-muted);font:500 .75rem var(--y-font-body)}
+.y-legend i{border:0;border-radius:2px}
+.y-axis{color:var(--y-ink-muted);font-family:var(--y-font-body)}
+.y-axis .y-uptime{padding:0 .4rem;border-radius:0;background:var(--y-surface-sunk);color:var(--y-ink)}
+:where(.y-page) h2{display:block;margin:0 0 1rem;padding:0;background:none;color:var(--y-ink-muted);font:600 .8125rem/1 var(--y-font-body);letter-spacing:.06em}
+.y-banner .y-meta{font-family:var(--y-font-body)}
+.y-when strong{font-family:var(--y-font-body)}
+:where(.y-page) footer{background:transparent;border-top:1px solid var(--y-line)}
+footer .y-wrap{color:var(--y-ink-muted);font:500 .8125rem var(--y-font-body)}
+.y-panel h2{font:600 1.15rem var(--y-font-display);color:var(--y-ink)}
+.y-input{border:1px solid var(--y-line);border-radius:0}
+.y-input:focus{box-shadow:0 0 0 3px color-mix(in srgb,var(--y-ink) 16%,transparent)}
+.y-options{border:1px solid var(--y-line);border-radius:0;overflow:hidden}
+.y-option input{border-width:1px}
+.y-notice{border:1px solid var(--y-line);border-radius:0}
+
+:root{background:repeating-linear-gradient(0deg,var(--scan) 0 1px,transparent 1px 3px),var(--y-paper)}
+.y-header{background:transparent;border-bottom:1px solid var(--y-ink)}
+.y-brand{font:600 1rem var(--y-font-body)}
+.y-header nav a:not(.y-subscribe){color:var(--y-ink);text-decoration:underline}
+.y-header nav a:not(.y-subscribe)::before{content:"[";text-decoration:none}
+.y-header nav a:not(.y-subscribe)::after{content:"]"}
+.y-button,.y-subscribe{border-color:var(--y-ink);background:transparent;color:var(--y-ink);font:600 .8125rem var(--y-font-body)}
+.y-banner,.y-banner.y-banner{border-bottom:1px solid var(--y-ink)}
+.y-banner h1{font:600 clamp(1.1rem,3vw,1.4rem)/1.3 var(--y-font-body);text-transform:uppercase;letter-spacing:.04em;text-shadow:var(--phosphor)}
+.y-banner h1::before{content:"> "}
+.y-banner h1::after{content:"_";animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.y-banner .y-meta{font:500 .8125rem var(--y-font-body)}
+:where(.y-page) h2{color:var(--y-ink);font:600 .8125rem/1 var(--y-font-body);letter-spacing:.08em;text-transform:uppercase}
+:where(.y-page) h2::before{content:"## ";color:var(--y-ink-muted)}
+.y-component,.y-group,.y-legend,.y-card,.y-updates,.y-panel,.y-tooltip{background:var(--y-surface);border:1px solid var(--y-line)}
+.y-component-text h3{font:600 .9375rem/1.4 var(--y-font-body)}
+.y-status,.y-impact{border:1px solid currentColor;font:600 .6875rem var(--y-font-body);letter-spacing:.06em;text-transform:uppercase}
+.y-status::before,.y-impact::before{border-radius:0}
+.y-bars{gap:1px}
+.y-axis .y-uptime{background:transparent;border:1px solid var(--y-line)}
+.y-card h3{font:600 1rem/1.35 var(--y-font-body)}
+.y-incident-body p{font-size:.9375rem}
+.y-page-title{font:600 clamp(1.5rem,4vw,2rem)/1.2 var(--y-font-body);text-transform:uppercase}

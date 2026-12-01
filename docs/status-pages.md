@@ -55,7 +55,7 @@ page** creates another one for a product, a region or one customer. Each page ha
 
 ## Themes
 
-Under **Theme**, pick one of nine. Each has light and dark versions, and status colours keep
+Under **Theme**, pick one of nineteen. Each has light and dark versions, and status colours keep
 their meaning in every theme.
 
 | Theme | Look |
@@ -69,6 +69,20 @@ their meaning in every theme.
 | Skeuomorphism | Metal, linen and a backlit display |
 | Material | Tonal surfaces and elevation |
 | Bento grid | Rounded tiles of different sizes |
+| Plain | Neutral and quiet: system fonts, thin lines, compact rows |
+| Swiss | Black, white and red, big type on a strict grid |
+| Broadsheet | Newsprint, serif headlines and ruled columns |
+| Arctic | Cool blue-greys, rounded cards and soft shadows |
+| High contrast | Black and white, thick lines and larger text |
+| Midnight | Deep navy with glowing status lights |
+| Blueprint | A drafting sheet: grid lines, dashed frames, technical labels |
+| Sunrise | Warm gradients behind soft, rounded cards |
+| Grove | Earthy cream and moss, serif headings |
+| Phosphor | A green-screen terminal with a blinking cursor |
+
+Themes are made in [yasp-dev/themes](https://github.com/yasp-dev/themes), where anyone can
+propose one; the [theme specification](https://github.com/yasp-dev/themes/blob/main/SPEC.md)
+says what a theme can change.
 
 ## Branding
 

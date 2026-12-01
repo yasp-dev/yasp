@@ -1,0 +1,29 @@
+.y-page{font-size:1.125rem;line-height:1.6}
+.y-header{background:var(--y-paper);border-bottom:4px solid var(--y-ink)}
+.y-brand{font:700 1.4rem var(--y-font-body);text-transform:none}
+.y-header nav a:not(.y-subscribe){font:700 1rem var(--y-font-body);text-transform:none;letter-spacing:0;text-decoration-thickness:3px}
+:where(.y-page) a:focus-visible,.y-button:focus-visible,.y-subscribe:focus-visible,.y-mode-switch:focus-visible,.y-input:focus-visible{outline:4px solid var(--y-ink);outline-offset:4px}
+.y-button,.y-subscribe,.y-mode-switch{border:3px solid var(--y-ink);border-radius:0;box-shadow:none;font:700 1rem var(--y-font-body);text-transform:none;letter-spacing:0}
+.y-button:hover,.y-subscribe:hover,.y-mode-switch:hover,.y-button[data-variant=secondary]:hover{transform:none;box-shadow:none;text-decoration:underline}
+.y-button:active,.y-subscribe:active,.y-mode-switch:active{transform:none}
+.y-banner,.y-banner.y-banner{border-bottom:4px solid var(--y-ink)}
+.y-banner h1{font:700 clamp(2.2rem,7vw,3.6rem)/1.1 var(--y-font-body);text-transform:none;letter-spacing:-.01em}
+.y-banner .y-meta{font:700 1rem var(--y-font-body)}
+:where(.y-page) h2{display:block;margin:0 0 1rem;padding:0 0 .4rem;background:none;color:var(--y-ink);border-bottom:3px solid var(--y-ink);font:700 1.375rem/1.2 var(--y-font-body);letter-spacing:0;text-transform:none}
+.y-component,.y-group,.y-legend,.y-card,.y-updates,.y-tooltip,.y-panel{border:3px solid var(--y-ink);box-shadow:none}
+.y-group .y-component{border-width:3px}
+.y-component-text h3{font:700 1.25rem/1.3 var(--y-font-body)}
+.y-component-text p{color:var(--y-ink);font-size:1rem}
+.y-status,.y-impact{border:2px solid var(--y-ink);box-shadow:none;padding:.2rem .55rem;font:700 .875rem var(--y-font-body);letter-spacing:0;text-transform:none}
+.y-bars{height:3.5rem}
+.y-bars a{box-shadow:inset 0 0 0 1px var(--y-ink)}
+.y-axis{color:var(--y-ink);font:700 .875rem var(--y-font-body)}
+.y-legend{color:var(--y-ink);font:700 .875rem var(--y-font-body)}
+.y-legend i{width:1rem;height:1rem;border:2px solid var(--y-ink)}
+.y-card h3{font:700 1.4rem/1.25 var(--y-font-body)}
+.y-incident-affects,.y-when{color:var(--y-ink);font-family:var(--y-font-body);font-size:1rem}
+.y-when strong{font:700 .875rem var(--y-font-body);letter-spacing:0}
+.y-page-title{font:700 clamp(2rem,6vw,3rem)/1.15 var(--y-font-body)}
+:where(.y-page) footer{background:var(--y-paper);border-top:4px solid var(--y-ink)}
+footer .y-wrap{color:var(--y-ink);font:700 1rem var(--y-font-body)}
+.y-input{border:3px solid var(--y-ink)}

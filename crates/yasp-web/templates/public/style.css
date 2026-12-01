@@ -177,6 +177,8 @@ footer .wrap.custom-foot{display:block;padding-bottom:0;font:400 .875rem/1.5 var
 .metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(18rem,1fr));gap:1rem;margin-top:1rem}
 .metric{padding:1rem 1.1rem}.metric .mtop{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;margin-bottom:.75rem}.metric h3{margin:0;flex:1;font-size:1rem}.metric .mtop b{font:600 1.05rem var(--y-font-numeric);white-space:nowrap}.metric .lplot{height:3.5rem}
 
+/* visitors who ask for less motion get none, whatever the theme says (spec 6.4) */
+@media(prefers-reduced-motion:reduce){.y-page *,.y-page *::before,.y-page *::after{animation:none!important;transition:none!important}}
 /* ---- layout options, from the theme's [layout]. The option is matched with :where(), so
    these rules weigh no more than the selector they style and a theme's own rules still win */
 :where([data-y-width=narrow]){--y-col:44rem}:where([data-y-width=wide]){--y-col:72rem}

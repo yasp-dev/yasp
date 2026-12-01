@@ -1,0 +1,44 @@
+engine = "1.0"
+name = "Swiss"
+version = "1.0.0"
+description = "Black, white and red, big type on a strict grid."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["typographic", "grid"]
+
+[layout]
+width = "wide"
+components = "grid"
+legend = "top"
+
+[tokens]
+paper = "#FFFFFF"
+surface = "#FFFFFF"
+surface-sunk = "#F2F2F2"
+ink = "#000000"
+ink-muted = "#595959"
+line = "#000000"
+status-none = "#E0E0E0"
+font-display = '"Helvetica Neue",Helvetica,Arial,sans-serif'
+font-body = '"Helvetica Neue",Helvetica,Arial,sans-serif'
+border-width = "2px"
+radius = "0"
+shadow = "none"
+shadow-small = "none"
+shadow-large = "none"
+
+[tokens.dark]
+paper = "#0A0A0A"
+surface = "#0A0A0A"
+surface-sunk = "#1A1A1A"
+ink = "#FFFFFF"
+ink-muted = "#A6A6A6"
+line = "#FFFFFF"
+status-none = "#333333"
+
+[vars]
+red = "#D9261C"
+
+[vars.dark]
+red = "#FF4436"

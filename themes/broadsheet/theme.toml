@@ -1,0 +1,37 @@
+engine = "1.0"
+name = "Broadsheet"
+version = "1.0.0"
+description = "Newsprint, serif headlines and ruled columns."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["editorial", "serif"]
+
+[layout]
+width = "narrow"
+header = "centered"
+footer = "centered"
+
+[tokens]
+paper = "#F5F1E8"
+surface = "#FBF8F1"
+surface-sunk = "#ECE6D8"
+ink = "#1B1A17"
+ink-muted = "#5E584C"
+line = "#CFC6B3"
+status-none = "#D9D1BF"
+font-display = "system-serif"
+border-width = "1px"
+radius = "0"
+shadow = "none"
+shadow-small = "none"
+shadow-large = "none"
+
+[tokens.dark]
+paper = "#171512"
+surface = "#1E1B17"
+surface-sunk = "#26221C"
+ink = "#EDE6D6"
+ink-muted = "#A69E8C"
+line = "#3A342B"
+status-none = "#3A342B"
