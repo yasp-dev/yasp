@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Status pages use two typefaces instead of three: Chakra Petch for headings and IBM Plex Sans for everything else, including the navigation, labels, badges, the legend and the footer, which were in IBM Plex Mono. Figures line up with tabular numbers.
+- Status pages have stable class names (`y-banner`, `y-component`, `y-badge`, `y-footer`…) with status as words (`data-status="partial"`, `data-impact="major"`), and their CSS variables are renamed to `--y-` names (`--paper` is now `--y-paper`, `--mute` is `--y-ink-muted`, `--o` is `--y-status-operational`…). Custom CSS that set the old variable names needs updating. This is the first step towards installable themes; see the [theme specification](https://github.com/yasp-dev/themes/blob/main/SPEC.md).
+
+### Fixed
+- "Major" incident badges and "Partial outage" status badges were black text on red and black stripes and hard to read. They're now solid red, with the stripes only in the small square.
+
 ## [0.1.3] - 2026-11-30
 
 ### Security

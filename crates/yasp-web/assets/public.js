@@ -77,7 +77,7 @@
     const html = document.documentElement;
     html.classList.add("pop-js");
     const pop = document.createElement("div");
-    pop.className = "tip pop";
+    pop.className = "tip pop y-tooltip";
     pop.setAttribute("aria-hidden", "true");
     document.body.append(pop);
     let cur = null, shown = false, hideTimer = 0;

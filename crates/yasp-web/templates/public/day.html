@@ -4,8 +4,8 @@
 <a class="back" href="{{ l.root }}/">{{ "Back to {0}"|tf(l.page_name) }}</a>
 <h1 class="page-title">{{ component }}, {{ date }}</h1>
 {% if let Some(u) = uptime %}<ul class="meta"><li>{{ "{0} uptime this day"|tf(u) }}</li></ul>{% endif %}
-<section><h2>{{ "Status changes"|t }}</h2>
-<div class="log">{% for s in spans %}<div class="upd"><div class="when">{{ s.from }}–{{ s.to }}</div><div><span class="st {{ s.class }}">{{ s.status_text }}</span></div></div>{% else %}<p class="empty">{{ "No data for this day."|t }}</p>{% endfor %}</div>
+<section class="y-section"><h2 class="y-section-title">{{ "Status changes"|t }}</h2>
+<div class="log">{% for s in spans %}<div class="upd"><div class="when">{{ s.from }}–{{ s.to }}</div><div><span class="st y-badge {{ s.class }}" data-status="{{ s.class|status_word }}">{{ s.status_text }}</span></div></div>{% else %}<p class="empty">{{ "No data for this day."|t }}</p>{% endfor %}</div>
 </section>
-{% if !incidents.is_empty() %}<section><h2>{{ "Incidents"|t }}</h2><div class="log">{% for i in incidents %}{% include "public/incident_card.html" %}{% endfor %}</div></section>{% endif %}
+{% if !incidents.is_empty() %}<section class="y-section"><h2 class="y-section-title">{{ "Incidents"|t }}</h2><div class="log">{% for i in incidents %}{% include "public/incident_card.html" %}{% endfor %}</div></section>{% endif %}
 {% endblock %}

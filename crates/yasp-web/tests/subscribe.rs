@@ -240,7 +240,9 @@ async fn groups_collect_components_and_open_on_trouble() {
         .unwrap();
     let (_, body, _) = send(&h, get("/")).await;
     assert!(
-        body.contains("<details class=\"grp\"><summary><h3>Europe</h3>"),
+        body.contains(
+            "<details class=\"grp y-group\"><summary class=\"y-group-head\"><h3>Europe</h3>"
+        ),
         "collapsed while healthy"
     );
     assert!(body.contains(">API</h3>"));
@@ -270,7 +272,7 @@ async fn groups_collect_components_and_open_on_trouble() {
     .await
     .unwrap();
     let (_, body, _) = send(&h, get("/")).await;
-    assert!(body.contains("<details class=\"grp\" open><summary><h3>Europe</h3><span class=\"st m\">Major outage</span>"));
+    assert!(body.contains("<details class=\"grp y-group\" open><summary class=\"y-group-head\"><h3>Europe</h3><span class=\"st y-badge m\" data-status=\"major\">Major outage</span>"));
     let _ = api;
 }
 

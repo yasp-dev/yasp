@@ -78,7 +78,12 @@ their meaning in every theme.
 - **Favicon**: square, at least 64 × 64 px. Until you upload one, the yasp mark shows the
   page's status.
 - **Custom CSS**: added after the theme. Images and fonts must come from your yasp (upload
-  them as the logo or images). CSS containing `<` is ignored.
+  them as the logo or images). CSS containing `<` is ignored. Target the stable class names
+  (`.y-banner`, `.y-component`, `.y-badge`, `.y-footer`…) and set the `--y-` variables
+  (`--y-paper`, `--y-ink`, `--y-font-body`, `--y-status-major`…) rather than yasp's other
+  class names, which can change in any release. Status is also exposed as words, for example
+  `.y-badge[data-status="partial"]` or `.y-incident[data-impact="major"]`. The full list is in
+  the [theme specification](https://github.com/yasp-dev/themes/blob/main/SPEC.md#4-design-tokens).
 - **Header HTML** and **Footer HTML**: text, links, lists, images and simple formatting.
   Scripts, styles, forms and event handlers are removed; links and images must be `http`,
   `https` or `mailto`, and links get `rel="noopener nofollow"`.

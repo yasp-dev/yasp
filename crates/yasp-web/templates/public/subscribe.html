@@ -5,13 +5,13 @@
 {% if view == "form" %}
 <h1 class="page-title">{{ "Get updates"|t }}</h1>
 <p class="lede">{{ "Hear about incidents, maintenance and recoveries as soon as they're posted."|t }}</p>
-{% if let Some(e) = error %}<p class="msg err" role="alert">{{ e }}</p>{% endif %}
+{% if let Some(e) = error %}<p class="msg err y-notice" role="alert">{{ e }}</p>{% endif %}
 <form class="box" method="post" action="{{ l.root }}/subscribe">
 <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM2 6l10 7 10-7"/></svg>{{ "Where to send updates"|t }}</h2>
 <div class="opts via" role="radiogroup" aria-label="{{ "Where to send updates"|t }}">{% for (v, label) in vias %}<label class="opt"><input type="radio" name="via" value="{{ v }}"{% if via == *v %} checked{% endif %}>{{ label }}</label>{% endfor %}</div>
 <div class="v-email"><p class="small">{{ "We send a confirmation link first. Every email has a one-click unsubscribe."|t }}</p>
-<label class="fl" for="email">{{ "Email address"|t }}</label><input class="in" id="email" name="email" type="email" autocomplete="email" value="{{ email }}" placeholder="you@example.com"></div>
-<div class="v-hook"><label class="fl" for="hook_url">{{ "Webhook address"|t }}</label><input class="in" id="hook_url" name="hook_url" type="url" inputmode="url" autocomplete="off" spellcheck="false" value="{{ hook_url }}" placeholder="https://">
+<label class="fl" for="email">{{ "Email address"|t }}</label><input class="in y-input" id="email" name="email" type="email" autocomplete="email" value="{{ email }}" placeholder="you@example.com"></div>
+<div class="v-hook"><label class="fl" for="hook_url">{{ "Webhook address"|t }}</label><input class="in y-input" id="hook_url" name="hook_url" type="url" inputmode="url" autocomplete="off" spellcheck="false" value="{{ hook_url }}" placeholder="https://">
 <p class="small v-slack">{{ "In Slack, add the Incoming Webhooks app to a channel and paste its address."|t }}</p>
 <p class="small v-teams">{{ "In Teams, set up the Workflows template that posts to a channel when a webhook request is received, and paste its address."|t }}</p>
 <p class="small v-webhook">{{ "Any HTTPS address. Updates arrive as JSON POST requests."|t }}</p>
@@ -20,52 +20,52 @@
 {% if comps.len() > 1 %}<span class="fl">{{ "What to follow"|t }}</span>
 <div class="opts"><label class="opt"><input type="radio" name="scope" value="page"{% if whole_page %} checked{% endif %}>{{ "Everything on this page"|t }}</label><label class="opt"><input type="radio" name="scope" value="components"{% if !whole_page %} checked{% endif %}>{{ "Only some components"|t }}</label></div>
 <div class="comps"><div class="opts">{% for c in comps %}<label class="opt"><input type="checkbox" name="component" value="{{ c.id }}"{% if c.checked %} checked{% endif %}>{{ c.name }}</label>{% endfor %}</div></div>{% endif %}
-<button class="btn">{{ "Subscribe"|t }}</button>
+<button class="btn y-button">{{ "Subscribe"|t }}</button>
 </form>
 {% if let Some(k) = vapid %}<section class="box" id="push" data-key="{{ k }}" data-root="{{ l.root }}" data-t-on="{{ "Turn on notifications"|t }}" data-t-off="{{ "Turn off notifications"|t }}" data-t-active="{{ "Notifications are on for this browser."|t }}" data-t-blocked="{{ "Notifications are blocked for this site. Allow them in your browser's site settings."|t }}" data-t-ios="{{ "On iPhone and iPad, add this page to your Home Screen first (Share, then Add to Home Screen), then open it from there."|t }}" data-t-none="{{ "This browser can't show notifications from websites."|t }}" data-t-failed="{{ "That didn't work: {0}"|t }}" data-t-retry="{{ "try again"|t }}">
 <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17v-7a6 6 0 0 1 12 0v7l2 2H4zM10 22h4"/></svg>{{ "Browser notifications"|t }}</h2>
 <p>{{ "Get a notification on this device, even when this page is closed. No email needed."|t }}</p>
-<button type="button" class="btn" data-push>{{ "Turn on notifications"|t }}</button>
+<button type="button" class="btn y-button" data-push>{{ "Turn on notifications"|t }}</button>
 <p class="pstate" role="status" aria-live="polite"></p>
 </section>{% endif %}
 <section class="box"><h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4a16 16 0 0 1 16 16M4 11a9 9 0 0 1 9 9M4 19h1"/></svg>{{ "Feeds"|t }}</h2><p>{{ "For feed readers and chat integrations."|t }}</p><div class="feeds"><a href="{{ l.root }}/feed.atom">{{ "Atom feed"|t }}</a><a href="{{ l.root }}/feed.rss">{{ "RSS feed"|t }}</a><a href="{{ l.root }}/maintenance.ics">{{ "Maintenance calendar"|t }}</a></div></section>
 {% else if view == "posted" %}
 <h1 class="page-title">{{ "Confirm in your channel"|t }}</h1>
 <p class="lede">{{ "We posted a message with a confirmation link there. Nothing else is sent until someone opens it. The link works for 48 hours."|t }}</p>
-<a class="btn alt" href="{{ l.root }}/">{{ "Back to the status page"|t }}</a>
+<a class="btn alt y-button" href="{{ l.root }}/">{{ "Back to the status page"|t }}</a>
 {% else if view == "sent" %}
 <h1 class="page-title">{{ "Check your inbox"|t }}</h1>
 <p class="lede">{{ "If the address can receive updates, a confirmation link is on its way. It works for 48 hours."|t }}</p>
 <p class="small">{{ "Nothing arrived? Look in spam, or try again in a few minutes."|t }} <a href="{{ l.root }}/subscribe">{{ "Try again"|t }}</a></p>
-<a class="btn alt" href="{{ l.root }}/">{{ "Back to the status page"|t }}</a>
+<a class="btn alt y-button" href="{{ l.root }}/">{{ "Back to the status page"|t }}</a>
 {% else if view == "confirm" %}
 <h1 class="page-title">{{ "Confirm your subscription"|t }}</h1>
 <p class="lede">{{ "Send status updates from {0} to {*1}?"|tf2(l.page_name, email) }}</p>
-<form method="post" action="{{ l.root }}/s/confirm/{{ token }}"><button class="btn">{{ "Confirm subscription"|t }}</button></form>
+<form method="post" action="{{ l.root }}/s/confirm/{{ token }}"><button class="btn y-button">{{ "Confirm subscription"|t }}</button></form>
 {% else if view == "manage" %}
 <h1 class="page-title">{{ "Your subscription"|t }}</h1>
-{% if let Some(n) = notice %}<p class="msg ok" role="status">{{ n }}</p>{% endif %}
-{% if let Some(e) = error %}<p class="msg err" role="alert">{{ e }}</p>{% endif %}
+{% if let Some(n) = notice %}<p class="msg ok y-notice" role="status">{{ n }}</p>{% endif %}
+{% if let Some(e) = error %}<p class="msg err y-notice" role="alert">{{ e }}</p>{% endif %}
 <p class="lede">{{ "Updates from {0} go to {*1}."|tf2(l.page_name, email) }}</p>
 <form class="box" method="post" action="{{ l.root }}/s/manage/{{ token }}">
 <h2>{{ "What to follow"|t }}</h2>
 <div class="opts"><label class="opt"><input type="radio" name="scope" value="page"{% if whole_page %} checked{% endif %}>{{ "Everything on this page"|t }}</label><label class="opt"><input type="radio" name="scope" value="components"{% if !whole_page %} checked{% endif %}>{{ "Only some components"|t }}</label></div>
 <div class="comps"><div class="opts">{% for c in comps %}<label class="opt"><input type="checkbox" name="component" value="{{ c.id }}"{% if c.checked %} checked{% endif %}>{{ c.name }}</label>{% endfor %}</div></div>
-<button class="btn">{{ "Save"|t }}</button>
+<button class="btn y-button">{{ "Save"|t }}</button>
 </form>
-<form class="box" method="post" action="{{ l.root }}/s/unsubscribe/{{ token }}"><h2>{{ "Unsubscribe"|t }}</h2><p>{{ "Stop all updates and delete this address from {0}."|tf(l.page_name) }}</p><button class="btn bad">{{ "Unsubscribe and delete my data"|t }}</button></form>
+<form class="box" method="post" action="{{ l.root }}/s/unsubscribe/{{ token }}"><h2>{{ "Unsubscribe"|t }}</h2><p>{{ "Stop all updates and delete this address from {0}."|tf(l.page_name) }}</p><button class="btn bad y-button">{{ "Unsubscribe and delete my data"|t }}</button></form>
 {% else if view == "unsubscribe" %}
 <h1 class="page-title">{{ "Unsubscribe?"|t }}</h1>
 <p class="lede">{{ "Stop status updates from {0} to {*1} and delete the address."|tf2(l.page_name, email) }}</p>
-<form method="post" action="{{ l.root }}/s/unsubscribe/{{ token }}"><button class="btn bad">{{ "Unsubscribe"|t }}</button></form>
+<form method="post" action="{{ l.root }}/s/unsubscribe/{{ token }}"><button class="btn bad y-button">{{ "Unsubscribe"|t }}</button></form>
 {% else if view == "bye" %}
 <h1 class="page-title">{{ "You're unsubscribed"|t }}</h1>
 <p class="lede">{{ "No more updates will be sent, and the address has been deleted."|t }}</p>
-<a class="btn alt" href="{{ l.root }}/">{{ "Back to the status page"|t }}</a>
+<a class="btn alt y-button" href="{{ l.root }}/">{{ "Back to the status page"|t }}</a>
 {% else if view == "gone" %}
 <h1 class="page-title">{{ "This link no longer works"|t }}</h1>
 <p class="lede">{{ "It may have expired, or the subscription was already removed."|t }}</p>
-<a class="btn alt" href="{{ l.root }}/subscribe">{{ "Subscribe again"|t }}</a>
+<a class="btn alt y-button" href="{{ l.root }}/subscribe">{{ "Subscribe again"|t }}</a>
 {% else %}
 <h1 class="page-title">{{ "Subscriptions are off"|t }}</h1>
 <p class="lede">{{ "This page doesn't offer email or browser updates. Its feeds still work."|t }}</p><div class="feeds"><a href="{{ l.root }}/feed.atom">{{ "Atom feed"|t }}</a><a href="{{ l.root }}/feed.rss">{{ "RSS feed"|t }}</a></div>

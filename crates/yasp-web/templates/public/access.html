@@ -5,21 +5,21 @@
 {% if view == "form" %}
 <h1 class="page-title">{{ "This status page is private"|t }}</h1>
 <p class="lede">{{ "Sign in to see it."|t }}</p>
-{% if let Some(e) = error %}<p class="msg err" role="alert">{{ e }}</p>{% endif %}
+{% if let Some(e) = error %}<p class="msg err y-notice" role="alert">{{ e }}</p>{% endif %}
 {% if by_email %}<form class="box" method="post" action="{{ l.root }}/access/email">
 <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h20v14H2zM2 6l10 7 10-7"/></svg>{{ "Email me a sign-in link"|t }}</h2>
 <input type="hidden" name="return_to" value="{{ back }}">
-<label class="fl" for="email">{{ "Email address"|t }}</label><input class="in" id="email" name="email" type="email" autocomplete="email" required value="{{ email }}" placeholder="you@example.com">
-<button class="btn">{{ "Send link"|t }}</button>
+<label class="fl" for="email">{{ "Email address"|t }}</label><input class="in y-input" id="email" name="email" type="email" autocomplete="email" required value="{{ email }}" placeholder="you@example.com">
+<button class="btn y-button">{{ "Send link"|t }}</button>
 </form>{% endif %}
 {% if by_password %}<form class="box" method="post" action="{{ l.root }}/access/password">
 <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4"/></svg>{{ "Password"|t }}</h2>
 <input type="hidden" name="return_to" value="{{ back }}">
-<label class="fl" for="password">{{ "Page password"|t }}</label><input class="in" id="password" name="password" type="password" autocomplete="current-password" required>
-<button class="btn">{{ "Sign in"|t }}</button>
+<label class="fl" for="password">{{ "Page password"|t }}</label><input class="in y-input" id="password" name="password" type="password" autocomplete="current-password" required>
+<button class="btn y-button">{{ "Sign in"|t }}</button>
 </form>{% endif %}
 {% if let Some(u) = sso %}<p class="small">{{ "Work here?"|t }} <a href="{{ u }}">{{ "Sign in with your company account"|t }}</a></p>{% endif %}
-{% if !by_email && !by_password && sso.is_none() %}<p class="msg err">{{ "There is no way to sign in to this page yet. Ask whoever runs it for access."|t }}</p>{% endif %}
+{% if !by_email && !by_password && sso.is_none() %}<p class="msg err y-notice">{{ "There is no way to sign in to this page yet. Ask whoever runs it for access."|t }}</p>{% endif %}
 {% else if view == "sent" %}
 <h1 class="page-title">{{ "Check your inbox"|t }}</h1>
 <p class="lede">{{ "If this address may see the page, a sign-in link is on its way. It works once, within 15 minutes."|t }}</p>
@@ -27,11 +27,11 @@
 {% else if view == "link" %}
 <h1 class="page-title">{{ "Sign in"|t }}</h1>
 <p class="lede">{{ "Continue as {0}"|tf(email) }}</p>
-<form method="post" action="{{ l.root }}/access/link/{{ token }}"><button class="btn">{{ "Sign in"|t }}</button></form>
+<form method="post" action="{{ l.root }}/access/link/{{ token }}"><button class="btn y-button">{{ "Sign in"|t }}</button></form>
 {% else %}
 <h1 class="page-title">{{ "This link doesn't work any more"|t }}</h1>
 <p class="lede">{{ "Sign-in links work once, within 15 minutes. Ask for a new one."|t }}</p>
-<a class="btn" href="{{ l.root }}/access">{{ "Get a new link"|t }}</a>
+<a class="btn y-button" href="{{ l.root }}/access">{{ "Get a new link"|t }}</a>
 {% endif %}
 </div>
 {% endblock %}

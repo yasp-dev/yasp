@@ -657,11 +657,11 @@ const MIN_SHARE: f64 = 0.12;
 /// out (today's bar covers only the elapsed part of the day).
 fn bar_fill(b: &Breakdown) -> String {
     let segs = [
-        ("var(--o)", b.operational),
-        ("var(--d)", b.degraded),
-        ("var(--w)", b.maintenance),
+        ("var(--y-status-operational)", b.operational),
+        ("var(--y-status-degraded)", b.degraded),
+        ("var(--y-status-maintenance)", b.maintenance),
         ("var(--pfill)", b.partial),
-        ("var(--m)", b.major),
+        ("var(--y-status-major)", b.major),
     ];
     let total: i64 = segs.iter().map(|(_, ms)| *ms).sum();
     if total <= 0 || segs.iter().filter(|(_, ms)| *ms > 0).count() < 2 {
@@ -2035,7 +2035,7 @@ mod bar_tests {
         // 5 of 24 hours slow: green 79.17% at the bottom, yellow 20.83% on top
         assert_eq!(
             bar_fill(&day),
-            "background:linear-gradient(var(--o),var(--o)) 0 100.00%/100% 79.17% no-repeat,linear-gradient(var(--d),var(--d)) 0 0.00%/100% 20.83% no-repeat"
+            "background:linear-gradient(var(--y-status-operational),var(--y-status-operational)) 0 100.00%/100% 79.17% no-repeat,linear-gradient(var(--y-status-degraded),var(--y-status-degraded)) 0 0.00%/100% 20.83% no-repeat"
         );
         let blip = Breakdown {
             operational: 24 * H - 300_000,
@@ -2043,7 +2043,7 @@ mod bar_tests {
             ..Breakdown::default()
         };
         assert!(
-            bar_fill(&blip).contains("var(--m)) 0 0.00%/100% 12.00%"),
+            bar_fill(&blip).contains("var(--y-status-major)) 0 0.00%/100% 12.00%"),
             "a five-minute outage still shows: {}",
             bar_fill(&blip)
         );

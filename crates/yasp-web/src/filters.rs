@@ -17,6 +17,33 @@ pub fn human(s: impl Display, _: &dyn askama::Values) -> askama::Result<String> 
     })
 }
 
+/// A status class or banner key (`p`, `partial_outage`) → the word themes select on with
+/// `data-status` (`partial`). Part of the theme contract, so the words never change.
+#[askama::filter_fn]
+pub fn status_word(s: impl Display, _: &dyn askama::Values) -> askama::Result<&'static str> {
+    Ok(match s.to_string().as_str() {
+        "o" | "operational" | "online" => "operational",
+        "d" | "degraded" | "degraded_performance" => "degraded",
+        "p" | "partial_outage" => "partial",
+        "m" | "major_outage" => "major",
+        "w" | "maintenance" => "maintenance",
+        _ => "none",
+    })
+}
+
+/// An incident's impact class (`major`, `maint`, empty) → the word themes select on with
+/// `data-impact`. Part of the theme contract.
+#[askama::filter_fn]
+pub fn impact_word(s: impl Display, _: &dyn askama::Values) -> askama::Result<&'static str> {
+    Ok(match s.to_string().as_str() {
+        "minor" => "minor",
+        "major" => "major",
+        "critical" => "critical",
+        "maint" => "maintenance",
+        _ => "none",
+    })
+}
+
 /// `"plus"|icon` → an inline reference to that icon in the sprite. Names are fixed strings
 /// from templates, so only `[a-z-]` is let through.
 #[askama::filter_fn]
