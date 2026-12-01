@@ -34,21 +34,34 @@ use crate::i18n;
 
 const CSS: &str = include_str!("../templates/public/style.css");
 
-/// Each theme's stylesheet, layered over [`CSS`] (the brutalist default has none). Built from
-/// `themes/<id>` by the theme validator in `build.rs`.
-pub(crate) fn theme_css(theme: &str) -> &'static str {
-    match theme {
-        "minimal" => include_str!(concat!(env!("OUT_DIR"), "/theme-minimal.css")),
-        "constructivism" => include_str!(concat!(env!("OUT_DIR"), "/theme-constructivism.css")),
-        "glass" => include_str!(concat!(env!("OUT_DIR"), "/theme-glass.css")),
-        "neumorphism" => include_str!(concat!(env!("OUT_DIR"), "/theme-neumorphism.css")),
-        "clay" => include_str!(concat!(env!("OUT_DIR"), "/theme-clay.css")),
-        "skeuomorphism" => include_str!(concat!(env!("OUT_DIR"), "/theme-skeuomorphism.css")),
-        "material" => include_str!(concat!(env!("OUT_DIR"), "/theme-material.css")),
-        "bento" => include_str!(concat!(env!("OUT_DIR"), "/theme-bento.css")),
-        _ => "",
-    }
+include!(concat!(env!("OUT_DIR"), "/themes.rs"));
+
+/// A theme's layout options (specification section 5), as the words the templates and the
+/// `data-y-*` attributes on the page use.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct ThemeLayout {
+    pub(crate) width: &'static str,
+    pub(crate) header: &'static str,
+    pub(crate) banner: &'static str,
+    pub(crate) components: &'static str,
+    pub(crate) legend: &'static str,
+    pub(crate) footer: &'static str,
+    /// Order of the sections under the banner and active incidents.
+    pub(crate) sections: [&'static str; 4],
 }
+
+impl ThemeLayout {
+    pub(crate) const DEFAULT: Self = Self {
+        width: "default",
+        header: "bar",
+        banner: "block",
+        components: "rows",
+        legend: "bottom",
+        footer: "row",
+        sections: ["maintenance", "components", "metrics", "recent"],
+    };
+}
+
 const DAYS: i64 = 90;
 const DAY_MS: i64 = 86_400_000;
 
@@ -76,6 +89,8 @@ pub(crate) struct Layout {
     /// The page's theme id, and its stylesheet (empty for the default).
     pub(crate) skin: String,
     pub(crate) skin_css: &'static str,
+    /// The theme's layout options.
+    pub(crate) y: ThemeLayout,
     /// `--brand:#rrggbb` (validated) or empty.
     pub(crate) brand_css: String,
     pub(crate) logo: Option<String>,
@@ -198,6 +213,7 @@ pub(crate) fn layout(page: &Page, now: UnixMs) -> Layout {
         css: CSS,
         skin: page.theme.clone(),
         skin_css: theme_css(&page.theme),
+        y: theme_layout(&page.theme),
         brand_css: page
             .accent
             .as_deref()
@@ -2054,5 +2070,166 @@ mod bar_tests {
             ..Breakdown::default()
         };
         assert!(bar_fill(&partial).contains("var(--pfill) 0 0.00%/100% 50.00%"));
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use askama::Template;
+
+    use super::*;
+
+    fn layout(y: ThemeLayout) -> Layout {
+        Layout {
+            lang: "en".into(),
+            page_name: "Acme status".into(),
+            description: None,
+            updated_iso: String::new(),
+            updated_text: String::new(),
+            css: "",
+            skin: "brutalist".into(),
+            skin_css: "",
+            y,
+            brand_css: String::new(),
+            logo: None,
+            v: "1",
+            allow_subscribe: true,
+            private: false,
+            noindex: false,
+            seo_title: "Acme status".into(),
+            base: "https://status.example".into(),
+            root: String::new(),
+            og_image: None,
+            favicon: String::new(),
+            custom_css: String::new(),
+            header_html: None,
+            footer_html: None,
+            demo: false,
+        }
+    }
+
+    fn card(title: &str) -> IncidentCard {
+        IncidentCard {
+            id: title.to_lowercase(),
+            title: title.into(),
+            class: "maint",
+            tag_text: "Maintenance",
+            status_text: "Scheduled",
+            when_iso: String::new(),
+            when_text: String::new(),
+            components: String::new(),
+            latest_html: None,
+        }
+    }
+
+    fn render(y: ThemeLayout) -> String {
+        IndexTpl {
+            sign_in: None,
+            l: layout(y),
+            banner_class: "operational",
+            banner_text: "All systems operational",
+            active: Vec::new(),
+            upcoming: vec![card("Upcoming window")],
+            sections: Vec::new(),
+            component_count: 0,
+            recent: vec![card("Last week's outage")],
+            overall_uptime: None,
+            metrics: Vec::new(),
+            metric_range: "day",
+        }
+        .render()
+        .expect("render")
+    }
+
+    fn at(html: &str, needle: &str) -> usize {
+        html.find(needle)
+            .unwrap_or_else(|| panic!("`{needle}` not in the page"))
+    }
+
+    #[test]
+    fn built_in_themes_use_the_default_layout() {
+        for id in yasp_db::repo::pages::THEMES {
+            assert_eq!(theme_layout(id), ThemeLayout::DEFAULT, "{id}");
+        }
+    }
+
+    #[test]
+    fn options_reach_the_page_as_attributes() {
+        let y = ThemeLayout {
+            width: "wide",
+            header: "centered",
+            banner: "card",
+            components: "grid",
+            legend: "top",
+            footer: "stacked",
+            ..ThemeLayout::DEFAULT
+        };
+        let html = render(y);
+        for attr in [
+            "data-y-width=\"wide\"",
+            "data-y-header=\"centered\"",
+            "data-y-banner=\"card\"",
+            "data-y-components=\"grid\"",
+            "data-y-legend=\"top\"",
+            "data-y-footer=\"stacked\"",
+        ] {
+            assert!(html.contains(attr), "{attr}");
+        }
+        let html = render(ThemeLayout::DEFAULT);
+        assert!(
+            html.contains("data-y-width=\"default\"") && html.contains("data-y-banner=\"block\"")
+        );
+    }
+
+    #[test]
+    fn sections_follow_the_theme_order() {
+        let html = render(ThemeLayout::DEFAULT);
+        assert!(
+            at(&html, "id=\"h-maint\"") < at(&html, "id=\"h-comp\"")
+                && at(&html, "id=\"h-comp\"") < at(&html, "id=\"h-recent\"")
+        );
+        let html = render(ThemeLayout {
+            sections: ["recent", "metrics", "components", "maintenance"],
+            ..ThemeLayout::DEFAULT
+        });
+        assert!(
+            at(&html, "id=\"h-recent\"") < at(&html, "id=\"h-comp\"")
+                && at(&html, "id=\"h-comp\"") < at(&html, "id=\"h-maint\"")
+        );
+        // every section appears exactly once, whatever the order
+        for id in ["h-maint", "h-comp", "h-recent"] {
+            assert_eq!(html.matches(&format!("id=\"{id}\"")).count(), 1, "{id}");
+        }
+    }
+
+    #[test]
+    fn legend_goes_above_or_below_the_components() {
+        let below = render(ThemeLayout::DEFAULT);
+        assert!(at(&below, "No components yet.") < at(&below, "class=\"legend"));
+        let above = render(ThemeLayout {
+            legend: "top",
+            ..ThemeLayout::DEFAULT
+        });
+        assert!(at(&above, "class=\"legend") < at(&above, "No components yet."));
+        assert_eq!(above.matches("class=\"legend").count(), 1);
+    }
+
+    #[test]
+    fn minimal_header_moves_its_links_to_the_footer() {
+        let bar = render(ThemeLayout::DEFAULT);
+        assert!(bar.contains("class=\"y-nav\""));
+        assert!(at(&bar, "data-theme-cycle") < at(&bar, "<footer"));
+        let minimal = render(ThemeLayout {
+            header: "minimal",
+            ..ThemeLayout::DEFAULT
+        });
+        assert!(!minimal.contains("class=\"y-nav\""));
+        let footer = &minimal[at(&minimal, "<footer")..];
+        assert!(
+            footer.contains("data-theme-cycle"),
+            "the light/dark switch stays reachable"
+        );
+        assert!(footer.contains("/subscribe"), "so does Get updates");
+        assert!(footer.contains("/history") && footer.contains("/feed.rss"));
     }
 }

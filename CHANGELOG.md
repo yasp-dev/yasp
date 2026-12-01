@@ -8,6 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 - `yasp-theme`, the theme validator, as a library and a command (`yasp-theme check`, `build`, `new`), shipped with each release. It implements the [theme specification](https://github.com/yasp-dev/themes/blob/main/SPEC.md): it parses a theme's `theme.toml`, stylesheet, fonts and images, rejects anything the specification doesn't allow, checks contrast, and writes the theme back out from the parsed form. The eight built-in themes are now theme packages in `crates/yasp-web/themes/` and go through it when yasp is built.
+- Layout options for themes (`[layout]` in `theme.toml`): content width, a centred or logo-only header, a block, card or strip banner, the order of the sections, components in rows, a two-column grid or compact rows, the legend above or below them, and a row, centred or stacked footer. They reach the page as `data-y-*` attributes on the root element. The built-in themes keep their current layout.
 
 ### Changed
 - Status pages use two typefaces instead of three: Chakra Petch for headings and IBM Plex Sans for everything else, including the navigation, labels, badges, the legend and the footer, which were in IBM Plex Mono. Figures line up with tabular numbers.

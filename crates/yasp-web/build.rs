@@ -1,7 +1,9 @@
 //! Builds the built-in status page themes in `themes/` through the theme validator, the same
-//! way an installed theme is built, and writes the rewritten stylesheets to `OUT_DIR`. A
-//! built-in theme that breaks the specification fails the build.
+//! way an installed theme is built. Writes each rewritten stylesheet to `OUT_DIR`, plus
+//! `themes.rs`, which maps a theme id to its stylesheet and layout. A built-in theme that
+//! breaks the specification fails the build.
 
+use std::fmt::Write as _;
 use std::path::Path;
 
 fn main() {
@@ -16,6 +18,8 @@ fn main() {
         .filter(|p| p.is_dir())
         .collect();
     dirs.sort();
+    let mut css_arms = String::new();
+    let mut layout_arms = String::new();
     for dir in dirs {
         println!("cargo:rerun-if-changed={}", dir.display());
         for f in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
@@ -29,11 +33,37 @@ fn main() {
                     built.files.is_empty(),
                     "built-in themes don't ship assets yet"
                 );
-                std::fs::write(
-                    Path::new(&out).join(format!("theme-{}.css", built.id)),
-                    built.css,
-                )
-                .expect("write theme");
+                let file = format!("theme-{}.css", built.id);
+                std::fs::write(Path::new(&out).join(&file), &built.css).expect("write theme");
+                let _ = writeln!(
+                    css_arms,
+                    "        {:?} => include_str!(concat!(env!(\"OUT_DIR\"), \"/{file}\")),",
+                    built.id
+                );
+                let l = &built.manifest.layout;
+                let sections = l.sections.as_ref().map_or_else(
+                    || "[\"maintenance\", \"components\", \"metrics\", \"recent\"]".to_owned(),
+                    |s| {
+                        format!(
+                            "[{}]",
+                            s.iter()
+                                .map(|x| format!("{:?}", x.as_str()))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        )
+                    },
+                );
+                let _ = writeln!(
+                    layout_arms,
+                    "        {:?} => ThemeLayout {{ width: {:?}, header: {:?}, banner: {:?}, components: {:?}, legend: {:?}, footer: {:?}, sections: {sections} }},",
+                    built.id,
+                    l.width.map_or("default", |v| v.as_str()),
+                    l.header.map_or("bar", |v| v.as_str()),
+                    l.banner.map_or("block", |v| v.as_str()),
+                    l.components.map_or("rows", |v| v.as_str()),
+                    l.legend.map_or("bottom", |v| v.as_str()),
+                    l.footer.map_or("row", |v| v.as_str()),
+                );
             }
             Err(problems) => failed.extend(
                 problems
@@ -47,4 +77,11 @@ fn main() {
         "built-in themes break the theme specification:\n{}",
         failed.join("\n")
     );
+    let code = format!(
+        "/// Each built-in theme's stylesheet, layered over the base stylesheet.\n\
+         pub(crate) fn theme_css(theme: &str) -> &'static str {{\n    match theme {{\n{css_arms}        _ => \"\",\n    }}\n}}\n\n\
+         /// Each built-in theme's layout options (specification section 5).\n\
+         pub(crate) fn theme_layout(theme: &str) -> ThemeLayout {{\n    match theme {{\n{layout_arms}        _ => ThemeLayout::DEFAULT,\n    }}\n}}\n"
+    );
+    std::fs::write(Path::new(&out).join("themes.rs"), code).expect("write themes.rs");
 }

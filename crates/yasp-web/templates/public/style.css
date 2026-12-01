@@ -115,7 +115,7 @@ footer{border-top:2px solid var(--y-ink)}footer .wrap{display:flex;flex-wrap:wra
 .v-slack,.v-teams,.v-webhook{display:none}.box:has(input[name=via][value=slack]:checked) .v-slack,.box:has(input[name=via][value=teams]:checked) .v-teams,.box:has(input[name=via][value=webhook]:checked) .v-webhook{display:block}
 /* ---- neo-brutalist layer: chunky borders, flat fills, hard offset shadows on everything you
    can see as an object (banner, cards, buttons, badges); pressing pushes it into its shadow */
-.wrap{max-width:60rem}
+.wrap{max-width:var(--y-col,60rem)}
 .top{border-bottom:var(--y-border-width) solid var(--y-ink);background:var(--y-surface)}
 .brand{font-size:1.45rem;text-transform:uppercase}
 .top nav a:not(.getup){font-weight:600;text-transform:uppercase;letter-spacing:.04em}
@@ -176,6 +176,37 @@ footer .wrap.custom-foot{display:block;padding-bottom:0;font:400 .875rem/1.5 var
 .mrange{display:flex;gap:.25rem;font:600 .75rem/1 var(--y-font-label)}.mrange a{padding:.4rem .6rem;border:var(--y-border-width,2px) solid var(--y-line,var(--y-ink));border-radius:var(--y-radius,0);color:var(--y-ink);text-decoration:none;background:var(--y-surface)}.mrange a[aria-current]{background:var(--y-ink);color:var(--y-paper)}
 .metrics{display:grid;grid-template-columns:repeat(auto-fill,minmax(18rem,1fr));gap:1rem;margin-top:1rem}
 .metric{padding:1rem 1.1rem}.metric .mtop{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;margin-bottom:.75rem}.metric h3{margin:0;flex:1;font-size:1rem}.metric .mtop b{font:600 1.05rem var(--y-font-numeric);white-space:nowrap}.metric .lplot{height:3.5rem}
+
+/* ---- layout options, from the theme's [layout]. The option is matched with :where(), so
+   these rules weigh no more than the selector they style and a theme's own rules still win */
+:where([data-y-width=narrow]){--y-col:44rem}:where([data-y-width=wide]){--y-col:72rem}
+/* header: centred, or logo only with its links moved to the footer */
+:where([data-y-header=centered]) .top .wrap{flex-direction:column;justify-content:center;gap:.75rem}
+:where([data-y-header=centered]) .brand{margin-right:0}
+:where([data-y-header=minimal]) footer .getup{padding:.35rem .7rem;font-size:.75rem}
+/* banner: a card in the content column, or a slim strip */
+:where([data-y-banner=card]) .banner{margin:clamp(1.25rem,4vw,2.5rem) max(clamp(1rem,3vw,1.5rem),calc((100% - var(--y-col,60rem))/2 + clamp(1rem,3vw,1.5rem))) 0;border:var(--y-border-width) solid var(--y-ink);border-radius:var(--y-radius,0);box-shadow:var(--y-shadow);overflow:hidden}
+:where([data-y-banner=card]) .banner .wrap{padding-top:clamp(1.5rem,4vw,2.5rem);padding-bottom:clamp(1.25rem,4vw,2rem)}
+:where([data-y-banner=card]) .banner h1{font-size:clamp(2rem,6vw,3.5rem)}
+:where([data-y-banner=strip]) .banner .wrap{display:flex;flex-wrap:wrap;align-items:baseline;gap:.35rem 1.25rem;padding-top:.9rem;padding-bottom:.9rem}
+:where([data-y-banner=strip]) .banner h1{font-size:clamp(1.25rem,3.5vw,1.75rem);line-height:1.15}
+:where([data-y-banner=strip]) .banner .meta{margin-top:0;font-size:.875rem}
+:where([data-y-banner=strip]) .banner.partial_outage::after{height:.6rem}
+/* components: two columns of cards on wide screens, or compact rows */
+@media(min-width:720px){:where([data-y-components=grid]) .rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+:where([data-y-components=grid]) .row{grid-template-columns:minmax(0,1fr)}:where([data-y-components=grid]) .rstate{justify-self:start;grid-row:2}
+:where([data-y-components=grid]) .bars li:nth-child(-n+60){display:none}:where([data-y-components=grid]) .axis .d90{display:none}:where([data-y-components=grid]) .axis .d30{display:inline}}
+/* legend above the components */
+:where([data-y-legend=top]) .legend{margin-top:0;margin-bottom:1.25rem}
+:where([data-y-components=compact]) .cname p{display:none}
+:where([data-y-components=compact]) .cname h3{font-size:1.05rem}
+:where([data-y-components=compact]) .row{padding-top:.75rem;padding-bottom:.8rem}
+:where([data-y-components=compact]) .rows{gap:.75rem}
+:where([data-y-components=compact]) .bars{height:1.75rem}
+/* footer: centred or stacked */
+:where([data-y-footer=centered]) footer .wrap{justify-content:center;text-align:center}
+:where([data-y-footer=centered]) footer .wrap>:last-child,:where([data-y-footer=stacked]) footer .wrap>:last-child{margin-left:0}
+:where([data-y-footer=stacked]) footer .wrap{flex-direction:column;align-items:flex-start;gap:.4rem}
 
 /* the bar on a public demo install ([demo]); fixed colours so every theme shows it the same */
 .demo-bar{background:#161616;color:#F6F5F0;font:500 .875rem/1.4 system-ui,sans-serif}

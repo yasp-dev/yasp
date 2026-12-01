@@ -1,0 +1,8 @@
+engine = "1.0"
+name = "Neo-brutalist"
+version = "1.0.0"
+description = "Thick outlines, hard shadows, loud status band."
+authors = ["yasp"]
+licence = "Apache-2.0"
+modes = ["light", "dark"]
+tags = ["built-in", "default"]
