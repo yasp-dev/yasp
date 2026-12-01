@@ -1670,7 +1670,7 @@ struct IncidentTpl {
 async fn incident_page(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path(id): Path<String>,
+    Path(crate::params::Id { id }): Path<crate::params::Id>,
 ) -> Response {
     let Ok(id) = id.parse() else {
         return not_found();
@@ -1857,7 +1857,7 @@ struct DayTpl {
 async fn day(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path((slug, date)): Path<(String, String)>,
+    Path(crate::params::SlugDate { slug, date }): Path<crate::params::SlugDate>,
 ) -> Response {
     let Ok(d) = date.parse::<Date>() else {
         return not_found();
@@ -1939,7 +1939,10 @@ async fn day(
 
 /// Uploaded images. Each upload gets a new id, so they're cached forever. SVGs are served
 /// sandboxed so a malicious upload can't run script on the page's origin.
-async fn asset(State(state): State<AppState>, Path(id): Path<String>) -> Response {
+async fn asset(
+    State(state): State<AppState>,
+    Path(crate::params::Id { id }): Path<crate::params::Id>,
+) -> Response {
     let Ok(id) = id.parse() else {
         return not_found();
     };

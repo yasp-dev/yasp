@@ -257,7 +257,7 @@ async fn site_rss(State(st): State<AppState>, headers: HeaderMap) -> Response {
 async fn component_atom(
     State(st): State<AppState>,
     headers: HeaderMap,
-    Path(slug): Path<String>,
+    Path(crate::params::Slug { slug }): Path<crate::params::Slug>,
 ) -> Response {
     let Ok(Some((id, name))) = find_component(&st, &slug).await else {
         return crate::public_not_found();
@@ -283,7 +283,7 @@ async fn component_atom(
 async fn component_rss(
     State(st): State<AppState>,
     headers: HeaderMap,
-    Path(slug): Path<String>,
+    Path(crate::params::Slug { slug }): Path<crate::params::Slug>,
 ) -> Response {
     let Ok(Some((id, name))) = find_component(&st, &slug).await else {
         return crate::public_not_found();

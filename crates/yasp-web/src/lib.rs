@@ -19,6 +19,7 @@ mod heartbeat;
 pub mod i18n;
 mod metrics;
 pub mod pages;
+mod params;
 mod private;
 pub mod probe_api;
 pub mod public;
@@ -132,7 +133,7 @@ fn page_routes(state: &AppState) -> Router<AppState> {
 
 /// `/p/{slug}/` (with the slash) is the same page as `/p/{slug}`.
 fn page_home(state: &AppState) -> Router<AppState> {
-    page_layers(state, Router::new().route("/p/{slug}/", get(public::index)))
+    page_layers(state, Router::new().route("/p/{page}/", get(public::index)))
 }
 
 fn page_layers(state: &AppState, r: Router<AppState>) -> Router<AppState> {
@@ -164,7 +165,7 @@ pub fn router(state: AppState) -> Router {
         .merge(auth::email_routes())
         .merge(assets::router())
         .merge(page_routes(&state))
-        .nest("/p/{slug}", page_routes(&state))
+        .nest("/p/{page}", page_routes(&state))
         .merge(page_home(&state))
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),

@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows
 - Ten new themes: Plain, Swiss, Broadsheet, Arctic, High contrast, Midnight, Blueprint, Sunrise, Grove and Phosphor, each in light and dark and each using the layout options.
 - Themes now come from [yasp-dev/themes](https://github.com/yasp-dev/themes): `themes/` holds a copy, `themes/catalogue.toml` lists the built-in ones in picker order, and `cargo xtask sync-themes <checkout>` updates the copy. The dashboard's theme picker and the list of valid themes are generated from it.
 - Visitors who ask their system for reduced motion get no theme animations or transitions.
+- `yasp theme-fixtures <dir> [--themes …]` adds the sample status pages themes are checked against (`fixtures/` in the themes repository): one page per sample and theme, at `/p/<theme>--<sample>`. The themes repository's CI uses it to render and screenshot every changed theme.
 - Layout options for themes (`[layout]` in `theme.toml`): content width, a centred or logo-only header, a block, card or strip banner, the order of the sections, components in rows, a two-column grid or compact rows, the legend above or below them, and a row, centred or stacked footer. They reach the page as `data-y-*` attributes on the root element. The built-in themes keep their current layout.
 
 ### Changed
@@ -19,6 +20,8 @@ All notable changes to this project are documented here. The format follows
 - Status pages have stable class names (`y-banner`, `y-component`, `y-badge`, `y-footer`…) with status as words (`data-status="partial"`, `data-impact="major"`), and their CSS variables are renamed to `--y-` names (`--paper` is now `--y-paper`, `--mute` is `--y-ink-muted`, `--o` is `--y-status-operational`…). Custom CSS that set the old variable names needs updating. This is the first step towards installable themes; see the [theme specification](https://github.com/yasp-dev/themes/blob/main/SPEC.md).
 
 ### Fixed
+- On any page but the main one, incident pages, component day pages, component badges and feeds, subscription confirm and manage links and private-page sign-in links answered with an error (500) instead of the page. Addresses under `/p/<page>/` now work like the main page's. In the request metrics, those routes' label is now `/p/{page}/…` (was `/p/{slug}/…`).
+- A word too long for the line, such as a long German compound or a URL in a page name, component name, incident title or update, made the page scroll sideways on phones. It now breaks.
 - "Major" incident badges and "Partial outage" status badges were black text on red and black stripes and hard to read. They're now solid red, with the stripes only in the small square.
 
 ## [0.1.3] - 2026-11-30

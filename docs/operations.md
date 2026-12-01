@@ -230,6 +230,7 @@ The same binary has commands for setup and recovery. They read the same configur
 | `yasp config export [--out FILE]`, `yasp config import FILE [--dry-run]` | See [config export and import](api.md#config-export-and-import) |
 | `yasp backup FILE`, `yasp restore FILE --yes` | See above |
 | `yasp demo-seed` | Adds sample data, for trying yasp |
+| `yasp theme-fixtures <dir>` | Adds sample pages for checking themes, from the themes repository's `fixtures/` |
 | `yasp version` | Prints the version |
 
 `admin grant` needs the person to have signed in once. In Docker, prefix the command with

@@ -197,6 +197,35 @@ async fn pages_show_their_own_components_and_incidents() {
     .await;
     assert!(sub_inc.json["incidents"].as_array().unwrap().is_empty());
 
+    // addresses with their own parameters work on a page's address too, not only the main one
+    let on_api = send(&h, "POST", "/api/v1/incidents", None, Some(&ed), Some(json!({ "title": "API slow", "body": "Looking.", "impact": "minor", "components": [{ "id": api.to_string(), "status": "degraded_performance" }] }))).await;
+    assert_eq!(on_api.status, StatusCode::CREATED, "{}", on_api.text);
+    let inc = on_api.json["id"].as_str().unwrap();
+    let today = jiff::Timestamp::now().strftime("%Y-%m-%d").to_string();
+    for (uri, want) in [
+        (format!("/p/api/incidents/{inc}"), StatusCode::OK),
+        (format!("/p/api/components/api/{today}"), StatusCode::OK),
+        ("/p/api/components/api/badge.svg".into(), StatusCode::OK),
+        ("/p/api/components/api/feed.atom".into(), StatusCode::OK),
+        (
+            "/p/api/s/manage/no-such-token".into(),
+            StatusCode::NOT_FOUND,
+        ),
+    ] {
+        let r = send(&h, "GET", &uri, None, None, None).await;
+        assert_eq!(r.status, want, "{uri}: {}", r.text);
+    }
+    let r = send(
+        &h,
+        "GET",
+        "/p/api/access/link/no-such-token",
+        None,
+        None,
+        None,
+    )
+    .await;
+    assert!(!r.status.is_server_error(), "{}", r.text);
+
     // a custom domain serves the page at /
     pages::update_address(&h.db, p.id, "api", Some("Status.Acme.Example."), now)
         .await

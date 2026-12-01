@@ -319,7 +319,10 @@ async fn from_token(
     }
 }
 
-async fn confirm_page(State(st): State<AppState>, Path(token): Path<String>) -> Response {
+async fn confirm_page(
+    State(st): State<AppState>,
+    Path(crate::params::Token { token }): Path<crate::params::Token>,
+) -> Response {
     let page = match load_page(&st).await {
         Ok(p) => p,
         Err(r) => return r,
@@ -342,7 +345,10 @@ async fn confirm_page(State(st): State<AppState>, Path(token): Path<String>) -> 
     html(StatusCode::OK, &t)
 }
 
-async fn confirm(State(st): State<AppState>, Path(token): Path<String>) -> Response {
+async fn confirm(
+    State(st): State<AppState>,
+    Path(crate::params::Token { token }): Path<crate::params::Token>,
+) -> Response {
     let page = match load_page(&st).await {
         Ok(p) => p,
         Err(r) => return r,
@@ -384,7 +390,7 @@ async fn manage_view(
 
 async fn manage_page(
     State(st): State<AppState>,
-    Path(token): Path<String>,
+    Path(crate::params::Token { token }): Path<crate::params::Token>,
     req: Request,
 ) -> Response {
     let page = match load_page(&st).await {
@@ -405,7 +411,11 @@ async fn manage_page(
     manage_view(&st, &page, &s, token, notice).await
 }
 
-async fn manage(State(st): State<AppState>, Path(token): Path<String>, form: FormData) -> Response {
+async fn manage(
+    State(st): State<AppState>,
+    Path(crate::params::Token { token }): Path<crate::params::Token>,
+    form: FormData,
+) -> Response {
     let page = match load_page(&st).await {
         Ok(p) => p,
         Err(r) => return r,
@@ -431,7 +441,10 @@ async fn manage(State(st): State<AppState>, Path(token): Path<String>, form: For
     Redirect::to(&format!("{}/s/manage/{token}?ok=saved", root())).into_response()
 }
 
-async fn unsubscribe_page(State(st): State<AppState>, Path(token): Path<String>) -> Response {
+async fn unsubscribe_page(
+    State(st): State<AppState>,
+    Path(crate::params::Token { token }): Path<crate::params::Token>,
+) -> Response {
     let page = match load_page(&st).await {
         Ok(p) => p,
         Err(r) => return r,
@@ -448,7 +461,10 @@ async fn unsubscribe_page(State(st): State<AppState>, Path(token): Path<String>)
 
 /// Deletes the subscriber. Also the RFC 8058 one-click target, so it never needs a session
 /// or CSRF token: the token in the URL is the authority.
-async fn unsubscribe(State(st): State<AppState>, Path(token): Path<String>) -> Response {
+async fn unsubscribe(
+    State(st): State<AppState>,
+    Path(crate::params::Token { token }): Path<crate::params::Token>,
+) -> Response {
     let page = match load_page(&st).await {
         Ok(p) => p,
         Err(r) => return r,

@@ -69,6 +69,14 @@ enum Command {
     },
     /// Add demo components and monitors that check this yasp server itself (for trying yasp).
     DemoSeed,
+    /// Add sample status pages for checking themes: one page per fixture and theme.
+    ThemeFixtures {
+        /// The folder of fixtures (`fixtures/` in the themes repository)
+        dir: std::path::PathBuf,
+        /// Themes to make pages for (every built-in theme if left out)
+        #[arg(long, value_delimiter = ',')]
+        themes: Vec<String>,
+    },
     /// Print version information.
     Version,
 }
@@ -389,6 +397,19 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
             yasp::demo::seed(&db, &c.keyring()?, c.base_url(), c.listen).await?;
             db.close().await?;
             println!("demo data added; open {}", c.base_url());
+        }
+        Command::ThemeFixtures { dir, themes } => {
+            let c = load()?;
+            let db = yasp_db::connect(secrecy::ExposeSecret::expose_secret(&c.database.url))
+                .await
+                .context("connecting to the database")?;
+            yasp_db::migrate::run(&db).await?;
+            yasp::theme_fixtures::seed(&db, &dir, &themes).await?;
+            db.close().await?;
+            println!(
+                "sample pages added; open {}/p/<theme>--<fixture>",
+                c.base_url()
+            );
         }
         Command::Version => println!("yasp {}", env!("CARGO_PKG_VERSION")),
     }

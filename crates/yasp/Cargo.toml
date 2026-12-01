@@ -37,6 +37,7 @@ reqwest.workspace = true
 rustls.workspace = true
 tokio-rustls.workspace = true
 tokio.workspace = true
+toml.workspace = true
 tower.workspace = true
 tokio-util.workspace = true
 tracing.workspace = true

@@ -215,3 +215,6 @@ footer .wrap.custom-foot{display:block;padding-bottom:0;font:400 .875rem/1.5 var
 .demo-bar .wrap{display:flex;flex-wrap:wrap;gap:.35rem 1rem;align-items:center;justify-content:space-between;padding-top:.6rem;padding-bottom:.6rem}
 .demo-bar a{color:#FFC400;font-weight:600;text-decoration:none}.demo-bar a:hover{text-decoration:underline}
 @media print{.demo-bar{display:none}}
+
+/* a word longer than the line (German compounds, URLs) breaks instead of widening the page */
+:where(.y-brand,.y-banner-title,.y-section-title,.y-incident-title,.y-incident-affects,.y-incident-body,.y-update,.y-component-name,.y-component-text,.y-group-head){overflow-wrap:anywhere}

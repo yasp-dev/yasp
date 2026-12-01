@@ -288,7 +288,7 @@ async fn find_component(st: &AppState, page: &Page, slug: &str) -> Result<Compon
 
 async fn component_badge(
     State(st): State<AppState>,
-    Path(slug): Path<String>,
+    Path(crate::params::Slug { slug }): Path<crate::params::Slug>,
     Query(q): Query<BadgeQuery>,
 ) -> Response {
     let page = match public_page(&st).await {
@@ -311,7 +311,7 @@ async fn component_badge(
 
 async fn uptime_badge(
     State(st): State<AppState>,
-    Path(slug): Path<String>,
+    Path(crate::params::Slug { slug }): Path<crate::params::Slug>,
     Query(q): Query<BadgeQuery>,
 ) -> Response {
     let page = match public_page(&st).await {

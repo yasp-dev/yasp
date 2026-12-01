@@ -12,4 +12,5 @@ pub mod self_monitor;
 pub mod serve;
 pub mod static_copy;
 pub mod telemetry;
+pub mod theme_fixtures;
 pub mod tls;

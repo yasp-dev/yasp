@@ -373,7 +373,7 @@ fn link_mail(page: &Page, url: &str) -> yasp_notify::subscriber::Mail {
 async fn link_page(
     State(st): State<AppState>,
     headers: HeaderMap,
-    Path(token): Path<String>,
+    Path(crate::params::Token { token }): Path<crate::params::Token>,
 ) -> Response {
     let page = match load_page(&st).await {
         Ok(p) => p,
@@ -397,7 +397,7 @@ async fn link_page(
 async fn use_link(
     State(st): State<AppState>,
     headers: HeaderMap,
-    Path(token): Path<String>,
+    Path(crate::params::Token { token }): Path<crate::params::Token>,
 ) -> Response {
     let page = match load_page(&st).await {
         Ok(p) => p,
